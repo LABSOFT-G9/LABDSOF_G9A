@@ -14,6 +14,7 @@ import pika
 from pika.adapters.thread_safe_connection import Channel, Connection
 from pika.exceptions import AMQPError
 
+from triage.classification import with_provider
 from triage.events import (
     CONTENT_TYPE,
     EXCHANGE,
@@ -23,6 +24,7 @@ from triage.events import (
     read_request,
     suggestion_event,
 )
+from triage.gemini import configured_provider
 from triage.model import TriageRequest, TriageSuggestion
 from triage.rules import classify_with_rules
 
@@ -145,7 +147,8 @@ def main() -> None:
     signal.signal(signal.SIGINT, stop_worker)
     signal.signal(signal.SIGTERM, stop_worker)
     try:
-        run_worker(pika.URLParameters(url), rules_only, stop)
+        provider = configured_provider(os.environ)
+        run_worker(pika.URLParameters(url), rules_only if provider is None else with_provider(provider), stop)
     except (AMQPError, TimeoutError, ValueError, RuntimeError) as error:
         _LOGGER.error("Triage worker stopped kind=%s", type(error).__name__)
         raise SystemExit(1) from None
