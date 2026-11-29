@@ -43,21 +43,39 @@ Mirrored for every agent harness: canonical `.agents/skills/labdsof-workflow/SKI
 - Follow the PR template: Problem and outcome / Traceability / Change / Verification / Preview (frontend only) / Checklist / Deployment and recovery.
 - `Closes #N` **only** when a real GitHub issue exists and the PR completes it; otherwise reference with `Refs #N`. Also cite the local backlog ID.
 - Request review from another member; resolve comments before merge. Squash merges preferred, preserving item reference and authorship. Delete merged branches when safe.
-- **Frontend work shows media.** Any issue or PR with frontend work (`frontend` label, or changes to UI screens or components) includes screenshots, GIFs or short videos of the work in a preview table: one row per screen or flow, with a Before/After column pair for changes to existing UI, or a single Preview column for new UI. An issue shows the mockup or current state; a PR shows the result.
-  - **Upload, never commit.** Drag the media into the GitHub issue or PR body. The repository is public, and an uploaded file stays reachable from its URL even after it is removed from the body.
+- **Frontend work shows media.** Any issue or PR with frontend work (`frontend` label, or changes to UI screens or components) shows screenshots, GIFs or short videos of the work in its "Preview (frontend only)" section. An issue shows the mockup or current state; a PR shows the result.
+  - **A caption per screen or flow.** One opening line says where the media was taken: the commit, and mock adapters or the local stack. Then each screen or flow gets a bold caption with its media under it, full width (`![alt text](url)`); a table squeezes tall screens until they cannot be read. A flow's GIF goes first. Several images of one step share a caption. A changed screen gets two captions, "before" and "after".
+  - **Worth adding when it helps:** a GIF of the main flow, one screen at phone width (390 px), and one in the dark theme.
+  - **Upload, never commit.** Attach the media in the GitHub issue or PR body: never commit it or host it elsewhere, gists included. The repository is public, and an uploaded file stays reachable from its URL even after it is removed from the body.
   - **Demo data and a demo account only.** No real participant data, and no real person's name or email in the signed-in header, which is the easiest leak in a screenshot.
-  - **Images in the table, video below it.** `<img>` works for PNG and GIF. GitHub shows the player for an `.mp4` only when its URL is alone on its own line, so put videos under the table, one per line.
-  - **Agents leave the media to a person.** GitHub has no API for these uploads. An agent opens the issue or PR with the table and `TODO: media` in the cells, saves any screenshots it took outside the repository and says where, and says that a person must add the media before review. It never invents an attachment link.
+  - **A video's URL alone on its own line.** GitHub shows the player for an `.mp4` only then, so put it under its caption with a blank line between them, never in `![]()`.
+  - **Taking the media.** A screenshot taller than the browser window gets the app's sticky top bar stamped over it: use a window tall enough that nothing scrolls. Mock adapters (`npm run dev` in `services/client`, demo personas) are the easiest way. The local stack has no RabbitMQ yet, so Dispatch does not hear of issues from Issue: a flow across the two needs Dispatch's projection filled by hand on a local database, and the opening line says so.
+  - **Agents upload only through the person's own browser.** GitHub has no API for these uploads. With a browser tool connected (for example Claude in Chrome) and the person signed in to GitHub, an agent may attach the files in the body's own editor:
+    - It first opens every file and checks for real names, emails, addresses or secrets.
+    - It uploads only once the person has agreed which file goes under which caption: an upload is public at its URL as soon as it finishes, even if the edit is never saved.
+    - It shows the final section and saves only after the person's OK, then reloads and confirms that every image renders.
+    - It stops when GitHub asks for sign-in or 2FA, or the editor or the tab behaves unexpectedly.
+
+    Without a browser, the agent writes `TODO: media` under each caption, saves its screenshots outside the repository and says where, and says that a person must add the media before review. It never invents an attachment link.
 
   Example:
 
   ```markdown
-  | Screen | Before | After |
-  |---|---|---|
-  | Report fault form | <img src="https://github.com/user-attachments/assets/..." width="320"> | <img src="https://github.com/user-attachments/assets/..." width="320"> |
-  | Triage flow (GIF) | — | <img src="https://github.com/user-attachments/assets/..." width="320"> |
+  Screenshots of this PR's screens, for the record. Taken on `56eb958` with mock adapters. Synthetic data only.
 
-  Triage flow (video):
+  **Flow: open an issue with a suggestion, fill it in, add a reason**
+  ![Triage from the suggestion](https://github.com/user-attachments/assets/...)
+
+  **Report form, before**
+  ![Report form before the change](https://github.com/user-attachments/assets/...)
+
+  **Report form, after**
+  ![Report form after the change](https://github.com/user-attachments/assets/...)
+
+  **Issue list, phone width (390 px)**
+  ![Issue list on a phone](https://github.com/user-attachments/assets/...)
+
+  **Triage flow (video)**
 
   https://github.com/user-attachments/assets/...
   ```
