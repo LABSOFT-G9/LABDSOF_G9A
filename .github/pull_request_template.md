@@ -20,7 +20,7 @@ Summary of what is needed for review; relevant scope and decisions.
 
 ## Preview (frontend only)
 
-For frontend work: a table with one row per screen or flow, and Before/After images (or one Preview column for new UI), dragged into this body, not committed. Videos go below the table, each URL alone on its own line. Demo data and a demo account only. An agent writes `TODO: media` in the cells, for a person to fill in before review. Delete this section otherwise.
+For frontend work: one line saying where the media was taken (commit, mock adapters or local stack), then a **bold caption** per screen or flow with its image or GIF under it, full width, attached in this body: never committed or hosted elsewhere. A changed screen gets a "before" and an "after" caption. A video URL goes alone on its own line under its caption. Demo data and a demo account only. An agent with no browser writes `TODO: media` under each caption, for a person to fill in before review. Delete this section otherwise.
 
 ## Checklist
 
