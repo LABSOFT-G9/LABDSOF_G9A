@@ -274,6 +274,17 @@ keyboard pass each UI story records in its PR.
   stays requested (no calendar), which the administrator can confirm by hand. To try the whole loop in `npm run dev`:
   as Administrator A, triage "Entrance hall" as plumbing, save a draft for Synthetic Plumbing Co. and approve it; then
   sign out, sign in as the Contractor persona and answer it under Requests (the mock keeps its data until a reload).
+- US-09-03 (work and completion, first part) sends `POST /interventions/{id}/start`, `/completion` and `/rework` and
+  reads `completions` on both views, as merged in Dispatch (#162, US-09-01). On the issue page a "Work" card shows the
+  building's administrators where the work stands from `booked` on, every completion report (who reported it, when the
+  work was done, what was done, and why one was sent back), lets them report completion for the contractor with a
+  reason, and, once reported, send it back for rework. On the contractor's request page the same card lets them mark
+  the work started (optional) and report it done; they never see an administrator's reason. Not built yet: validating
+  the work, closing the issue (validated or manual) and reopening it, which call Issue (US-09-02, #106) and come once
+  its endpoints exist. The mock Dispatch applies the same checks (fields, then state and version, then a resolved or
+  cancelled issue); it learns the issue through the Issue port, which a contractor may not read, so for them that last
+  check is skipped. To try it in `npm run dev`: as the Contractor persona open "Unit 2B" under Requests, start the work
+  and report it; then as Administrator A open the issue and send it back.
 - `/me` gains `email` and `platformRoles` with EN-02-04 (#139); until that is on `main` they are `null` and empty over
   HTTP. It never carries the contractor link, which belongs to Dispatch (#80).
 - The edge ignores a return path on sign-in and always lands on `/`; the client keeps it in `sessionStorage` instead

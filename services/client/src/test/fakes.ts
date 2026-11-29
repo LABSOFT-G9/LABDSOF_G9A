@@ -34,6 +34,9 @@ export function stubDispatchApi(overrides: Partial<DispatchApi> = {}): DispatchA
     respond: unused("respond"),
     listInterventions: unused("listInterventions"),
     confirmManually: unused("confirmManually"),
+    startWork: unused("startWork"),
+    reportCompletion: unused("reportCompletion"),
+    requestRework: unused("requestRework"),
     ...overrides,
   };
 }

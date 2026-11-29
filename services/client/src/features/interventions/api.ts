@@ -1,6 +1,7 @@
 import { mutationOptions, type QueryClient, queryOptions } from "@tanstack/react-query";
 import {
   type ChangeTerms,
+  type CompletionReportInput,
   type ContractorResponse,
   type DraftIntervention,
   type Intervention,
@@ -208,4 +209,73 @@ export const respondMutation = (dispatch: DispatchApi, queryClient: QueryClient,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: assignmentKeys.all });
     },
+  });
+
+/** Where a work command is made from: an issue's page (its administrator) or the contractor's request page. */
+export type WorkScope = { readonly issueId: string } | { readonly contractor: true };
+
+/**
+ * After a work command, what shows the intervention is fetched again: the issue's interventions and the issue (Issue
+ * moves it to `awaiting_validation` or back when it applies the event), or the contractor's requests.
+ */
+async function invalidateWork(queryClient: QueryClient, scope: WorkScope) {
+  if ("issueId" in scope) {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: interventionKeys.forIssue(scope.issueId) }),
+      queryClient.invalidateQueries({ queryKey: issueKeys.all }),
+    ]);
+  } else {
+    await queryClient.invalidateQueries({ queryKey: assignmentKeys.all });
+  }
+}
+
+export interface StartWorkVariables {
+  readonly version: number;
+  readonly idempotencyKey: string;
+}
+
+/** The contractor starts the work (US-09), optional: `booked` → `in_progress`. */
+export const startWorkMutation = (dispatch: DispatchApi, queryClient: QueryClient, interventionId: string) =>
+  mutationOptions({
+    mutationFn: ({ version, idempotencyKey }: StartWorkVariables) =>
+      dispatch.startWork(interventionId, version, idempotencyKey),
+    onSuccess: () => invalidateWork(queryClient, { contractor: true }),
+  });
+
+export interface CompletionVariables {
+  readonly version: number;
+  readonly report: CompletionReportInput;
+  readonly idempotencyKey: string;
+}
+
+/** The work is reported done (US-09), by the contractor or by an administrator for them. Not a closure. */
+export const reportCompletionMutation = (
+  dispatch: DispatchApi,
+  queryClient: QueryClient,
+  interventionId: string,
+  scope: WorkScope,
+) =>
+  mutationOptions({
+    mutationFn: ({ version, report, idempotencyKey }: CompletionVariables) =>
+      dispatch.reportCompletion(interventionId, version, report, idempotencyKey),
+    onSuccess: () => invalidateWork(queryClient, scope),
+  });
+
+export interface ReworkVariables {
+  readonly version: number;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}
+
+/** The administrator sends the latest report back (US-09): the intervention is `in_progress` again. */
+export const requestReworkMutation = (
+  dispatch: DispatchApi,
+  queryClient: QueryClient,
+  issueId: string,
+  interventionId: string,
+) =>
+  mutationOptions({
+    mutationFn: ({ version, reason, idempotencyKey }: ReworkVariables) =>
+      dispatch.requestRework(interventionId, version, reason, idempotencyKey),
+    onSuccess: () => invalidateWork(queryClient, { issueId }),
   });

@@ -481,3 +481,107 @@ describe("mockDispatchApi approval and response (US-07, same rules as the Dispat
     await expect(w.as("administrator-a").listAssignments()).resolves.toEqual({ items: [] });
   });
 });
+
+describe("mockDispatchApi work and completion (US-09, same rules as the Dispatch service)", () => {
+  const UNIT_2B_INTERVENTION = "0199f2a2-0000-7000-8000-000000000001"; // booked, version 5, Building A
+  const ROOF_INTERVENTION = "0199f2a2-0000-7000-8000-000000000002"; // in progress, version 6, Building B
+  const report = { summary: "Replaced the valve and tested for leaks.", performedAt: inHours(-1) };
+
+  it("lets the assigned contractor start, then report; nobody else", async () => {
+    const api = world("contractor");
+    await expect(api.startWork(UNIT_2B_INTERVENTION, 5, "s1")).resolves.toEqual({
+      interventionId: UNIT_2B_INTERVENTION,
+      state: "in_progress",
+      version: 6,
+    });
+    await expect(api.reportCompletion(UNIT_2B_INTERVENTION, 6, report, "c1")).resolves.toMatchObject({
+      state: "completion_reported",
+      version: 7,
+    });
+    const seen = await api.getAssignment(UNIT_2B_INTERVENTION);
+    expect(seen.completions).toEqual([
+      expect.objectContaining({ number: 1, reporterRole: "contractor", reason: null, reworkReason: null }),
+    ]);
+    for (const persona of ["administrator-b", "resident-a1"]) {
+      await expect(rejection(world(persona).startWork(UNIT_2B_INTERVENTION, 5, "s2"))).resolves.toMatchObject({
+        status: 404,
+      });
+    }
+    // Only the contractor starts the work.
+    await expect(rejection(world().startWork(UNIT_2B_INTERVENTION, 5, "s3"))).resolves.toMatchObject({ status: 404 });
+  });
+
+  it("checks the fields first, then the state and the version", async () => {
+    const api = world("contractor");
+    const invalid = await rejection(
+      api.reportCompletion(UNIT_2B_INTERVENTION, 1, { summary: "short", performedAt: inHours(1) }, "c1"),
+    );
+    expect(invalid).toMatchObject({ status: 400 });
+    expect(invalid!.extensions["errors"]).toEqual([
+      { field: "summary", reason: "too_short" },
+      { field: "performedAt", reason: "in_future" },
+    ]);
+    await expect(rejection(api.reportCompletion(UNIT_2B_INTERVENTION, 4, report, "c2"))).resolves.toMatchObject({
+      status: 409,
+      code: "VERSION_CONFLICT",
+    });
+    await expect(rejection(api.requestRework(UNIT_2B_INTERVENTION, 5, "Not done.", "r1"))).resolves.toMatchObject({
+      status: 404,
+    });
+    await expect(rejection(world().requestRework(UNIT_2B_INTERVENTION, 5, "Not done.", "r1"))).resolves.toMatchObject({
+      status: 409,
+      code: "INVALID_TRANSITION",
+      extensions: { currentState: "booked" },
+    });
+  });
+
+  it("asks an administrator who reports for the contractor for a reason, which the contractor does not see", async () => {
+    const admin = world("administrator-b");
+    const missing = await rejection(admin.reportCompletion(ROOF_INTERVENTION, 6, report, "c1"));
+    expect(missing!.extensions["errors"]).toEqual([{ field: "reason", reason: "required" }]);
+    await admin.reportCompletion(ROOF_INTERVENTION, 6, { ...report, reason: "The contractor phoned it in." }, "c2");
+    const [roof] = (await admin.listInterventions(ROOF)).items;
+    expect(roof!.completions).toEqual([
+      expect.objectContaining({ reporterRole: "administrator", reason: "The contractor phoned it in." }),
+    ]);
+  });
+
+  it("sends the latest report back for rework, keeps it, and numbers the next one", async () => {
+    const admin = world("administrator-b");
+    await admin.reportCompletion(ROOF_INTERVENTION, 6, { ...report, reason: "Phoned in." }, "c1");
+    const invalid = await rejection(admin.requestRework(ROOF_INTERVENTION, 7, "  ", "r0"));
+    expect(invalid!.extensions["errors"]).toEqual([{ field: "reason", reason: "required" }]);
+    await expect(admin.requestRework(ROOF_INTERVENTION, 7, "The tap still drips.", "r1")).resolves.toMatchObject({
+      state: "in_progress",
+      version: 8,
+    });
+    // The same key and body replay the answer; nothing changes twice.
+    await expect(admin.requestRework(ROOF_INTERVENTION, 7, "The tap still drips.", "r1")).resolves.toMatchObject({
+      version: 8,
+    });
+    await admin.reportCompletion(ROOF_INTERVENTION, 8, { ...report, reason: "Phoned in again." }, "c2");
+    const [roof] = (await admin.listInterventions(ROOF)).items;
+    expect(roof!.completions.map((c) => [c.number, c.reworkReason])).toEqual([
+      [1, "The tap still drips."],
+      [2, null],
+    ]);
+  });
+
+  it("refuses more work once the issue is resolved, with the issue's state", async () => {
+    const identity = createMockIdentity();
+    identity.set("contractor");
+    const resolved = async (): Promise<DispatchIssue> => ({
+      buildingId: "any",
+      state: "resolved",
+      category: "plumbing",
+      urgency: "high",
+      areaLabel: "Unit 2B",
+    });
+    const api = mockDispatchApi(identity, runtime, clock, true, resolved);
+    await expect(rejection(api.reportCompletion(UNIT_2B_INTERVENTION, 5, report, "c1"))).resolves.toMatchObject({
+      status: 409,
+      code: "INVALID_TRANSITION",
+      extensions: { currentState: "resolved" },
+    });
+  });
+});

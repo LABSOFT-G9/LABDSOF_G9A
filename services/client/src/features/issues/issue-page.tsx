@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { useServices } from "@/app/context";
 import type { IssueState } from "@/contracts/issue";
 import { hasBuildingRole, useSession } from "@/features/auth";
-import { BookingPanel, InterventionRequestPanel } from "@/features/interventions";
+import { BookingPanel, InterventionRequestPanel, WorkPanel } from "@/features/interventions";
 import { historyQuery, issueQuery } from "@/features/issues/api";
 import { IssueHistory } from "@/features/issues/issue-history";
 import { IssueStateBadge } from "@/features/issues/issue-state";
@@ -100,6 +100,7 @@ export function IssuePage({ issueId }: { issueId: string }) {
           {isAdministrator && DISPATCHABLE.includes(issue.state) ? <InterventionRequestPanel issue={issue} /> : null}
 
           {isAdministrator && !BEFORE_DISPATCH.includes(issue.state) ? <BookingPanel issueId={issue.issueId} /> : null}
+          {isAdministrator && !BEFORE_DISPATCH.includes(issue.state) ? <WorkPanel issueId={issue.issueId} /> : null}
 
           {isAdministrator ? (
             <Card>
