@@ -9,11 +9,12 @@ Implemented so far, US-10-01 ([#91](https://github.com/LABSOFT-G9/LABDSOF_G9A/is
 - limited retries, with refused and exhausted requests logged and counted by event and correlation ID only;
 - `GET /notifications`: the caller's own inbox, newest first, paged, with read state, an unread count, and marking one or all read.
 
+The client's inbox and the top bar's unread badge read this API (US-10-02, [#92](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/92)).
+
 Not yet:
 
 - RabbitMQ and the messaging starter (EN-02-02, [#78](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/78)), so no event reaches this service yet;
 - the producer side: Issue choosing recipients and publishing `NotificationRequested` (US-10-03, [#110](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/110));
-- the client inbox (US-10-02, [#92](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/92));
 - other channels (email, push), preferences (`GET`/`PUT /preferences`), invitations and the Keycloak address lookup of ADR-007. US-10 delivers one in-app channel. See [Adding a channel](#adding-a-channel).
 
 ## Architecture
