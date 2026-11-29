@@ -1,9 +1,9 @@
 """Provider-free rules-v1 category and urgency suggestions."""
 
-from dataclasses import dataclass
 import re
 import unicodedata
 
+from triage.model import TriageSuggestion
 
 RULES_VERSION = "rules-v1"
 
@@ -75,20 +75,9 @@ _URGENCY_NOTES = {
 }
 
 
-@dataclass(frozen=True)
-class RulesSuggestion:
-    category: str
-    urgency: str
-    rationale: str
-    needs_review: bool
-    origin: str
-    rules_version: str
-    failure_code: str | None
-
-
 def classify_with_rules(
     text: str, *, provider_failure: str | None = None,
-) -> RulesSuggestion | None:
+) -> TriageSuggestion | None:
     """Return a versioned suggestion, or leave unmatched and ambiguous text for manual review.
 
     With AI disabled, omit `provider_failure`. After the provider path gives up,
@@ -107,7 +96,7 @@ def classify_with_rules(
 
     category = categories[0]
     urgency = _urgency(clauses)
-    return RulesSuggestion(
+    return TriageSuggestion(
         category=category,
         urgency=urgency,
         rationale=f"{_RATIONALES[category]} {_URGENCY_NOTES[urgency]}",
