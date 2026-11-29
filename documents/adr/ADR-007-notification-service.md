@@ -66,8 +66,8 @@ adapters.in
 
 Issue and Dispatch publish `NotificationRequested` to the `bmc.events` exchange ([ADR-003](ADR-003-asynchronous-messaging-rabbitmq.md)); it is routed to `notification.inbox`. The payload is `notificationId` (idempotency key), `sourceEventId`, `recipientUserIds`, `templateKey`, `params` (no private text) and `priority`.
 
-- Issue decides recipients for issue-side events, and for Dispatch-driven events it projects (it owns memberships).
-- Dispatch decides recipients for contractor-addressed events (from its own data) and for administrator-addressed events from its projection of building administrators.
+- Issue decides recipients for issue-side events and for the Dispatch events it projects, for residents and administrators alike (it owns memberships).
+- Dispatch decides recipients only for contractor-addressed events (the `contractor.*` templates), from its own data. It requests no administrator notification, so none is sent twice.
 - Notification never reads memberships and never interprets domain events.
 
 **Invitation exception.** An e-invite goes to someone with no account, so `NotificationRequested` carries `recipientAddress` and the invite link instead of `recipientUserIds`. This is the only message type with an address and a secret link. Before acknowledging it, Notification commits a delivery row that holds the recipient address and the invite link, in its own database and readable only by the Notification service user; the row is deleted once the email is sent or when the invitation expires. Only then is the message acknowledged, so a crash before the SMTP send cannot lose the address and link, which cannot be rebuilt. The DLQ message TTL of 7 days applies in the DLQ only (live-queue retention: EN01-U6), the delivery log keeps neither address nor link after the send, and payloads are never logged. Whether Notification keeps a rendered body is an EN-01-04 point.
@@ -98,20 +98,22 @@ When SMTP is unavailable, the in-app notification is still created, the email de
 
 ### Mapping to the workflow notification table
 
-The [notification table](../workflows/bmc-workflows.md#notification-table) maps to templates. Which service requests each one is a proposal for the EN-01-01 views:
+The [notification table](../workflows/bmc-workflows.md#notification-table) maps to templates. As built in US-10-03 ([#177](https://github.com/LABSOFT-G9/LABDSOF_G9A/pull/177)), Issue requests every resident and administrator notification, including those for the Dispatch events it projects, and Dispatch requests only the `contractor.*` ones. The split is still a proposal for the EN-01-01 views:
 
-| Workflow event | Notified | Requested by |
+| Workflow event | Notified | Requested by (template) |
 |---|---|---|
 | Invite sent | Resident (email, invitation exception) | Issue |
-| Report received | Resident | Issue |
-| Proposal ready | Administrator | Dispatch (matching is in Dispatch) |
-| Request sent | Contractor | Dispatch |
-| Contractor accepts; counterproposes; booking not recorded | Administrator | Dispatch |
-| Booking confirmed; booking cancelled | Administrator, contractor (cancelled only) | Dispatch |
-| Booking confirmed; booking cancelled | Resident | Issue, after applying the projected Dispatch event |
-| Summary published | Residents of the building | Issue |
-| Work completed | Administrator | Dispatch |
-| Issue closed or reopened | Resident | Issue |
+| Report received | Resident | Issue (`report.received`) |
+| Proposal ready | Administrator | Not built: no template in the catalogue |
+| Request sent | Contractor | Dispatch (`contractor.request_sent`) |
+| Contractor accepts, counterproposes or declines | Administrator | Issue, after applying the projected Dispatch event (`intervention.contractor_responded`) |
+| Booking not recorded | Administrator | Issue (`booking.not_recorded`) |
+| Booking confirmed | Administrator, resident | Issue (`booking.confirmed`) |
+| Booking cancelled | Administrator, resident | Issue (`booking.cancelled`) |
+| Booking cancelled; terms changed; request cancelled; rework requested | Contractor | Dispatch (`contractor.*`) |
+| Summary published | Residents of the building | Issue (`issue.summary_published`) |
+| Work completed | Administrator, resident | Issue (`intervention.completed`) |
+| Issue closed or reopened | Resident | Issue (not built yet: US-09-02) |
 
 The DEC-06 baseline changes from "one in-app channel" to "in-app plus email (Mailpit in dev/demo)". The workflows' own wording ("one channel in the MVP") must be updated with it.
 
@@ -145,3 +147,5 @@ Review after the spike (EN01-U2: Keycloak service account) and in the EN-01-01 v
 2026-10-27 — Web Push recorded as the next channel adapter, not in the MVP (E71; [ADR-011](ADR-011-installable-pwa-client.md)).
 
 2026-11-01 — revised by Ricardo (Tech Lead) after Martim's review of PR #45 (2026-10-31) and the Copilot review of 2026-10-31; drafting AI-assisted. Reason: acknowledging an invitation before the SMTP send left a crash window in which the address and invite link were lost; Notification now commits a delivery row holding them before acknowledging, deleted after the send or at expiry; the 7-day TTL is stated as DLQ-only. Evidence: Copilot review of PR [#45](https://github.com/Phenriquerafael/LABDSOF_G9A/pull/45); no new source. Affected documents: [security](../09-security-privacy.md) T-15 and §4, [ADR-003](ADR-003-asynchronous-messaging-rabbitmq.md). Final decision, date and participants: pending team review.
+
+2026-11-29 — revised by Ricardo (Tech Lead) after Afonso's review of PR [#177](https://github.com/LABSOFT-G9/LABDSOF_G9A/pull/177); drafting AI-assisted. Reason: US-10-03 has Issue request the administrator notifications for the Dispatch events it projects (contractor response, booking confirmed, not recorded and cancelled, work completed), so Dispatch requesting them too would send them twice; Dispatch keeps only the `contractor.*` templates. Evidence: PR #177; Notification's `TemplateCatalogue` (PR [#163](https://github.com/LABSOFT-G9/LABDSOF_G9A/pull/163)). Affected documents: [technical design](../07-technical-design.md) §2.1 and §4.4. Final decision, date and participants: pending team review.
