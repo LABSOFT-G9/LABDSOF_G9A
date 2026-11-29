@@ -36,9 +36,12 @@ describe("the inbox, over the mock Notification service", () => {
     expect(items[1]).toHaveTextContent("Important");
     expect(items[2]).not.toHaveTextContent("Unread");
 
-    await user.click(screen.getByRole("button", { name: "Show more" }));
+    // By keyboard: on the last page the button goes away, so the first new notification takes the focus.
+    screen.getByRole("button", { name: "Show more" }).focus();
+    await user.keyboard("{Enter}");
     await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(23));
     expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+    await waitFor(() => expect(within(list).getAllByRole("listitem")[20]).toHaveFocus());
   });
 
   it("opens the issue a notification is about and marks it read", async () => {

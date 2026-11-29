@@ -25,27 +25,24 @@ const notFound = () => new ApiError(404, "NOT_FOUND", "Not found.", "mock-correl
 /**
  * Inboxes for the seeded personas, about the seeded issues (`seedIssues`) and interventions (`seedInterventions`), so
  * every link opens a page the recipient may see. Titles are the service's (`TemplateCatalogue`). Resident A1 has more
- * than one page, so "Show more" can be tried.
+ * than one page, so "Show more" can be tried. IDs grow with `createdAt`, as the service's UUIDv7 IDs do, so ordering
+ * and paging by ID work as they do there.
  */
 export function seedNotifications(now: Date): NotificationRecord[] {
   const at = (hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString();
-  let next = 0;
   const record = (
     recipientId: string,
     hoursAgo: number,
     rest: Pick<Notification, "templateKey" | "title" | "link" | "params"> & Partial<Notification>,
-  ): NotificationRecord => {
-    next += 1;
-    return {
-      id: notificationId(String(next).padStart(12, "0")),
-      priority: "normal",
-      createdAt: at(hoursAgo),
-      read: false,
-      readAt: null,
-      recipientId,
-      ...rest,
-    };
-  };
+  ): NotificationRecord => ({
+    id: "",
+    priority: "normal",
+    createdAt: at(hoursAgo),
+    read: false,
+    readAt: null,
+    recipientId,
+    ...rest,
+  });
   const issuePage = (suffix: string) => `/issues/${issueId(suffix)}`;
 
   const records: NotificationRecord[] = [
@@ -108,7 +105,7 @@ export function seedNotifications(now: Date): NotificationRecord[] {
       params: { interventionId: interventionId("000000000002"), areaLabel: "Roof terrace" },
     }),
   ];
-  // Older triage updates for Resident A1, so the inbox has a second page.
+  // Older shared summaries for Resident A1, so the inbox has a second page.
   for (let i = 0; i < 20; i += 1) {
     records.push(
       record(RESIDENT_A1, 72 + i * 24, {
@@ -121,7 +118,10 @@ export function seedNotifications(now: Date): NotificationRecord[] {
       }),
     );
   }
-  return records;
+  // Oldest first gets the smallest ID; the hex digits all have the same width, so string order is ID order.
+  return records
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map((r, index) => ({ ...r, id: notificationId(String(index + 1).padStart(12, "0")) }));
 }
 
 /**
@@ -142,18 +142,18 @@ export function mockNotificationApi(
     // Auth is mocked too: no persona means no session, as the real service would answer 401.
     if (!sub && authIsMocked) throw new ApiError(401, "UNAUTHENTICATED", "Sign in to continue.");
     const visible = authIsMocked ? records.filter((r) => r.recipientId === sub) : records;
-    return [...visible].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+    // `ORDER BY id DESC`, as `JdbcInbox` does.
+    return [...visible].sort((a, b) => b.id.localeCompare(a.id));
   };
   const answer = ({ recipientId: _recipient, ...rest }: NotificationRecord): Notification => rest;
 
   return {
     list: ({ before, limit = 20 }) =>
       runtime.call(() => {
-        const inbox = mine();
-        // A cursor from another inbox only bounds the caller's own rows: here, it starts from the top.
-        const start = before ? inbox.findIndex((r) => r.id === before) + 1 : 0;
-        const page = inbox.slice(start, start + limit);
-        const more = start + limit < inbox.length;
+        // `id < before`, as `JdbcInbox` does: any cursor only bounds the caller's own rows, one from another inbox too.
+        const rest = before ? mine().filter((r) => r.id < before) : mine();
+        const page = rest.slice(0, limit);
+        const more = rest.length > limit;
         return { items: page.map(answer), nextBefore: more ? (page.at(-1)?.id ?? null) : null };
       }),
 

@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Bell, CheckCheck, CircleAlert, CircleCheck, Dot, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServices } from "@/app/context";
 import type { Notification } from "@/contracts/notification";
 import { inboxQuery, markAllReadMutation, markReadMutation, unreadCountQuery } from "@/features/notifications/api";
@@ -111,9 +111,27 @@ export function NotificationsPage() {
   const markRead = useMutation(markReadMutation(notifications, queryClient));
   const markAll = useMutation(markAllReadMutation(notifications, queryClient));
   const [announcement, setAnnouncement] = useState<string | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  // After "Show more", the first new notification takes the focus: the button may be gone on the last page.
+  const focusAfterMore = useRef<number | null>(null);
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   const hasUnread = (unread.data?.unread ?? 0) > 0 || items.some((n) => !n.read);
   const now = clock.now();
+
+  useEffect(() => {
+    const index = focusAfterMore.current;
+    const item = index === null ? null : listRef.current?.children[index];
+    if (item instanceof HTMLElement) {
+      focusAfterMore.current = null;
+      item.focus();
+    }
+  }, [items.length]);
+
+  async function showMore() {
+    focusAfterMore.current = items.length;
+    const result = await query.fetchNextPage();
+    if (result.isError) focusAfterMore.current = null;
+  }
 
   const markAllButton = hasUnread ? (
     <Button
@@ -167,9 +185,13 @@ export function NotificationsPage() {
         </Empty>
       ) : (
         <>
-          <ul className="space-y-3" aria-label={t.notifications.title}>
+          <ul ref={listRef} className="space-y-3" aria-label={t.notifications.title}>
             {items.map((notification) => (
-              <li key={notification.id}>
+              <li
+                key={notification.id}
+                tabIndex={-1}
+                className="focus-visible:ring-ring/50 rounded-xl outline-none focus-visible:ring-[3px]"
+              >
                 <NotificationItem
                   notification={notification}
                   now={now}
@@ -184,7 +206,7 @@ export function NotificationsPage() {
               variant="outline"
               className="mt-4"
               disabled={query.isFetchingNextPage}
-              onClick={() => void query.fetchNextPage()}
+              onClick={() => void showMore()}
             >
               {query.isFetchingNextPage ? t.notifications.loadingMore : t.notifications.showMore}
             </Button>

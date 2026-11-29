@@ -38,11 +38,21 @@ describe("mockNotificationApi (same rules as the Notification service)", () => {
     expect(second.items[0]).not.toHaveProperty("recipientId");
   });
 
-  it("does not let a cursor from another inbox reach it", async () => {
-    const contractor = await world("contractor").api.list({});
-    const { api } = world("administrator-b");
-    const page = await api.list({ before: contractor.items[0]!.id });
-    expect(page.items.map((n) => n.templateKey)).toEqual(["intervention.completed"]);
+  it("pages by ID like the service, so a cursor from another inbox only bounds the caller's own rows", async () => {
+    // The contractor's notification (3 hours ago) sits between Administrator A's two by ID. Read it first: the mock
+    // personas share one storage, so the last world() decides who is signed in.
+    const contractor = (await world("contractor").api.list({})).items[0]!;
+    const { api } = world("administrator-a");
+    const all = (await api.list({})).items;
+    expect(all.map((n) => n.templateKey)).toEqual(["booking.not_recorded", "intervention.contractor_responded"]);
+    const page = await api.list({ before: contractor.id });
+    expect(page.items.map((n) => n.templateKey)).toEqual(["intervention.contractor_responded"]);
+    expect(page.items.every((n) => n.id < contractor.id)).toBe(true);
+    // A cursor the caller never saw, older than everything, gives an empty last page.
+    await expect(api.list({ before: "0199f2a5-0000-7000-8000-000000000000" })).resolves.toEqual({
+      items: [],
+      nextBefore: null,
+    });
   });
 
   it("counts the unread, marks one read once and keeps the first readAt", async () => {
