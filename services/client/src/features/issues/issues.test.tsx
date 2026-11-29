@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Issue, TriageResult } from "@/contracts/issue";
 import type { Session } from "@/ports/auth-session";
 import { ApiError } from "@/shared/lib/errors";
-import { stubIssueApi } from "@/test/fakes";
+import { stubDispatchApi, stubIssueApi } from "@/test/fakes";
 import { renderApp } from "@/test/render-app";
 
 /** US-02-02: the issue list, the triage form and the history view, through the whole app over mock adapters. */
@@ -1016,6 +1016,8 @@ describe("shared issue (US-04-02)", () => {
       services: {
         auth: { me: async () => session, login: async () => undefined, logout: async () => undefined },
         issues: stubIssueApi({ getIssue: async () => issue, getHistory: async () => ({ items: [] }), setImpact }),
+        // An administrator of a triaged issue also gets the booking panel (US-08-02): no intervention yet.
+        dispatch: stubDispatchApi({ listInterventions: async () => ({ items: [] }) }),
       },
     });
     await screen.findByRole("heading", { level: 1, name: "Entrance hall" });
