@@ -7,6 +7,7 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import pt.isep.bmc.issue.application.command.ApplyDispatchEventCommand;
 import pt.isep.bmc.issue.domain.dispatch.DispatchEvent;
 import pt.isep.bmc.issue.domain.dispatch.DispatchEventType;
@@ -169,6 +170,24 @@ class DispatchEventsTest {
 
         assertThat(violations(message)).contains(new FieldViolation("data", "required"));
         assertThatThrownBy(() -> DispatchEvents.parse(JSON.readTree("[]"))).isInstanceOf(ValidationException.class);
+    }
+
+    /** It goes into the outbox, ASCII and up to 64: anything else is refused here, not by the database. */
+    @ParameterizedTest
+    @ValueSource(strings = {"ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "corr-ção", "corr 1", ""})
+    void refusesACorrelationIdTheOutboxCannotKeep(String correlationId) {
+        ObjectNode message = envelope("InterventionStarted", data(""));
+        message.put("correlationid", correlationId);
+
+        assertThat(violations(message)).containsExactly(new FieldViolation("correlationid", "invalid_format"));
+    }
+
+    @Test
+    void readsTheLongestCorrelationIdTheOutboxKeeps() {
+        ObjectNode message = envelope("InterventionStarted", data(""));
+        message.put("correlationid", "c".repeat(64));
+
+        assertThat(DispatchEvents.parse(message).correlationId()).hasSize(64);
     }
 
     @Test

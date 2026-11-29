@@ -50,7 +50,7 @@ public final class PendingCriticalChecksRunner implements ApplicationListener<Ap
         }
     }
 
-    /** The result of this start's pass, or empty when it failed. */
+    /** The result of this start's pass, or empty when it failed or was stopped. */
     public CompletableFuture<Optional<Result>> finished() {
         return finished;
     }
@@ -63,12 +63,16 @@ public final class PendingCriticalChecksRunner implements ApplicationListener<Ap
             finished.complete(Optional.of(result));
         } catch (RuntimeException e) {
             log.warn("Pending critical checks were not completed: {}", e.getClass().getName());
+        } finally {
+            // Also on an Error: whoever waits on finished() gets an answer, not a hang.
             finished.complete(Optional.empty());
         }
     }
 
+    /** Stops the pass; one that has not finished, or never started, counts as failed. */
     @Override
     public void destroy() {
         executor.shutdownNow();
+        finished.complete(Optional.empty());
     }
 }

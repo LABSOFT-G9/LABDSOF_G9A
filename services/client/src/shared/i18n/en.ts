@@ -210,7 +210,7 @@ export const en = {
       intervention_terms_changed: "Terms of the request changed",
       booking_confirmed: "Booking confirmed with the calendar",
       booking_confirmed_manually: "Booking confirmed manually",
-      booking_state_changed: "Booking not confirmed yet",
+      booking_state_changed: "Booking status changed",
       intervention_started: "Work started",
       completion_reported: "Completion reported",
       rework_requested: "Work to be redone",

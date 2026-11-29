@@ -11,9 +11,12 @@ public record IssueHistoryResponse(List<Entry> items) {
      *                  {@code triage_suggested}, otherwise {@code null}
      * @param reason    internal: {@code null} for residents
      * @param origin    on {@code triage_suggested} only: {@code ai}, {@code rules} or {@code fallback}
-     * @param applied   on {@code triage_suggested} only: {@code false} for a suggestion that arrived
-     *                  late and changed nothing
-     * @param code      on {@code critical_alert_raised} only: the code of the rule that matched
+     * @param applied   on {@code triage_suggested} and Dispatch entries: {@code false} for a suggestion or
+     *                  an event that arrived late and changed nothing; otherwise {@code null}
+     * @param code      on {@code critical_alert_raised}: the code of the rule that matched; on Dispatch
+     *                  entries: the decision, the reason code or the booking state. Internal: {@code null}
+     *                  for residents
+     * @param window    on {@code booking_confirmed} and {@code booking_confirmed_manually}: the booked window
      */
     public record Entry(
             int sequence,

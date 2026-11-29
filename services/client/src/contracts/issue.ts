@@ -304,12 +304,17 @@ export const HistoryEntrySchema = z.object({
   /** `triage_suggested` only: who suggested it (agreed on #108, from `TriageSuggested.origin`). */
   origin: SuggestionOriginSchema.nullish(),
   /**
-   * `triage_suggested` only: whether the suggestion was applied. `false` when it named a version the issue had already
-   * left, before or after a decision (agreed on #108; technical design §3.3).
+   * `triage_suggested` and Dispatch entries: whether the suggestion or event was applied. `false` when it came late
+   * and changed nothing (agreed on #108; technical design §3.3). `null` on every other entry.
    */
-  applied: z.boolean().optional(),
-  /** `critical_alert_raised` only: the matched rule's code (agreed on #96), worded by the client. */
+  applied: z.boolean().nullish(),
+  /**
+   * `critical_alert_raised`: the matched rule's code (agreed on #96), worded by the client. Dispatch entries: the
+   * decision, the reason code or the booking state. Administrators only.
+   */
   code: z.string().nullish(),
+  /** `booking_confirmed` and `booking_confirmed_manually`: the booked window. */
+  window: z.object({ start: z.iso.datetime({ offset: true }), end: z.iso.datetime({ offset: true }) }).nullish(),
 });
 export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 export const HistorySchema = z.object({ items: z.array(HistoryEntrySchema) });

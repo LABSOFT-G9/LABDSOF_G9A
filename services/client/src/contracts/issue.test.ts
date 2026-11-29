@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SubmitReportSchema, TriageRequestSchema } from "@/contracts/issue";
+import { HistorySchema, SubmitReportSchema, TriageRequestSchema } from "@/contracts/issue";
 
 const valid = { buildingId: "b", areaId: "a", text: "The garage door does not close." };
 const reasons = (input: unknown) => {
@@ -72,5 +72,60 @@ describe("TriageRequestSchema", () => {
     expect(reasons({ category: "lift", urgency: "low", reason: "Bell \u0007 here" })).toEqual([
       "reason:invalid_characters",
     ]);
+  });
+});
+
+describe("HistorySchema", () => {
+  /** Every field the service writes, with `null` where an entry type has no value (IssueHistoryResponse.Entry). */
+  const entry = (fields: Record<string, unknown>) => ({
+    sequence: 1,
+    type: "report_received",
+    visibility: "public",
+    actorRole: "resident",
+    occurredAt: "2026-11-28T10:00:00.123Z",
+    category: null,
+    urgency: null,
+    reason: null,
+    origin: null,
+    applied: null,
+    code: null,
+    window: null,
+    ...fields,
+  });
+
+  it("reads a history as the service writes it, with nulls on the fields an entry does not use", () => {
+    const parsed = HistorySchema.safeParse({
+      items: [
+        entry({}),
+        entry({
+          sequence: 2,
+          type: "triage_suggested",
+          visibility: "internal",
+          actorRole: "system",
+          category: "plumbing",
+          urgency: "high",
+          origin: "ai",
+          applied: false,
+        }),
+        entry({
+          sequence: 3,
+          type: "critical_alert_raised",
+          visibility: "internal",
+          actorRole: "system",
+          code: "gas_smell",
+        }),
+        entry({
+          sequence: 4,
+          type: "booking_confirmed",
+          actorRole: "system",
+          applied: true,
+          window: { start: "2026-12-02T09:00:00Z", end: "2026-12-02T12:00:00Z" },
+        }),
+      ],
+    });
+
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.items.map((item) => item.applied)).toEqual([null, false, null, true]);
+    expect(parsed.data?.items[3]?.window).toEqual({ start: "2026-12-02T09:00:00Z", end: "2026-12-02T12:00:00Z" });
   });
 });

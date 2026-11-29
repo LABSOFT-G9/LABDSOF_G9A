@@ -62,7 +62,9 @@ public final class DispatchEvents {
         Optional<Long> version = number(envelope, "aggregateversion", violations)
                 .filter(v -> positive(v, "aggregateversion", violations));
         Optional<UUID> buildingId = uuid(envelope, "buildingid", violations);
-        Optional<String> correlationId = text(envelope, "correlationid", violations);
+        // The same form as the X-Correlation-Id the REST side keeps: it goes into the outbox as ASCII, up to 64.
+        Optional<String> correlationId = text(envelope, "correlationid", violations)
+                .filter(id -> matches(id, EVENT_ID, "correlationid", violations));
 
         JsonNode data = envelope.get("data");
         if (data == null || !data.isObject()) {

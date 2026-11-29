@@ -44,6 +44,27 @@ class PendingCriticalChecksRunnerTest {
         runner.destroy();
     }
 
+    @Test
+    void anErrorStillEndsThePassSoNoOneWaitsForever() throws Exception {
+        PendingCriticalChecksRunner runner = new PendingCriticalChecksRunner(() -> {
+            throw new StackOverflowError("synthetic");
+        });
+
+        runner.start();
+
+        assertThat(runner.finished().get(5, TimeUnit.SECONDS)).isEqualTo(Optional.empty());
+        runner.destroy();
+    }
+
+    @Test
+    void aShutdownBeforeThePassRunsEndsItAsFailed() throws Exception {
+        PendingCriticalChecksRunner runner = new PendingCriticalChecksRunner(() -> new Result(1, 0, 0));
+
+        runner.destroy();
+
+        assertThat(runner.finished().get(1, TimeUnit.SECONDS)).isEqualTo(Optional.empty());
+    }
+
     private static void await(CountDownLatch latch) {
         try {
             latch.await(5, TimeUnit.SECONDS);
