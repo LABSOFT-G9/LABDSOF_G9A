@@ -1,6 +1,6 @@
 # LABDSOF_G9A — agent instructions
 
-**BMC — Building Maintenance Coordinator** (ISEP LABDSOF 26/27): platform to coordinate condominium faults. Repo `LABSOFT-G9/LABDSOF_G9A` (moved from `Phenriquerafael/LABDSOF_G9A`), default branch `main`. Current stage: **Sprint B — implementation**: the services in `services/`, the web client, PR checks behind the required `ci-required` check, and a deployment to dev on every merge to `main`; production is not provisioned yet. These rules apply to every agent (opencode, Codex, Claude Code, T3 Code) working in this repository.
+**BMC — Building Maintenance Coordinator** (ISEP LABDSOF 26/27): platform to coordinate condominium faults. Repo `Phenriquerafael/LABDSOF_G9A`, default branch `main`. Current stage: **Sprint 1 — discovery/validation/design**; there is no application code, tests, CI or deployment yet (walking skeleton excluded by DEC-11). These rules apply to every agent (opencode, Codex, Claude Code, T3 Code) working in this repository.
 
 This file holds only the always-on rules. Details (where to find what, commits, branches, PRs, reviews, issues, labels, milestones, DoR/DoD, commands, pitfalls) live in the `labdsof-workflow` skill — load it before any commit, PR, review or issue work, and edit details there, not here.
 
@@ -30,6 +30,5 @@ Canonical copies live in `.agents/skills/` (open standard), mirrored byte-for-by
 
 - Branch from `main` (`docs/DISC-02-competitors`); commit as `<ID>: <imperative summary>`; follow `.github/pull_request_template.md`; squash-merge.
 - Documentation-only changes are verified by content, source, consistency and link review; do not claim code tests ran.
-- Code changes run the changed service's own checks before the PR (commands in the skill), and need `ci-required` green to merge.
 - Commits named `update metrics` are automation; do not hand-edit `workflow-scripts/data/history-sprint-{a,b,c}.json`.
 - In T3 Code sessions, register any PR you open for the thread with the `link_pull_request` tool.

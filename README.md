@@ -1,13 +1,13 @@
 # Building Maintenance Coordinator · LABDSOF 26/27
 
-[![Validate chart data](https://github.com/LABSOFT-G9/LABDSOF_G9A/actions/workflows/check-sprints.yml/badge.svg)](https://github.com/LABSOFT-G9/LABDSOF_G9A/actions/workflows/check-sprints.yml)
-[![Metrics Snapshot](https://github.com/LABSOFT-G9/LABDSOF_G9A/actions/workflows/metrics.yml/badge.svg)](https://github.com/LABSOFT-G9/LABDSOF_G9A/actions/workflows/metrics.yml)
+[![Validate chart data](https://github.com/Phenriquerafael/LABDSOF_G9A/actions/workflows/check-sprints.yml/badge.svg)](https://github.com/Phenriquerafael/LABDSOF_G9A/actions/workflows/check-sprints.yml)
+[![Metrics Snapshot](https://github.com/Phenriquerafael/LABDSOF_G9A/actions/workflows/metrics.yml/badge.svg)](https://github.com/Phenriquerafael/LABDSOF_G9A/actions/workflows/metrics.yml)
 
 **BMC** is a proposed platform to help condominium administrators and residents coordinate faults: from the first report through intervention and closure, with traceable information and AI-assisted triage.
 
-**Current stage: Sprint B — implementation.** The repository contains the services (`services/`), the web client, the event contracts and the local stack. Every pull request runs the CI checks, and every merge to `main` deploys to dev ([CI pipeline](#ci-pipeline-and-local-checks)). Production is not provisioned yet (US-17-02, #84).
+**Current stage: Sprint 1 — discovery, validation and design.** The repository contains planning documentation and templates. **It does not yet contain an application, software tests, CI/CD or executable deployment.**
 
-**Sprint 1 scope (closed):** the evaluator clarified that the walking skeleton is optional, and the team decided not to develop it this sprint. This is recorded in [DEC-11](documents/planning/decisions-and-feedback.md#confirmed-sprint-1-scope-decision--dec-11); later implementation requirements remain applicable.
+**Confirmed Sprint 1 scope:** the evaluator clarified that the walking skeleton is optional, and the team decided not to develop it this sprint. This is recorded in [DEC-11](documents/planning/decisions-and-feedback.md#confirmed-sprint-1-scope-decision--dec-11); later implementation requirements remain applicable.
 
 ## Start here
 
