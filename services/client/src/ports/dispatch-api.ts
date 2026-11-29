@@ -1,11 +1,18 @@
 import type {
+  Assignment,
+  AssignmentList,
   BookingCommandResult,
+  ChangeTerms,
   ContractorReplaced,
+  ContractorResponse,
   DraftIntervention,
   DraftReceipt,
   EligibleContractors,
   InterventionList,
   ManualConfirmation,
+  ProposalApproved,
+  ResponseRecorded,
+  TermsChanged,
 } from "@/contracts/dispatch";
 
 /** The Dispatch service, as the client needs it. Grows one method per use case (ADR-009). */
@@ -36,6 +43,51 @@ export interface DispatchApi {
     contractorId: string,
     idempotencyKey: string,
   ): Promise<ContractorReplaced>;
+
+  /**
+   * Approve the current proposal version and send the request (US-07): `sent`, or `scheduling_pending` when the
+   * version is the contractor's counterproposal (that is their acceptance too). `version` is sent as `If-Match`.
+   * `400 proposalVersion not_current`; `409 INVALID_TRANSITION` / `VERSION_CONFLICT`; `422 CONTRACTOR_HAS_NO_ACCOUNT`
+   * (only a contractor with a login can be sent a request) and `422 CONTRACTOR_NOT_ELIGIBLE`.
+   */
+  approveProposal(
+    interventionId: string,
+    version: number,
+    proposalVersion: number,
+    idempotencyKey: string,
+  ): Promise<ProposalApproved>;
+
+  /**
+   * New terms before the contractor's answer (US-07), from `awaiting_approval` or `sent`: a new version, back to
+   * `awaiting_approval`, and an earlier approval no longer counts. `version` is sent as `If-Match`.
+   */
+  changeTerms(
+    interventionId: string,
+    version: number,
+    terms: ChangeTerms,
+    idempotencyKey: string,
+  ): Promise<TermsChanged>;
+
+  /** The requests sent to the signed-in contractor, last changed first (US-07). Empty for anyone else. */
+  listAssignments(signal?: AbortSignal): Promise<AssignmentList>;
+
+  /**
+   * One request as its contractor sees it (US-07): the work, the versions sent and their own counterproposals. `404`
+   * before it is sent to them, and for anyone else.
+   */
+  getAssignment(interventionId: string, signal?: AbortSignal): Promise<Assignment>;
+
+  /**
+   * The contractor's answer to the version they were sent (US-07): accept (`scheduling_pending`), decline
+   * (`declined`) or counterpropose (`awaiting_approval`, a new version). `version` is the request's version, sent as
+   * `If-Match`. `400 proposalVersion not_current`; `409 INVALID_TRANSITION` once it is no longer `sent`.
+   */
+  respond(
+    interventionId: string,
+    version: number,
+    response: ContractorResponse,
+    idempotencyKey: string,
+  ): Promise<ResponseRecorded>;
 
   /**
    * The issue's interventions, newest first, terminal ones included (US-08). Administrators of the issue's building

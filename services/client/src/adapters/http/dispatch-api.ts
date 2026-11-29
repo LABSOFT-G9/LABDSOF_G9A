@@ -1,10 +1,15 @@
 import type { HttpClient } from "@/adapters/http/client";
 import {
+  AssignmentListSchema,
+  AssignmentSchema,
   BookingCommandResultSchema,
   ContractorReplacedSchema,
   DraftReceiptSchema,
   EligibleContractorsSchema,
   InterventionListSchema,
+  ProposalApprovedSchema,
+  ResponseRecordedSchema,
+  TermsChangedSchema,
 } from "@/contracts/dispatch";
 import type { DispatchApi } from "@/ports/dispatch-api";
 
@@ -26,6 +31,35 @@ export function httpDispatchApi(http: HttpClient): DispatchApi {
       http.request("PATCH", `${PREFIX}/interventions/${segment(interventionId)}`, {
         schema: ContractorReplacedSchema,
         body: { contractorId },
+        ifMatch: version,
+        idempotencyKey,
+      }),
+    approveProposal: (interventionId, version, proposalVersion, idempotencyKey) =>
+      http.request("POST", `${PREFIX}/interventions/${segment(interventionId)}/approval`, {
+        schema: ProposalApprovedSchema,
+        body: { proposalVersion },
+        ifMatch: version,
+        idempotencyKey,
+      }),
+    changeTerms: (interventionId, version, terms, idempotencyKey) =>
+      http.request("POST", `${PREFIX}/interventions/${segment(interventionId)}/proposals`, {
+        schema: TermsChangedSchema,
+        body: terms,
+        ifMatch: version,
+        idempotencyKey,
+      }),
+    listAssignments: (signal) =>
+      http.get(
+        `${PREFIX}/interventions?${new URLSearchParams({ assigned: "me" }).toString()}`,
+        AssignmentListSchema,
+        signal,
+      ),
+    getAssignment: (interventionId, signal) =>
+      http.get(`${PREFIX}/interventions/${segment(interventionId)}`, AssignmentSchema, signal),
+    respond: (interventionId, version, response, idempotencyKey) =>
+      http.request("POST", `${PREFIX}/interventions/${segment(interventionId)}/response`, {
+        schema: ResponseRecordedSchema,
+        body: response,
         ifMatch: version,
         idempotencyKey,
       }),

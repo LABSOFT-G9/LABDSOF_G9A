@@ -79,13 +79,52 @@ export const BookingSchema = z.object({
 });
 export type Booking = z.infer<typeof BookingSchema>;
 
-/** One version of the terms (`InterventionResponse.Proposal`); only what the draft view (US-06) reads. */
+/** Who wrote a proposal version: the administrator, or the contractor with a counterproposal (US-07). */
+export const ProposalAuthorSchema = z.enum(["administrator", "contractor"]);
+export type ProposalAuthor = z.infer<typeof ProposalAuthorSchema>;
+
+/** The contractor's answer to an approved version (`ResponseDecision`). */
+export const ResponseDecisionSchema = z.enum(["accept", "decline", "counterpropose"]);
+export type ResponseDecision = z.infer<typeof ResponseDecisionSchema>;
+
+/** Why a contractor declines (`DeclineReason`). */
+export const DeclineReasonSchema = z.enum(["unavailable", "outside_expertise", "terms_not_acceptable", "other"]);
+export type DeclineReason = z.infer<typeof DeclineReasonSchema>;
+
+/** A cost estimate: the amount is a decimal string (`"85.00"`), so nothing is rounded; the currency is `EUR`. */
+export const CostSchema = z.object({ amount: z.string(), currency: z.string() });
+export type Cost = z.infer<typeof CostSchema>;
+
+/** The contractor's answer recorded on the version it answered (`InterventionResponse.Response`). */
+export const ProposalResponseSchema = z.object({
+  decision: z.string(),
+  /** With a decline. A plain string, so a reason added later is still shown, by its code. */
+  reasonCode: z.string().nullable(),
+  /** The contractor's text with a decline, if any. */
+  note: z.string().nullable(),
+  /** The version a counterproposal created. */
+  counterProposalVersion: z.number().int().nullable(),
+  respondedAt: z.string(),
+});
+export type ProposalResponse = z.infer<typeof ProposalResponseSchema>;
+
+/**
+ * One version of the terms (`InterventionResponse.Proposal`). The US-07 fields are optional so an answer without them
+ * (a fixture of the booking screens, say) still parses; Dispatch always sends them.
+ */
 export const ProposalSchema = z.object({
   proposalVersion: z.number().int(),
+  authorRole: ProposalAuthorSchema.optional(),
   scopeExtract: z.string(),
   window: WindowSchema,
   terms: z.string(),
+  /** `null` when the version has none. */
+  proposedCost: CostSchema.nullish(),
   createdAt: z.string(),
+  /** `null` until the administrator approved this version. */
+  approvedAt: z.string().nullish(),
+  /** `null` until the contractor answered this version. */
+  response: ProposalResponseSchema.nullish(),
 });
 export type Proposal = z.infer<typeof ProposalSchema>;
 
@@ -98,6 +137,10 @@ export const InterventionSchema = z.object({
   contractor: z.object({ contractorId: z.string(), displayName: z.string(), synthetic: z.boolean() }),
   /** The current version of the terms. Dispatch always sends it; optional so a booking-only answer still parses. */
   proposal: ProposalSchema.nullish(),
+  /** Every version, oldest first, with its approval and the contractor's answer (US-07). */
+  proposals: z.array(ProposalSchema).optional(),
+  /** The version the administrator approved and sent; `null` before, and again after new terms. */
+  approvedProposalVersion: z.number().int().nullish(),
   agreedProposalVersion: z.number().int().nullable(),
   /** The current booking; `null` before the terms are agreed. */
   booking: BookingSchema.nullable(),
@@ -209,6 +252,93 @@ export const ContractorReplacedSchema = z.object({
   contractorId: z.string(),
 });
 export type ContractorReplaced = z.infer<typeof ContractorReplacedSchema>;
+
+/*
+ * Agreeing the terms (US-07), as merged in #158: `POST /interventions/{id}/approval`, `/proposals` and `/response`,
+ * and the contractor's reads `GET /interventions?assigned=me` and `GET /interventions/{id}` (services/dispatch README).
+ */
+
+/** `200` of `POST /interventions/{id}/approval`: `sent`, or `scheduling_pending` for a contractor's counterproposal. */
+export const ProposalApprovedSchema = z.object({
+  interventionId: z.string(),
+  state: InterventionStateSchema,
+  version: z.number().int(),
+  approvedProposalVersion: z.number().int(),
+});
+export type ProposalApproved = z.infer<typeof ProposalApprovedSchema>;
+
+/** `POST /interventions/{id}/proposals`: new terms before the contractor's answer. The contractor stays. */
+export const ChangeTermsSchema = z.object({ scopeExtract: z.string(), window: WindowSchema, terms: z.string() });
+export type ChangeTerms = z.infer<typeof ChangeTermsSchema>;
+
+/** `200` of `POST /interventions/{id}/proposals`: `awaiting_approval` with the new version. */
+export const TermsChangedSchema = z.object({
+  interventionId: z.string(),
+  state: InterventionStateSchema,
+  version: z.number().int(),
+  proposalVersion: z.number().int(),
+});
+export type TermsChanged = z.infer<typeof TermsChangedSchema>;
+
+/** `InterventionAgreement.NOTE_MAX` in services/dispatch: the note of a decline. */
+export const DECLINE_NOTE_MAX = 500;
+
+/**
+ * `POST /interventions/{id}/response`: the contractor's answer to the version named. A decline carries a reason and
+ * an optional note; a counterproposal a window, terms and an optional cost. Dispatch ignores the fields that do not
+ * belong to the decision, and the client does not send them.
+ */
+export type ContractorResponse =
+  | { readonly proposalVersion: number; readonly decision: "accept" }
+  | {
+      readonly proposalVersion: number;
+      readonly decision: "decline";
+      readonly reasonCode: DeclineReason;
+      readonly note?: string;
+    }
+  | {
+      readonly proposalVersion: number;
+      readonly decision: "counterpropose";
+      readonly window: Window;
+      readonly terms: string;
+      readonly proposedCost?: Cost;
+    };
+
+/** `200` of `POST /interventions/{id}/response`; `proposalVersion` is the new one after a counterproposal. */
+export const ResponseRecordedSchema = z.object({
+  interventionId: z.string(),
+  state: InterventionStateSchema,
+  version: z.number().int(),
+  proposalVersion: z.number().int(),
+});
+export type ResponseRecorded = z.infer<typeof ResponseRecordedSchema>;
+
+/**
+ * A request as the assigned contractor sees it (`AssignmentResponse`): the work, the versions sent to them and their
+ * own counterproposals. Never the issue, the report or a resident.
+ */
+export const AssignmentSchema = z.object({
+  interventionId: z.string(),
+  state: InterventionStateSchema,
+  version: z.number().int(),
+  contractor: z.object({ contractorId: z.string(), displayName: z.string(), synthetic: z.boolean() }),
+  /** `category` and `urgency` are `null` while undecided. */
+  work: z.object({ category: z.string().nullable(), urgency: z.string().nullable(), areaLabel: z.string() }),
+  /** The version the contractor can answer now; `null` unless the request is `sent`. */
+  awaitingResponseTo: z.number().int().nullable(),
+  agreedProposalVersion: z.number().int().nullable(),
+  proposals: z.array(ProposalSchema),
+  /** The current booking, `null` before the terms are agreed. */
+  booking: z
+    .object({ state: BookingStateSchema, source: BookingSourceSchema.nullable(), window: WindowSchema })
+    .nullable(),
+  updatedAt: z.string(),
+});
+export type Assignment = z.infer<typeof AssignmentSchema>;
+
+/** `GET /interventions?assigned=me`: the requests sent to the caller, last changed first. */
+export const AssignmentListSchema = z.object({ items: z.array(AssignmentSchema) });
+export type AssignmentList = z.infer<typeof AssignmentListSchema>;
 
 /** `BookingCommands.REASON_MAX` in services/dispatch. */
 export const MANUAL_REASON_MAX = 500;

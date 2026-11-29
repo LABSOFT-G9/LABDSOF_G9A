@@ -272,3 +272,212 @@ describe("mockDispatchApi contractor selection (US-06, same rules as the Dispatc
     });
   });
 });
+
+describe("mockDispatchApi approval and response (US-07, same rules as the Dispatch service)", () => {
+  const ISSUE = "0199f2a1-0000-7000-8000-000000009002";
+  const PLUMBING_CO = "0199f2a0-0000-7000-8000-000000000401";
+  const AQUA_PLUMBERS = "0199f2a0-0000-7000-8000-00000000e006";
+  const BUILDING_A = "0199f2a0-0000-7000-8000-00000000b001";
+  const issue: DispatchIssue = {
+    buildingId: BUILDING_A,
+    state: "triaged",
+    category: "plumbing",
+    urgency: "high",
+    areaLabel: "Entrance hall",
+  };
+
+  /** One mock service, and a way to act on it as each persona. */
+  function world2() {
+    const identity = createMockIdentity();
+    const api = mockDispatchApi(identity, runtime, clock, true, async (id) => (id === ISSUE ? issue : null));
+    const as = (persona: string) => {
+      identity.set(persona);
+      return api;
+    };
+    return { as };
+  }
+
+  const draft = (contractorId = PLUMBING_CO): DraftIntervention => ({
+    issueId: ISSUE,
+    contractorId,
+    scopeExtract: "Replace the leaking valve under the sink.",
+    window: { start: inHours(24), end: inHours(26) },
+    terms: "Fixed price, materials included.",
+  });
+
+  async function sentRequest() {
+    const w = world2();
+    const { interventionId } = await w.as("administrator-a").createIntervention(draft(), "d1");
+    await w.as("administrator-a").approveProposal(interventionId, 1, 1, "a1");
+    return { w, interventionId };
+  }
+
+  it("approving sends the request, and only then does the contractor see it", async () => {
+    const w = world2();
+    const { interventionId } = await w.as("administrator-a").createIntervention(draft(), "d1");
+    await expect(w.as("contractor").listAssignments()).resolves.toMatchObject({
+      items: expect.not.arrayContaining([expect.objectContaining({ interventionId })]),
+    });
+    await expect(rejection(w.as("contractor").getAssignment(interventionId))).resolves.toMatchObject({ status: 404 });
+
+    await expect(w.as("administrator-a").approveProposal(interventionId, 1, 1, "a1")).resolves.toEqual({
+      interventionId,
+      state: "sent",
+      version: 2,
+      approvedProposalVersion: 1,
+    });
+    const request = await w.as("contractor").getAssignment(interventionId);
+    expect(request).toMatchObject({
+      state: "sent",
+      awaitingResponseTo: 1,
+      work: { category: "plumbing", urgency: "high", areaLabel: "Entrance hall" },
+    });
+    // The contractor is never told the issue, the building or the report.
+    expect(request).not.toHaveProperty("issueId");
+    expect(request).not.toHaveProperty("buildingId");
+  });
+
+  it("refuses to send to a contractor without an account, a stale version and a version that is not current", async () => {
+    const w = world2();
+    const { interventionId } = await w.as("administrator-a").createIntervention(draft(AQUA_PLUMBERS), "d1");
+    await expect(rejection(w.as("administrator-a").approveProposal(interventionId, 1, 1, "a1"))).resolves.toMatchObject(
+      {
+        status: 422,
+        code: "CONTRACTOR_HAS_NO_ACCOUNT",
+      },
+    );
+    await expect(rejection(w.as("administrator-a").approveProposal(interventionId, 9, 1, "a2"))).resolves.toMatchObject(
+      {
+        status: 409,
+        code: "VERSION_CONFLICT",
+      },
+    );
+    await expect(rejection(w.as("administrator-a").approveProposal(interventionId, 1, 2, "a3"))).resolves.toMatchObject(
+      {
+        status: 400,
+        extensions: { errors: [{ field: "proposalVersion", reason: "not_current" }] },
+      },
+    );
+  });
+
+  it("the contractor accepts: the terms are agreed and a booking is requested", async () => {
+    const { w, interventionId } = await sentRequest();
+    await expect(
+      w.as("contractor").respond(interventionId, 2, { proposalVersion: 1, decision: "accept" }, "r1"),
+    ).resolves.toMatchObject({ state: "scheduling_pending", version: 3 });
+    const [current] = (await w.as("administrator-a").listInterventions(ISSUE)).items;
+    expect(current).toMatchObject({
+      state: "scheduling_pending",
+      agreedProposalVersion: 1,
+      booking: { state: "requested" },
+    });
+    expect(current!.proposals![0]!.response).toMatchObject({ decision: "accept" });
+  });
+
+  it("the contractor declines with a reason, and the issue may get another intervention", async () => {
+    const { w, interventionId } = await sentRequest();
+    await w
+      .as("contractor")
+      .respond(
+        interventionId,
+        2,
+        { proposalVersion: 1, decision: "decline", reasonCode: "unavailable", note: "Away." },
+        "r1",
+      );
+    const [current] = (await w.as("administrator-a").listInterventions(ISSUE)).items;
+    expect(current).toMatchObject({ state: "declined" });
+    expect(current!.proposals![0]!.response).toMatchObject({
+      decision: "decline",
+      reasonCode: "unavailable",
+      note: "Away.",
+    });
+    await expect(w.as("administrator-a").createIntervention(draft(), "d2")).resolves.toMatchObject({
+      state: "awaiting_approval",
+    });
+  });
+
+  it("a counterproposal is a new version for approval, and approving it agrees the terms", async () => {
+    const { w, interventionId } = await sentRequest();
+    const counter = {
+      proposalVersion: 1,
+      decision: "counterpropose" as const,
+      window: { start: inHours(48), end: inHours(50) },
+      terms: "Two days later; parts on order.",
+      proposedCost: { amount: "120.00", currency: "EUR" },
+    };
+    await expect(w.as("contractor").respond(interventionId, 2, counter, "r1")).resolves.toMatchObject({
+      state: "awaiting_approval",
+      proposalVersion: 2,
+    });
+    const [current] = (await w.as("administrator-a").listInterventions(ISSUE)).items;
+    expect(current!.proposal).toMatchObject({
+      proposalVersion: 2,
+      authorRole: "contractor",
+      scopeExtract: "Replace the leaking valve under the sink.",
+      proposedCost: { amount: "120.00", currency: "EUR" },
+    });
+    await expect(w.as("administrator-a").approveProposal(interventionId, 3, 2, "a2")).resolves.toMatchObject({
+      state: "scheduling_pending",
+    });
+  });
+
+  it("checks every field of the decision at once, and answers only the version that awaits an answer", async () => {
+    const { w, interventionId } = await sentRequest();
+    const error = await rejection(
+      w.as("contractor").respond(
+        interventionId,
+        2,
+        {
+          proposalVersion: 1,
+          decision: "counterpropose",
+          window: { start: inHours(-1), end: inHours(-2) },
+          terms: " ",
+          proposedCost: { amount: "12.345", currency: "EUR" },
+        },
+        "r1",
+      ),
+    );
+    expect(error!.extensions["errors"]).toEqual([
+      { field: "terms", reason: "required" },
+      { field: "window.start", reason: "not_in_future" },
+      { field: "window.end", reason: "not_after_start" },
+      { field: "proposedCost.amount", reason: "invalid_format" },
+    ]);
+    await expect(
+      rejection(w.as("contractor").respond(interventionId, 2, { proposalVersion: 2, decision: "accept" }, "r2")),
+    ).resolves.toMatchObject({
+      status: 400,
+      extensions: { errors: [{ field: "proposalVersion", reason: "not_current" }] },
+    });
+  });
+
+  it("new terms make a new version for approval, and the contractor can no longer answer the old one", async () => {
+    const { w, interventionId } = await sentRequest();
+    const terms = {
+      scopeExtract: "Replace the valve and the hose.",
+      window: { start: inHours(30), end: inHours(32) },
+      terms: "New price.",
+    };
+    await expect(w.as("administrator-a").changeTerms(interventionId, 2, terms, "t1")).resolves.toMatchObject({
+      state: "awaiting_approval",
+      proposalVersion: 2,
+    });
+    await expect(
+      rejection(w.as("contractor").respond(interventionId, 3, { proposalVersion: 1, decision: "accept" }, "r1")),
+    ).resolves.toMatchObject({ status: 409, code: "INVALID_TRANSITION" });
+    // Sent once: the contractor can no longer be changed.
+    await expect(
+      rejection(w.as("administrator-a").replaceContractor(interventionId, 3, AQUA_PLUMBERS, "c1")),
+    ).resolves.toMatchObject({ status: 422, code: "CONTRACTOR_ALREADY_CONTACTED" });
+  });
+
+  it("only the assigned contractor answers", async () => {
+    const { w, interventionId } = await sentRequest();
+    for (const persona of ["administrator-a", "resident-a1", "administrator-b"]) {
+      await expect(
+        rejection(w.as(persona).respond(interventionId, 2, { proposalVersion: 1, decision: "accept" }, "r1")),
+      ).resolves.toMatchObject({ status: 404 });
+    }
+    await expect(w.as("administrator-a").listAssignments()).resolves.toEqual({ items: [] });
+  });
+});
