@@ -53,7 +53,7 @@ class ApplyDispatchEventServiceTest {
                 NOW.minusSeconds(600), NOW.minusSeconds(300));
         ports.issues.add(issue);
         service = new ApplyDispatchEventService(ports, ports, ports, ports, ports, ports, ports,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                ports.notifications(), Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     ApplyDispatchEventCommand command(String eventId, IssueId issueId, long version, InterventionState state) {
