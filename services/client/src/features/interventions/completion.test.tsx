@@ -30,7 +30,9 @@ describe("the work, for the building's administrator", () => {
     await user.type(within(card).getByLabelText("Why you report it"), "The contractor reported it by phone.");
     await user.click(within(card).getByRole("button", { name: "Report completion" }));
 
-    expect(await within(card).findByRole("status")).toHaveTextContent("Completion reported.");
+    await waitFor(() => expect(within(card).getByRole("status")).toHaveTextContent("Completion reported."), {
+      timeout: 3000,
+    });
     expect(card).toHaveTextContent("Completion reported");
     expect(within(card).getByText("Report 1")).toBeInTheDocument();
     expect(card).toHaveTextContent("Reported by an administrator for the contractor");
@@ -39,7 +41,9 @@ describe("the work, for the building's administrator", () => {
 
     await user.type(within(card).getByLabelText("What still needs doing"), "The tap still drips.");
     await user.click(within(card).getByRole("button", { name: "Send back" }));
-    expect(await within(card).findByRole("status")).toHaveTextContent("Sent back for rework.");
+    await waitFor(() => expect(within(card).getByRole("status")).toHaveTextContent("Sent back for rework."), {
+      timeout: 3000,
+    });
     await waitFor(() => expect(card).toHaveTextContent("The work is in progress."));
     expect(card).toHaveTextContent("Sent back for rework");
     expect(within(card).getByText("The tap still drips.")).toBeInTheDocument();
@@ -154,7 +158,9 @@ describe("the work, for the contractor", () => {
     const card = await workCard();
 
     await user.click(within(card).getByRole("button", { name: "Start work" }));
-    expect(await within(card).findByRole("status")).toHaveTextContent("Marked as started.");
+    await waitFor(() => expect(within(card).getByRole("status")).toHaveTextContent("Marked as started."), {
+      timeout: 3000,
+    });
     await waitFor(() => expect(card).toHaveTextContent("The work is in progress."));
     expect(within(card).queryByRole("button", { name: "Start work" })).not.toBeInTheDocument();
     // The contractor gives no reason: that is only for an administrator reporting for them.
@@ -162,7 +168,9 @@ describe("the work, for the contractor", () => {
 
     await user.type(within(card).getByLabelText("What was done"), "Replaced the valve and tested for leaks.");
     await user.click(within(card).getByRole("button", { name: "Report completion" }));
-    expect(await within(card).findByRole("status")).toHaveTextContent("Completion reported.");
+    await waitFor(() => expect(within(card).getByRole("status")).toHaveTextContent("Completion reported."), {
+      timeout: 3000,
+    });
     await waitFor(() => expect(card).toHaveTextContent("You reported the work as done. The administrator checks it."));
     expect(card).toHaveTextContent("Reported by the contractor");
     expect(within(card).queryByRole("button", { name: "Report completion" })).not.toBeInTheDocument();

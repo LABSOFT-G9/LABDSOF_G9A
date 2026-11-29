@@ -31,10 +31,17 @@ import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
 
-/** `409 INVALID_TRANSITION` names the intervention's state, or the issue's once it is resolved or cancelled. */
+/** The issue states that take no more work (`InterventionExecution.CLOSED_ISSUE`). */
+const CLOSED_ISSUE = ["resolved", "cancelled"];
+
+/**
+ * `409 INVALID_TRANSITION` names the intervention's state, or the issue's once it is resolved or cancelled. Work
+ * commands are refused only from `resolved` or `cancelled` issues and from intervention states other than those, so
+ * either word names the issue's state.
+ */
 const currentStateText = (error: ApiError) => {
   const state = String(error.extensions["currentState"] ?? "");
-  return state === "resolved" ? issueStateText(state) : interventionStateText(state);
+  return CLOSED_ISSUE.includes(state) ? issueStateText(state) : interventionStateText(state);
 };
 
 /**
@@ -130,6 +137,8 @@ interface WorkTarget {
   readonly version: number;
   /** Fetches the intervention again; resolves to its version now, if it is still there. */
   readonly reload: () => Promise<number | undefined>;
+  /** Called when a command is sent, so what the previous one announced is no longer shown. */
+  readonly onSend: () => void;
   /** Called once the command succeeded and the intervention was fetched again, with what to announce. */
   readonly onDone: (message: string) => void;
 }
@@ -158,6 +167,7 @@ export function StartWork({ target }: { target: WorkTarget }) {
         disabled={mutation.isPending}
         onClick={() => {
           idempotencyKey.current ??= randomId();
+          target.onSend();
           mutation.mutate(
             { version: basis, idempotencyKey: idempotencyKey.current },
             {
@@ -281,6 +291,7 @@ export function CompletionForm({
     }
     setErrors({});
     idempotencyKey.current ??= randomId();
+    target.onSend();
     mutation.mutate(
       { version: basis, report, idempotencyKey: idempotencyKey.current },
       {
@@ -432,6 +443,7 @@ export function ReworkForm({ target, issueId }: { target: WorkTarget; issueId: s
     }
     setError(null);
     idempotencyKey.current ??= randomId();
+    target.onSend();
     mutation.mutate(
       { version: basis, reason: reason.trim(), idempotencyKey: idempotencyKey.current },
       {

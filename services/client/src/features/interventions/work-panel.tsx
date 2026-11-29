@@ -32,6 +32,7 @@ function AdministratorWork({ intervention, now }: { intervention: Intervention; 
         .getQueryData<{ items: Intervention[] }>(key)
         ?.items.find((i) => i.interventionId === intervention.interventionId)?.version;
     },
+    onSend: () => setNotice(null),
     onDone: (message: string) => {
       setReportingFor(false);
       setNotice(message);
@@ -138,6 +139,7 @@ export function ContractorWork({ request }: { request: Assignment }) {
       await queryClient.invalidateQueries({ queryKey: key });
       return queryClient.getQueryData<Assignment>(key)?.version;
     },
+    onSend: () => setNotice(null),
     onDone: setNotice,
   };
   if (!isWorkState(request.state) && request.completions.length === 0) return null;
