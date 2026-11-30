@@ -64,6 +64,8 @@ The payload is `contracts/proto/bmc/notification/v1/notification_requested.proto
 
 Retries have one owner each. A conflict between concurrent deliveries is run again at once by the facade, up to 10 transactions. A database outage is retried by the handler, up to `max-attempts`. So one delivery is at most `max-attempts` attempts, each of at most 10 transactions, and only when both happen together.
 
+**A long database outage dead-letters requests.** When MySQL stays down for longer than the handler's attempts (about 10 s with the defaults), the request is `EXHAUSTED` and goes to `notification.inbox.dlq`, not back to the queue. That queue keeps it for 7 days. To replay it, publish it again to `bmc.events` as `bmc-admin`, with its original routing key (in the `x-death` header). Deduplication makes a replay safe.
+
 **Rules.**
 
 - **One delivery per `notificationId`, recipient and channel.** The facade claims each delivery in the delivery log, whose primary key (request, recipient, channel) is the gate, and only then calls the channel. Every recipient on every channel is written in one transaction, so either all get it or none do. Two deliveries racing on the same request block on the key, and the loser finds the winner's rows. A deadlock between them is retried. Distinct `notificationId`s stay separate, even for the same event and recipient.
