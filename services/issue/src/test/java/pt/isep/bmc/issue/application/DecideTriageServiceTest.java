@@ -73,7 +73,7 @@ class DecideTriageServiceTest {
         ports.issues.add(issue);
         ports.history.add(IssueHistoryEntry.reportReceived(issue.id(), ReportSource.RESIDENT, issue.createdAt()));
         service = new DecideTriageService(ports, ports, ports, ports, ports, ports, ports, ports, ports,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                ports.notifications(), Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     static Membership membership(UserId user, MembershipRole role) {

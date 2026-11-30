@@ -56,9 +56,9 @@ class PublishSummaryServiceTest {
         assertThat(ports.history.get(1).type()).isEqualTo(HistoryEntryType.SUMMARY_PUBLISHED);
         assertThat(ports.history.get(1).sequence()).isEqualTo(2);
         assertThat(ports.outbox).extracting(e -> e.event().type())
-                .containsExactly("IssueSummaryPublished", "IssueStateChanged");
+                .containsExactly("IssueSummaryPublished", "NotificationRequested", "IssueStateChanged");
         assertThat(ports.outbox).extracting(OutboxEvent::correlationId).containsOnly("c-7");
-        assertThat(ports.outbox.get(1).event()).isInstanceOfSatisfying(IssueStateChanged.class,
+        assertThat(ports.outbox.get(2).event()).isInstanceOfSatisfying(IssueStateChanged.class,
                 event -> assertThat(event.aggregateVersion()).isEqualTo(2));
         assertThat(ports.keys).hasSize(1);
     }
@@ -84,7 +84,7 @@ class PublishSummaryServiceTest {
         assertThat(again.version()).isEqualTo(first.version());
         assertThat(again.text()).isEqualTo(first.text());
         assertThat(ports.summaries).hasSize(2);
-        assertThat(ports.outbox).hasSize(4);
+        assertThat(ports.outbox).hasSize(6);
     }
 
     @Test

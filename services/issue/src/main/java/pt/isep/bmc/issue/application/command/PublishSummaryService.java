@@ -57,6 +57,7 @@ public final class PublishSummaryService implements PublishSummaryUseCase {
     private final IdempotencyStore idempotency;
     private final IdempotentExecutor idempotent;
     private final IdGenerator ids;
+    private final NotificationRequests notifications;
     private final Clock clock;
 
     public PublishSummaryService(
@@ -69,6 +70,7 @@ public final class PublishSummaryService implements PublishSummaryUseCase {
             EventOutbox outbox,
             IdempotencyStore idempotency,
             IdGenerator ids,
+            NotificationRequests notifications,
             Clock clock) {
         this.transactions = transactions;
         this.memberships = memberships;
@@ -80,6 +82,7 @@ public final class PublishSummaryService implements PublishSummaryUseCase {
         this.idempotency = idempotency;
         this.idempotent = new IdempotentExecutor(transactions, idempotency);
         this.ids = ids;
+        this.notifications = notifications;
         this.clock = clock;
     }
 
@@ -121,7 +124,9 @@ public final class PublishSummaryService implements PublishSummaryUseCase {
         issues.update(outcome.issue());
         issues.appendHistory(outcome.history());
         for (DomainEvent event : outcome.events()) {
-            outbox.append(new OutboxEvent(ids.newId(), event, command.correlationId()));
+            OutboxEvent written = new OutboxEvent(ids.newId(), event, command.correlationId());
+            outbox.append(written);
+            notifications.afterIssueEvent(written, outcome.issue(), command.actor(), areaLabel, now);
         }
         return receipt(outcome.summary(), false);
     }

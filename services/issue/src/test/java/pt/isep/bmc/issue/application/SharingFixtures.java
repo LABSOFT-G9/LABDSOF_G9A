@@ -71,7 +71,7 @@ final class SharingFixtures {
 
     PublishSummaryService publication() {
         return new PublishSummaryService(ports, ports, ports, ports, ports, ports.summaryRepository(), ports, ports,
-                ports, CLOCK);
+                ports, ports.notifications(), CLOCK);
     }
 
     PublishSummaryCommand publish(UserId actor, String key, long version, String summary) {

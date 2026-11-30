@@ -63,6 +63,7 @@ public final class DecideTriageService implements DecideTriageUseCase {
     private final IdempotencyStore idempotency;
     private final IdempotentExecutor idempotent;
     private final IdGenerator ids;
+    private final NotificationRequests notifications;
     private final Clock clock;
 
     public DecideTriageService(
@@ -75,6 +76,7 @@ public final class DecideTriageService implements DecideTriageUseCase {
             EventOutbox outbox,
             IdempotencyStore idempotency,
             IdGenerator ids,
+            NotificationRequests notifications,
             Clock clock) {
         this.transactions = transactions;
         this.memberships = memberships;
@@ -86,6 +88,7 @@ public final class DecideTriageService implements DecideTriageUseCase {
         this.idempotency = idempotency;
         this.idempotent = new IdempotentExecutor(transactions, idempotency);
         this.ids = ids;
+        this.notifications = notifications;
         this.clock = clock;
     }
 
@@ -128,7 +131,9 @@ public final class DecideTriageService implements DecideTriageUseCase {
         decisions.add(outcome.decision());
         issues.appendHistory(outcome.history());
         for (DomainEvent event : outcome.events()) {
-            outbox.append(new OutboxEvent(ids.newId(), event, command.correlationId()));
+            OutboxEvent written = new OutboxEvent(ids.newId(), event, command.correlationId());
+            outbox.append(written);
+            notifications.afterIssueEvent(written, outcome.issue(), command.actor(), areaLabel, now);
         }
         return receipt(outcome.decision(), false);
     }
