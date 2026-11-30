@@ -8,8 +8,8 @@ No service depends on it yet. Wiring it into Issue, and RabbitMQ in the stack, a
 
 | Part | Behaviour |
 |---|---|
-| Outbox publisher | Reads `pending` rows of the service's `outbox` table in order and sends each stored message to `bmc.events` with its routing key: persistent, `mandatory`, with a correlated publisher confirm. A row becomes `sent` only after a positive confirm with no returned message. Anything else leaves it `pending` and ends the pass. |
-| Backoff | After a failed or returned publish, or a database error, the publisher waits 2 s, then twice as long each time up to 5 min, without an attempt limit. A success resets it. |
+| Outbox publisher | Reads `pending` rows of the service's `outbox` table in order and sends each stored message to `bmc.events` with its routing key: persistent, `mandatory`, with a correlated publisher confirm. A row becomes `sent` only after a positive confirm with no returned message. A returned message (no queue bound) is logged at `ERROR`, counted, and its row is parked: it stays `pending`, later passes skip it for 5 min and then try it again, and the pass goes on with the next rows (EN-02-07). A nack, a missing confirm or a broker error leaves the row `pending` and ends the pass. |
+| Backoff | After a failed publish or a database error (not a returned one), the publisher waits 2 s, then twice as long each time up to 5 min, without an attempt limit. A success resets it. |
 | Idempotent consumer | For each message of the service's queue, records the event ID in `processed_events` and runs the handler in one transaction, then acknowledges. A repeated delivery is acknowledged without running the handler. |
 | Failed event | The transaction rolls back and the message goes back to the queue after a short pause. The queue's delivery limit moves it to the dead-letter queue. |
 | Event that can never work | Rejected to the dead-letter queue without a retry: a body that is not an envelope, an unsupported `schemaversion`, an envelope whose `source.type` is not the routing key it arrived with, a type with no handler, or a `RejectEventException` from the handler. |
@@ -101,7 +101,7 @@ All under `bmc.messaging`. The defaults are the starting values of technical des
 | `inbox.processed-retention` | `7d` | How long processed IDs are kept. Less than 7 days is refused. |
 | `inbox.purge-interval` | `1h` | Pause between clean-ups. |
 
-`outbox.not-published-types` exists because a message bound to no queue is returned, and a returned message stops the publisher until a queue is bound. Some Issue events have no consumer outside Issue (`ReportSubmitted`, for example; open in [ADR-001](../../documents/adr/ADR-001-backend-boundaries.md)). Listing a type here keeps its rows `pending` and out of the lag metric. The cleaner fix is not to write such rows at all.
+`outbox.not-published-types` exists because a message bound to no queue is returned. A returned row no longer stops the publisher (EN-02-07): it is parked and tried again every 5 min, but it still logs an `ERROR` each time and counts as outbox lag. Parking is in memory, per instance; a restart tries every row again. Some Issue events have no consumer outside Issue (`ReportSubmitted`, for example; open in [ADR-001](../../documents/adr/ADR-001-backend-boundaries.md)). Listing a type here keeps its rows `pending` and out of the lag metric. The cleaner fix is not to write such rows at all.
 
 ## What the tests found
 

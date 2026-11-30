@@ -27,10 +27,20 @@ public class OutboxStore {
      * send the same row at the same time.
      */
     public List<OutboxRow> lockPending(int limit, Set<String> notPublishedTypes) {
+        return lockPending(limit, notPublishedTypes, Set.of());
+    }
+
+    /** As {@link #lockPending(int, Set)}, leaving out the rows with the given IDs (parked, returned rows). */
+    public List<OutboxRow> lockPending(int limit, Set<String> notPublishedTypes, Set<String> skippedIds) {
+        java.util.Map<String, Object> params = new java.util.HashMap<>(typeParams(notPublishedTypes));
+        if (!skippedIds.isEmpty()) {
+            params.put("skipped", skippedIds);
+        }
         return jdbc.sql("SELECT id, routing_key, payload FROM outbox WHERE status = 'pending'"
                         + typeFilter(notPublishedTypes)
+                        + (skippedIds.isEmpty() ? "" : " AND id NOT IN (:skipped)")
                         + " ORDER BY created_at, id LIMIT :limit FOR UPDATE SKIP LOCKED")
-                .params(typeParams(notPublishedTypes))
+                .params(params)
                 .param("limit", limit)
                 .query((rs, rowNum) ->
                         new OutboxRow(rs.getString("id"), rs.getString("routing_key"), rs.getString("payload")))
