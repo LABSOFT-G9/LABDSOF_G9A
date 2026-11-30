@@ -162,6 +162,29 @@ class OutboxPublisherIT {
     }
 
     @Test
+    void anyNumberOfReturnedRowsNeverFillsEveryBatch() {
+        // More returned rows than a parking limit by row could hold, plus a full batch: parking by key skips them all.
+        Stack.bind(queue, source + ".Bound");
+        for (int i = 0; i < 1_100; i++) {
+            Stack.insertOutboxRow(source, "Unbound", NOW.minusSeconds(3_600 - i));
+        }
+        Stack.insertOutboxRow(source, "AlsoUnbound", NOW.minusSeconds(60));
+        String bound = Stack.insertOutboxRow(source, "Bound", NOW.minusSeconds(1));
+        OutboxPublisher publisher = publisher();
+
+        // The first returned row parks its key; the rest of the batch with that key is skipped, not sent.
+        assertThat(publisher.publishPending()).isEqualTo(new OutboxPublisher.Pass(0, true, true));
+        // The next pass leaves that key out in the query, so the other key is tried and the bound row goes out.
+        assertThat(publisher.publishPending()).isEqualTo(new OutboxPublisher.Pass(1, true, false));
+        assertThat(idOf(Stack.receive(queue, 5_000))).isEqualTo(bound);
+        // One return (and one ERROR log) per key, not per row.
+        assertThat(metrics.returnedCount()).isEqualTo(2);
+        assertThat(Stack.jdbc().sql("SELECT SUM(attempts) FROM outbox WHERE event_type = 'Unbound'").query(Long.class).single())
+                .isEqualTo(1);
+        assertThat(publisher.publishPending()).isEqualTo(new OutboxPublisher.Pass(0, true, false));
+    }
+
+    @Test
     void aRestartTriesAParkedRowAgainAtOnce() {
         String unbound = Stack.insertOutboxRow(source, "Unbound", NOW.minusSeconds(30));
         assertThat(publisher().publishPending()).isEqualTo(new OutboxPublisher.Pass(0, true, false));

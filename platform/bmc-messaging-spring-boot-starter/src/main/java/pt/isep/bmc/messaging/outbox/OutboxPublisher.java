@@ -30,14 +30,20 @@ import pt.isep.bmc.messaging.MessagingMetrics;
  * positive confirm with no returned message, because the broker also confirms
  * a message that no queue is bound to.
  *
- * <p>A <b>returned</b> message has no queue, so no consumer and no order to
- * keep (EN-02-07). Its row stays {@code pending} (and in the lag metric), is
- * logged at {@code ERROR} and counted, and is <em>parked</em>: later passes
- * skip it for {@link #RECHECK_AFTER}, then try it again, so it goes out on its
- * own once a queue is bound. The pass goes on with the next rows. Otherwise
- * one event type nobody binds would hold back every later event of the
- * service. Parking is per instance and in memory: a restart tries every row
- * again.
+ * <p>A <b>returned</b> message has no queue (EN-02-07). Its row stays
+ * {@code pending} (and in the lag metric), is logged at {@code ERROR} and
+ * counted, and its <b>routing key is parked</b>: this pass and the passes of
+ * the next {@link #RECHECK_AFTER} skip every row with that key, then one is
+ * tried again, so the rows go out on their own once a queue is bound. The pass
+ * goes on with the other rows. Otherwise one event type nobody binds would hold
+ * back every later event of the service. Parking by key keeps the skipped set
+ * as small as the number of unbound keys, however many rows they have. It is
+ * per instance and in memory: a restart tries every key again.
+ *
+ * <p><b>Order.</b> A parked event can reach its consumer after newer events:
+ * of other types at once, and of its own type when its key is bound between
+ * two tries. Consumers already handle late events by version; after binding a
+ * missing key, check the consumer's dead-letter queue.
  *
  * <p>A nack, a missing confirm or a broker error leaves the row
  * {@code pending} and ends the pass, so the order of the outbox is kept and the
@@ -52,11 +58,8 @@ public class OutboxPublisher {
     /** Structured-mode CloudEvents in JSON (CloudEvents JSON format, section 3). */
     public static final String CONTENT_TYPE = "application/cloudevents+json";
 
-    /** How long a returned row is skipped before it is tried again. */
+    /** How long the rows of a returned routing key are skipped before one is tried again. */
     public static final Duration RECHECK_AFTER = Duration.ofMinutes(5);
-
-    /** At most this many parked rows are excluded from a pass; more are simply tried and returned again. */
-    static final int MAX_PARKED = 1_000;
 
     private static final Logger LOG = LoggerFactory.getLogger(OutboxPublisher.class);
 
@@ -69,7 +72,7 @@ public class OutboxPublisher {
     private final int batchSize;
     private final Duration confirmTimeout;
     private final Set<String> notPublishedTypes;
-    /** Returned rows and when they were parked. */
+    /** Routing keys whose message was returned, and when. */
     private final Map<String, Instant> parked = new ConcurrentHashMap<>();
 
     public OutboxPublisher(
@@ -102,16 +105,18 @@ public class OutboxPublisher {
             List<OutboxRow> rows = store.lockPending(batchSize, notPublishedTypes, stillParked());
             int sent = 0;
             for (OutboxRow row : rows) {
+                if (parked.containsKey(row.routingKey())) {
+                    continue; // its key was returned earlier in this pass
+                }
                 switch (send(row)) {
                     case SENT -> {
                         store.markSent(row.id(), clock.instant());
-                        parked.remove(row.id());
                         metrics.published();
                         sent++;
                     }
                     case RETURNED -> {
                         store.recordFailedAttempt(row.id());
-                        parked.put(row.id(), clock.instant());
+                        parked.put(row.routingKey(), clock.instant());
                     }
                     case FAILED -> {
                         store.recordFailedAttempt(row.id());
@@ -125,15 +130,11 @@ public class OutboxPublisher {
         return pass;
     }
 
-    /** The parked rows not yet due for another try, at most {@link #MAX_PARKED}; forgets the rest. */
+    /** The parked routing keys not yet due for another try; forgets the rest. */
     private Set<String> stillParked() {
         Instant due = clock.instant().minus(RECHECK_AFTER);
         parked.values().removeIf(parkedAt -> !parkedAt.isAfter(due));
-        return parked.entrySet().stream()
-                .sorted(Map.Entry.<String, Instant>comparingByValue().reversed())
-                .limit(MAX_PARKED)
-                .map(Map.Entry::getKey)
-                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        return Set.copyOf(parked.keySet());
     }
 
     /** Updates the outbox-lag gauges. */
@@ -158,8 +159,9 @@ public class OutboxPublisher {
                     correlation.getFuture().get(confirmTimeout.toMillis(), TimeUnit.MILLISECONDS);
             if (correlation.getReturned() != null) {
                 metrics.returned();
-                LOG.error("Outbox event {} was returned: no queue is bound to routing key {}. Skipped for {}, then "
-                        + "tried again; bind a queue, or add its type to not-published-types",
+                LOG.error("Outbox event {} was returned: no queue is bound to routing key {}. Its rows are skipped for "
+                        + "{}, then tried again; bind a queue (then check the consumer's DLQ: parked events arrive late), "
+                        + "or add its type to not-published-types",
                         row.id(), row.routingKey(), RECHECK_AFTER);
                 return Outcome.RETURNED;
             }
@@ -186,7 +188,7 @@ public class OutboxPublisher {
      *
      * @param sent      rows confirmed and marked sent
      * @param clean     false when a publish failed (refused, not confirmed, broker error): the caller should
-     *                  back off. A returned message does not: its row is parked and the pass goes on
+     *                  back off. A returned message does not: its routing key is parked and the pass goes on
      * @param moreLikely true when the batch was full, so more rows probably wait
      */
     public record Pass(int sent, boolean clean, boolean moreLikely) {
