@@ -129,10 +129,19 @@ export const TriageSuggestionSchema = z.object({
 export type TriageSuggestion = z.infer<typeof TriageSuggestionSchema>;
 
 /**
- * Rule codes of the critical check that the client words. ASSUMPTION: the codes come with the `critical-alerts-v1`
- * rule set, which is not agreed yet (#96). Any other code is still shown, in general words.
+ * Rule codes of the critical check that the client words: the rule set `critical-alerts-v1` of the Issue service
+ * (US-14-02, #96; `services/issue/README.md`). Any other code is still shown, in general words, so a later rule set
+ * never breaks the page.
  */
-export const KNOWN_SIGNAL_CODES = ["smoke_or_fire", "gas_smell", "exposed_wiring", "water_near_electrics"] as const;
+export const KNOWN_SIGNAL_CODES = [
+  "smoke_or_fire",
+  "gas_smell",
+  "exposed_wiring",
+  "water_near_electrics",
+  "electric_shock",
+  "person_trapped",
+  "collapse_risk",
+] as const;
 export type KnownSignalCode = (typeof KNOWN_SIGNAL_CODES)[number];
 
 /** One rule of the critical check that matched a report. A fact about the report: it never clears. */
@@ -252,10 +261,10 @@ export const HistoryActorSchema = z.enum(["resident", "administrator", "contract
 export type HistoryActor = z.infer<typeof HistoryActorSchema>;
 
 /**
- * Entry types the client explains. The first three exist in the service (#140); `critical_alert_raised` is an
- * ASSUMPTION for US-14-02 (#96), `summary_published` one for US-04-01 (#89), and the others are ASSUMPTION names for the Dispatch events Issue projects into history
- * (technical design §3.3). Any other type is
- * still shown, as a generic update, so a new type never breaks the page.
+ * Entry types the client explains. The first three exist in the service (#140), `critical_alert_raised` comes with
+ * US-14-02 (#96), `summary_published` with US-04-01 (#147), and the Dispatch ones with US-07-03 (#109): one entry per
+ * Dispatch event, with `applied: false` when it came late. `resolved` and `cancelled` are ASSUMPTION names for
+ * US-09-02 (#106). Any other type is still shown, as a generic update, so a new type never breaks the page.
  */
 export const KNOWN_HISTORY_TYPES = [
   "report_received",
@@ -265,11 +274,17 @@ export const KNOWN_HISTORY_TYPES = [
   "summary_published",
   "intervention_approved",
   "contractor_accepted",
+  "contractor_counterproposed",
   "contractor_declined",
+  "intervention_terms_changed",
   "booking_confirmed",
   "booking_confirmed_manually",
+  "booking_state_changed",
   "intervention_started",
   "completion_reported",
+  "rework_requested",
+  "intervention_cancellation_pending",
+  "intervention_cancelled",
   "resolved",
   "cancelled",
 ] as const;
@@ -289,12 +304,17 @@ export const HistoryEntrySchema = z.object({
   /** `triage_suggested` only: who suggested it (agreed on #108, from `TriageSuggested.origin`). */
   origin: SuggestionOriginSchema.nullish(),
   /**
-   * `triage_suggested` only: whether the suggestion was applied. `false` when it named a version the issue had already
-   * left, before or after a decision (agreed on #108; technical design §3.3).
+   * `triage_suggested` and Dispatch entries: whether the suggestion or event was applied. `false` when it came late
+   * and changed nothing (agreed on #108; technical design §3.3). `null` on every other entry.
    */
-  applied: z.boolean().optional(),
-  /** `critical_alert_raised` only: the matched rule's code (agreed on #96), worded by the client. */
+  applied: z.boolean().nullish(),
+  /**
+   * `critical_alert_raised`: the matched rule's code (agreed on #96), worded by the client. Dispatch entries: the
+   * decision, the reason code or the booking state. Administrators only.
+   */
   code: z.string().nullish(),
+  /** `booking_confirmed` and `booking_confirmed_manually`: the booked window. */
+  window: z.object({ start: z.iso.datetime({ offset: true }), end: z.iso.datetime({ offset: true }) }).nullish(),
 });
 export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 export const HistorySchema = z.object({ items: z.array(HistoryEntrySchema) });
