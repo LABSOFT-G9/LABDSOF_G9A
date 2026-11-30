@@ -151,12 +151,15 @@ export const en = {
       raisedAt: (when: string) => `Raised ${when}`,
       pendingTitle: "Critical check not finished",
       pendingBody: "Review the report yourself for danger. This is not the same as “nothing found”.",
-      // ASSUMPTION codes until the critical-alerts-v1 rule set is agreed (#96); `other` words any unknown code.
+      // The codes of the Issue service's rule set critical-alerts-v1 (US-14-02, #96); `other` words any unknown code.
       signals: {
         smoke_or_fire: "The report mentions smoke or fire.",
-        gas_smell: "The report mentions a smell of gas.",
+        gas_smell: "The report mentions gas: a smell, a leak or carbon monoxide.",
         exposed_wiring: "The report mentions exposed wiring.",
         water_near_electrics: "The report mentions water near electrics.",
+        electric_shock: "The report mentions an electric shock.",
+        person_trapped: "The report mentions a person stuck in a lift.",
+        collapse_risk: "The report mentions something that collapsed or fell.",
         other: "A critical-alert rule matched this report.",
       },
     },
@@ -203,11 +206,17 @@ export const en = {
       summary_published: "Summary shared with the building",
       intervention_approved: "Request approved by the administrator",
       contractor_accepted: "Contractor accepted the request",
+      contractor_counterproposed: "Contractor proposed other terms",
       contractor_declined: "Contractor declined the request",
+      intervention_terms_changed: "Terms of the request changed",
       booking_confirmed: "Booking confirmed with the calendar",
       booking_confirmed_manually: "Booking confirmed manually",
+      booking_state_changed: "Booking status changed",
       intervention_started: "Work started",
       completion_reported: "Completion reported",
+      rework_requested: "Work to be redone",
+      intervention_cancellation_pending: "Cancellation in progress",
+      intervention_cancelled: "Request cancelled",
       resolved: "Resolved",
       cancelled: "Cancelled",
       other: "Update",
@@ -221,6 +230,7 @@ export const en = {
     shared: {
       badge: "Shared",
       title: "Shared with the building",
+      ownChoicesTitle: "Your own choices",
       adminTitle: "Share with the building",
       adminHint:
         "Residents of the building see this summary instead of the report. The report text and who reported it stay private.",
@@ -305,6 +315,9 @@ export const en = {
       unknown: "This value was not accepted.",
       summary: "The report was not sent. Check the highlighted fields.",
     },
+    restored: "Your report was not sent",
+    restoredBody:
+      "Your session ended before it was sent. Nothing was saved. Your text is back: check it and send it again.",
     notSaved: "Your report was not saved",
     notSavedBody:
       "BMC could not store it right now, so nobody has received it. Your text is still here. Try again in a moment.",
@@ -675,6 +688,56 @@ export const en = {
       notAwaiting: (state: string) => `The request is now “${state}”. Nothing was sent.`,
     },
     reload: "Reload",
+  },
+  notifications: {
+    title: "Notifications",
+    subtitle: "Updates about the issues and work you follow. Only you see them.",
+    bell: (unread: number) =>
+      unread === 0 ? "Notifications" : `Notifications, ${unread > 99 ? "more than 99" : unread} unread`,
+    unread: "Unread",
+    important: "Important",
+    markRead: "Mark as read",
+    markAllRead: "Mark all as read",
+    markingAllRead: "Marking…",
+    markedAllRead: (marked: number) => (marked === 0 ? "Everything was already read." : `Marked ${marked} as read.`),
+    empty: "No notifications yet",
+    emptyHint: "When an issue you follow changes, you will see it here.",
+    showMore: "Show more",
+    loadingMore: "Loading…",
+    markFailed: "It could not be marked as read. Try again.",
+    templates: {
+      "report.received": "Your report was received.",
+      "issue.triaged": "An issue you follow was triaged.",
+      "issue.summary_published": (area: string | undefined) =>
+        area ? `A shared summary was published for ${area}.` : "A shared summary was published for an issue.",
+      "intervention.contractor_responded": (response: string | undefined) =>
+        // Dispatch's `ResponseDecision` tokens, as Issue passes them on (US-10-03).
+        response === "accept"
+          ? "The contractor accepted the work request."
+          : response === "decline"
+            ? "The contractor declined the work request."
+            : response === "counterpropose"
+              ? "The contractor proposed other terms."
+              : "The contractor responded to the work request.",
+      "booking.confirmed": "A visit was booked for an issue you follow.",
+      "booking.not_recorded": "A visit could not be booked in the calendar.",
+      "booking.cancelled": "A booked visit was cancelled.",
+      "intervention.completed": "The contractor reported the work as completed.",
+      "issue.resolved": "An issue you follow was resolved.",
+      "issue.cancelled": "An issue you follow was cancelled.",
+      "issue.reopened": "An issue you follow was reopened.",
+      "contractor.request_sent": (area: string | undefined) =>
+        area ? `You have a new work request: ${area}.` : "You have a new work request.",
+      "contractor.booking_cancelled": "A booked visit was cancelled.",
+      "contractor.terms_changed": "The terms of a work request changed.",
+      "contractor.request_cancelled": "A work request was cancelled.",
+      "contractor.rework_requested": "Rework was requested on a job you completed.",
+    },
+    details: {
+      category: "Category",
+      urgency: "Urgency",
+      window: "Visit",
+    },
   },
   admin: {
     title: "Admin",
