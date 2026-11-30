@@ -3,6 +3,7 @@ package pt.isep.bmc.issue.application.command;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 import pt.isep.bmc.issue.application.port.in.ApplyDispatchEventUseCase;
 import pt.isep.bmc.issue.application.port.out.BuildingRepository;
@@ -18,6 +19,8 @@ import pt.isep.bmc.issue.domain.dispatch.DispatchEvent;
 import pt.isep.bmc.issue.domain.dispatch.DispatchEventIntake;
 import pt.isep.bmc.issue.domain.dispatch.DispatchEventRecord;
 import pt.isep.bmc.issue.domain.dispatch.DispatchOutcome;
+import pt.isep.bmc.issue.domain.dispatch.InterventionProjection;
+import pt.isep.bmc.issue.domain.dispatch.InterventionState;
 import pt.isep.bmc.issue.domain.event.DomainEvent;
 import pt.isep.bmc.issue.domain.issue.Issue;
 
@@ -25,7 +28,8 @@ import pt.isep.bmc.issue.domain.issue.Issue;
  * Applies a Dispatch event in one transaction, under the issue's lock, so two
  * events of one issue never interleave: the record of the event, the
  * intervention's projection, the history entry, the issue and
- * {@code IssueStateChanged} are written together or not at all.
+ * {@code IssueStateChanged} are written together or not at all, with the
+ * {@code NotificationRequested} rows it leads to (US-10-03).
  */
 public final class ApplyDispatchEventService implements ApplyDispatchEventUseCase {
 
@@ -36,6 +40,7 @@ public final class ApplyDispatchEventService implements ApplyDispatchEventUseCas
     private final DispatchEventLog log;
     private final EventOutbox outbox;
     private final IdGenerator ids;
+    private final NotificationRequests notifications;
     private final Clock clock;
 
     public ApplyDispatchEventService(
@@ -46,6 +51,7 @@ public final class ApplyDispatchEventService implements ApplyDispatchEventUseCas
             DispatchEventLog log,
             EventOutbox outbox,
             IdGenerator ids,
+            NotificationRequests notifications,
             Clock clock) {
         this.transactions = transactions;
         this.buildings = buildings;
@@ -54,6 +60,7 @@ public final class ApplyDispatchEventService implements ApplyDispatchEventUseCas
         this.log = log;
         this.outbox = outbox;
         this.ids = ids;
+        this.notifications = notifications;
         this.clock = clock;
     }
 
@@ -76,7 +83,12 @@ public final class ApplyDispatchEventService implements ApplyDispatchEventUseCas
             String areaLabel = buildings.findArea(issue.areaId()).map(Area::label)
                     .orElseThrow(() -> new IllegalStateException("issue points at a missing area"));
 
-            DispatchOutcome outcome = DispatchEventIntake.apply(issue, interventions.forIssue(issue.id()), event,
+            List<InterventionProjection> known = interventions.forIssue(issue.id());
+            Optional<InterventionState> previous = known.stream()
+                    .filter(p -> p.interventionId().equals(event.interventionId()))
+                    .map(InterventionProjection::state)
+                    .findFirst();
+            DispatchOutcome outcome = DispatchEventIntake.apply(issue, known, event,
                     issues.nextHistorySequence(issue.id()), areaLabel, now);
             if (outcome.retryLaterNeeded()) {
                 return DispatchEventResult.RETRY_LATER;
@@ -89,6 +101,8 @@ public final class ApplyDispatchEventService implements ApplyDispatchEventUseCas
             for (DomainEvent changed : outcome.events()) {
                 outbox.append(new OutboxEvent(ids.newId(), changed, command.correlationId()));
             }
+            notifications.afterDispatchEvent(outcome.record(), previous, outcome.issue().orElse(issue),
+                    command.correlationId(), now);
             return switch (outcome.record().outcome()) {
                 case APPLIED -> DispatchEventResult.APPLIED;
                 case HISTORY_ONLY -> DispatchEventResult.HISTORY_ONLY;

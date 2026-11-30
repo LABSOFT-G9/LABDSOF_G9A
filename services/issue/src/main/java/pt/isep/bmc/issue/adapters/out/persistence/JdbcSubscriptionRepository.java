@@ -1,6 +1,7 @@
 package pt.isep.bmc.issue.adapters.out.persistence;
 
 import java.time.Instant;
+import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import pt.isep.bmc.issue.application.port.out.SubscriptionRepository;
@@ -33,6 +34,17 @@ class JdbcSubscriptionRepository implements SubscriptionRepository {
                 .param("userId", userId.value())
                 .param("at", Timestamps.toColumn(subscribedAt))
                 .update();
+    }
+
+    @Override
+    public List<UserId> findByIssue(IssueId issueId) {
+        return jdbc.sql("SELECT user_id FROM issue_subscriptions WHERE issue_id = :issueId ORDER BY user_id")
+                .param("issueId", issueId.toString())
+                .query(String.class)
+                .list()
+                .stream()
+                .map(UserId::new)
+                .toList();
     }
 
     @Override
