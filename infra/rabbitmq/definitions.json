@@ -121,7 +121,7 @@
       "auto_delete": false,
       "arguments": {
         "x-queue-type": "quorum",
-        "x-delivery-limit": 5,
+        "x-delivery-limit": 4,
         "x-dead-letter-exchange": "bmc.dlx",
         "x-dead-letter-routing-key": "issue.inbox.dlq",
         "x-dead-letter-strategy": "at-least-once",
@@ -145,7 +145,7 @@
       "auto_delete": false,
       "arguments": {
         "x-queue-type": "quorum",
-        "x-delivery-limit": 5,
+        "x-delivery-limit": 4,
         "x-dead-letter-exchange": "bmc.dlx",
         "x-dead-letter-routing-key": "dispatch.inbox.dlq",
         "x-dead-letter-strategy": "at-least-once",
@@ -169,7 +169,7 @@
       "auto_delete": false,
       "arguments": {
         "x-queue-type": "quorum",
-        "x-delivery-limit": 5,
+        "x-delivery-limit": 4,
         "x-dead-letter-exchange": "bmc.dlx",
         "x-dead-letter-routing-key": "notification.inbox.dlq",
         "x-dead-letter-strategy": "at-least-once",
@@ -193,7 +193,7 @@
       "auto_delete": false,
       "arguments": {
         "x-queue-type": "quorum",
-        "x-delivery-limit": 5,
+        "x-delivery-limit": 4,
         "x-dead-letter-exchange": "bmc.dlx",
         "x-dead-letter-routing-key": "ai-triage.requests.dlq",
         "x-dead-letter-strategy": "at-least-once",

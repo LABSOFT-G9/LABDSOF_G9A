@@ -110,7 +110,7 @@ Observed with RabbitMQ 4.4.1 and MySQL 8.4 in `mvn verify`; these are spike resu
 | # | Finding | Consequence |
 |---|---|---|
 | 1 | A message returned to a quorum queue with `basic.nack` and requeue does not count towards `x-delivery-limit`: a handler that always failed was called 793 times in 20 s and never dead-lettered. RabbitMQ documents this change for 4.3 and later ([quorum queues, "Poison message handling"](https://www.rabbitmq.com/docs/quorum-queues), accessed 2026-11-24). | The consumer returns a failed message with `basic.reject` and requeue, which does count. |
-| 2 | With `x-delivery-limit` 5, a message that always fails reaches the handler 6 times before it is dead-lettered: the first delivery plus 5 redeliveries. | ADR-003 says "up to 5 deliveries". A limit of 4 would give that. Not changed here. |
+| 2 | With `x-delivery-limit` 5, a message that always fails reaches the handler 6 times before it is dead-lettered: the first delivery plus 5 redeliveries. | ADR-003 says "up to 5 deliveries", so the stack's queues use 4 (`infra/rabbitmq`, #154 row 11). These tests keep 5, the value they observed. |
 | 3 | The broker confirms a message that no queue is bound to; only the return shows it. | As ADR-003 expected (E84). The publisher checks the return before the confirm. |
 | 4 | A row committed while the broker is unreachable is sent by a later pass, and a row confirmed but not yet marked `sent` is sent a second time with the same event ID. | At-least-once holds; the consumer's deduplication is what makes it safe. |
 
