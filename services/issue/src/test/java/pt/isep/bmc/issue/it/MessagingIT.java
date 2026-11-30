@@ -142,7 +142,7 @@ class MessagingIT {
     }
 
     @Test
-    void aReportsTriageRequestReachesTheAiQueueAndAnEventNoQueueTakesStaysInTheOutbox() {
+    void aReportsTriageRequestAndNotificationReachTheirQueuesAndAnEventNoQueueTakesStaysInTheOutbox() {
         String issueId = submit();
 
         JsonNode triageRequested = next("ai-triage.requests");
@@ -151,7 +151,15 @@ class MessagingIT {
         assertThat(triageRequested.get("subject").asString()).isEqualTo(issueId);
         assertThat(triageRequested.at("/data/text").asString()).isEqualTo(TEXT);
 
+        // The author's report.received (US-10-03), for Notification only, and without the report's text.
+        JsonNode notification = next("notification.inbox");
+        assertThat(notification.get("type").asString()).isEqualTo("NotificationRequested");
+        assertThat(notification.get("source").asString()).isEqualTo("issue");
+        assertThat(notification.at("/data/templateKey").asString()).isEqualTo("report.received");
+        assertThat(notification.toString()).doesNotContain(TEXT);
+
         await().atMost(WAIT).untilAsserted(() -> assertThat(status("TriageRequested")).isEqualTo("sent"));
+        await().atMost(WAIT).untilAsserted(() -> assertThat(status("NotificationRequested")).isEqualTo("sent"));
         // No queue is bound to it, so the publisher leaves it (bmc.messaging.outbox.not-published-types).
         assertThat(status("ReportSubmitted")).isEqualTo("pending");
         assertThat(TestBroker.depth("issue.inbox.dlq")).isZero();
