@@ -1,0 +1,391 @@
+// Unit tests for sweep.mjs (AGENT-06, #186). Run: node --test .agents/skills/sweep/sweep.test.mjs
+// Every external program and the network are faked, so these run the same on
+// Windows, macOS and Linux, offline.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  DEFAULT_REPO, canonicalRepo, chooseSource, collect, findToken, isBot, latestReviews, linkedIssues, loginFromEmail,
+  main, parseArgs, parseRemote, parseSince, renderMarkdown, resolveIdentity, run, summarizeChecks, unanswered,
+  unansweredThreads, waitingOn,
+} from './sweep.mjs';
+
+const ok = (stdout = '') => ({ ok: true, code: 0, stdout, stderr: '', missing: false });
+const fail = (stderr = 'failed', code = 1) => ({ ok: false, code, stdout: '', stderr, missing: false });
+const missing = () => ({ ok: false, code: null, stdout: '', stderr: 'spawn ENOENT', missing: true });
+
+/** A runner that answers by "program arg arg…" prefix; unknown calls fail. */
+function fakeRunner(table) {
+  const calls = [];
+  const runner = async (command, args, options = {}) => {
+    const line = [command, ...args].join(' ');
+    calls.push({ line, input: options.input });
+    for (const [prefix, answer] of table) {
+      if (line.startsWith(prefix)) return typeof answer === 'function' ? answer(line, options) : answer;
+    }
+    return fail(`unexpected: ${line}`);
+  };
+  runner.calls = calls;
+  return runner;
+}
+
+/** A fetch that answers by path; unknown paths are 404. */
+function fakeFetch(routes) {
+  const seen = [];
+  const fetcher = async (url, init = {}) => {
+    const path = url.replace('https://api.github.com/', '');
+    seen.push({ path, auth: init.headers?.Authorization ?? null });
+    for (const [prefix, body] of routes) {
+      if (path.startsWith(prefix)) {
+        const value = typeof body === 'function' ? body(path, init) : body;
+        if (value && value.status) return { ok: false, status: value.status, headers: { get: () => value.remaining ?? null }, json: async () => ({}) };
+        return { ok: true, status: 200, headers: { get: () => null }, json: async () => value };
+      }
+    }
+    return { ok: false, status: 404, headers: { get: () => null }, json: async () => ({}) };
+  };
+  fetcher.seen = seen;
+  return fetcher;
+}
+
+const NOW = new Date('2026-11-30T12:00:00Z');
+const user = (login, type = 'User') => ({ login, type });
+
+// --- arguments and parsing -------------------------------------------------
+
+test('parseArgs reads every flag, in both forms, and reports mistakes', () => {
+  const o = parseArgs(['--json', '--user', 'ana', '--repo=LABSOFT-G9/x', '--offline', '--since', '2026-11-01']);
+  assert.equal(o.json, true);
+  assert.equal(o.user, 'ana');
+  assert.equal(o.repo, 'LABSOFT-G9/x');
+  assert.equal(o.offline, true);
+  assert.equal(o.since, '2026-11-01T00:00:00.000Z');
+  assert.deepEqual(o.errors, []);
+
+  const bad = parseArgs(['--user', '--nope', '--repo', 'no-slash', '--since', 'yesterday-ish']);
+  assert.deepEqual(bad.errors, ['--user needs a value', 'unknown option --nope', '--repo must be OWNER/NAME, not no-slash',
+    '--since is not a date: yesterday-ish']);
+});
+
+test('parseSince takes dates and spans', () => {
+  assert.equal(parseSince('3d', NOW), '2026-11-27T12:00:00.000Z');
+  assert.equal(parseSince('12h', NOW), '2026-11-30T00:00:00.000Z');
+  assert.equal(parseSince('2026-11-29T10:00:00Z'), '2026-11-29T10:00:00.000Z');
+  assert.equal(parseSince('nonsense'), null);
+});
+
+test('parseRemote reads https, ssh and scp-style remotes, with or without .git', () => {
+  assert.equal(parseRemote('https://github.com/LABSOFT-G9/LABDSOF_G9A.git\n'), 'LABSOFT-G9/LABDSOF_G9A');
+  assert.equal(parseRemote('git@github.com:LABSOFT-G9/LABDSOF_G9A.git'), 'LABSOFT-G9/LABDSOF_G9A');
+  assert.equal(parseRemote('ssh://git@github.com/LABSOFT-G9/labdsof-infra'), 'LABSOFT-G9/labdsof-infra');
+  assert.equal(parseRemote('https://gitlab.com/a/b.git'), null);
+  assert.equal(parseRemote(''), null);
+});
+
+test('canonicalRepo maps a clone of the moved repository to its new home', () => {
+  assert.equal(canonicalRepo('Phenriquerafael/LABDSOF_G9A'), DEFAULT_REPO);
+  assert.equal(canonicalRepo('LABSOFT-G9/labdsof-infra'), 'LABSOFT-G9/labdsof-infra');
+  assert.equal(canonicalRepo(null), DEFAULT_REPO);
+});
+
+test('loginFromEmail reads GitHub no-reply addresses only', () => {
+  assert.equal(loginFromEmail('12345+ana-maria@users.noreply.github.com'), 'ana-maria');
+  assert.equal(loginFromEmail('ana@users.noreply.github.com\n'), 'ana');
+  assert.equal(loginFromEmail('ana@example.com'), null);
+  assert.equal(loginFromEmail(''), null);
+});
+
+test('isBot knows bot accounts by type, suffix and name', () => {
+  assert.equal(isBot(user('dependabot[bot]')), true);
+  assert.equal(isBot(user('github-actions')), true);
+  assert.equal(isBot(user('Copilot')), true);
+  assert.equal(isBot(user('helper', 'Bot')), true);
+  assert.equal(isBot(user('ana')), false);
+  assert.equal(isBot(null), true);
+});
+
+// --- the "unanswered" rule ---------------------------------------------------
+
+test('unanswered keeps only what others said after my last entry, ignoring bots', () => {
+  const entries = [
+    { user: user('ana'), at: '2026-11-30T10:00:00Z', id: 1 },
+    { user: user('me'), at: '2026-11-30T11:00:00Z', id: 2 },
+    { user: user('ana'), at: '2026-11-30T12:00:00Z', id: 3 },
+    { user: user('github-actions'), at: '2026-11-30T13:00:00Z', id: 4 },
+    { user: user('rui'), at: '2026-11-30T14:00:00Z', id: 5 },
+  ];
+  assert.deepEqual(unanswered(entries, 'ME').map((e) => e.id), [3, 5]);
+  assert.deepEqual(unanswered([...entries, { user: user('me'), at: '2026-11-30T15:00:00Z' }], 'me'), []);
+  assert.deepEqual(unanswered(entries, null).map((e) => e.id), []);
+});
+
+test('unansweredThreads returns inline threads whose last comment is someone else’s', () => {
+  const comments = [
+    { id: 1, user: user('ana'), created_at: '2026-11-30T10:00:00Z', path: 'a.java', line: 3, body: 'why?' },
+    { id: 2, in_reply_to_id: 1, user: user('me'), created_at: '2026-11-30T11:00:00Z', body: 'because' },
+    { id: 3, user: user('rui'), created_at: '2026-11-30T12:00:00Z', path: 'b.java', line: 9, body: 'rename this' },
+    { id: 4, user: user('copilot'), created_at: '2026-11-30T13:00:00Z', path: 'c.java', body: 'bot' },
+  ];
+  const open = unansweredThreads(comments, 'me');
+  assert.equal(open.length, 1);
+  assert.equal(open[0].user, 'rui');
+  assert.equal(open[0].path, 'b.java');
+});
+
+// --- reviews, checks and issues ----------------------------------------------
+
+test('latestReviews keeps each reviewer’s verdict and ignores a plain comment after it', () => {
+  const reviews = [
+    { user: user('ana'), state: 'CHANGES_REQUESTED', commit_id: 'aaaaaaaaa', submitted_at: '2026-11-30T10:00:00Z' },
+    { user: user('ana'), state: 'APPROVED', commit_id: 'bbbbbbbbb', submitted_at: '2026-11-30T11:00:00Z' },
+    { user: user('ana'), state: 'COMMENTED', commit_id: 'ccccccccc', submitted_at: '2026-11-30T12:00:00Z' },
+    { user: user('rui'), state: 'COMMENTED', commit_id: 'ddddddddd', submitted_at: '2026-11-30T12:00:00Z' },
+    { user: user('dependabot[bot]'), state: 'APPROVED', commit_id: 'eeeeeee', submitted_at: '2026-11-30T12:00:00Z' },
+  ];
+  assert.deepEqual(latestReviews(reviews).map((r) => [r.user, r.state, r.commit]),
+    [['ana', 'APPROVED', 'bbbbbbb'], ['rui', 'COMMENTED', 'ddddddd']]);
+});
+
+test('summarizeChecks counts passed, failed, skipped and pending runs', () => {
+  const s = summarizeChecks([
+    { name: 'build', status: 'completed', conclusion: 'success' },
+    { name: 'codeql', status: 'completed', conclusion: 'neutral' },
+    { name: 'starter', status: 'completed', conclusion: 'skipped' },
+    { name: 'image', status: 'completed', conclusion: 'failure' },
+    { name: 'e2e', status: 'in_progress', conclusion: null },
+  ]);
+  assert.equal(s.state, 'failing');
+  assert.equal(s.passed, 2);
+  assert.equal(s.skipped, 1);
+  assert.deepEqual(s.failed, ['image (failure)']);
+  assert.deepEqual(s.pending, ['e2e']);
+  assert.equal(summarizeChecks([]).state, 'none');
+  assert.equal(summarizeChecks([{ name: 'x', status: 'queued' }]).state, 'pending');
+});
+
+test('linkedIssues separates closing keywords from references', () => {
+  assert.deepEqual(linkedIssues('US-09-02, Closes #106. Also Refs #110 and fixes #7; refs #106'),
+    { closes: [106, 7], refs: [110] });
+  assert.deepEqual(linkedIssues(null), { closes: [], refs: [] });
+});
+
+test('waitingOn: an approval is news, and an answered change request waits on the reviewer', () => {
+  const base = { checks: { state: 'passing', failed: [] }, requestedReviewers: ['pedro'], reviews: [], unanswered: [] };
+  assert.deepEqual(waitingOn({ ...base, unanswered: [{ kind: 'review APPROVED' }],
+    reviews: [{ user: 'ana', state: 'APPROVED' }] }), ['review: pedro']);
+  assert.deepEqual(waitingOn({ ...base, lastMine: '2026-11-30T12:00:00Z',
+    reviews: [{ user: 'pedro', state: 'CHANGES_REQUESTED', commit: 'abc1234', at: '2026-11-30T10:00:00Z' }] }),
+  ['re-review: pedro (changes requested on abc1234, answered)']);
+  assert.deepEqual(waitingOn({ ...base, lastMine: '2026-11-30T09:00:00Z',
+    reviews: [{ user: 'pedro', state: 'CHANGES_REQUESTED', commit: 'abc1234', at: '2026-11-30T10:00:00Z' }] }),
+  ['you: changes requested by pedro']);
+  assert.deepEqual(waitingOn({ ...base, requestedReviewers: [], reviews: [{ user: 'ana', state: 'DISMISSED' }] }),
+    ['you: re-request ana (approval dismissed)']);
+  assert.deepEqual(waitingOn({ ...base, conflicts: true, checks: { state: 'failing', failed: ['build (failure)'] } }),
+    ['you: conflicts with the base branch', 'you: failing checks (build (failure))']);
+  assert.deepEqual(waitingOn({ ...base, requestedReviewers: [], reviews: [{ user: 'ana', state: 'APPROVED' }] }), ['merge']);
+  assert.deepEqual(waitingOn({ ...base, checks: { state: 'pending', failed: [] } }), ['CI', 'review: pedro']);
+});
+
+// --- the fallback chain -------------------------------------------------------
+
+const REPO = 'LABSOFT-G9/LABDSOF_G9A';
+
+test('source 1: gh, signed in', async () => {
+  const runner = fakeRunner([['gh api user', ok('{"login":"ana"}')]]);
+  const source = await chooseSource({ offline: false, repo: REPO, runner, fetcher: fakeFetch([]), env: {} });
+  assert.equal(source.source, 'gh');
+  assert.equal(source.login, 'ana');
+  assert.equal(source.github.mode, 'gh');
+  assert.deepEqual(source.gaps, []);
+});
+
+test('source 2: a token from the environment when gh is missing', async () => {
+  const runner = fakeRunner([['gh ', missing()]]);
+  const fetcher = fakeFetch([['user', { login: 'ana' }]]);
+  const source = await chooseSource({ offline: false, repo: REPO, runner, fetcher, env: { GITHUB_TOKEN: 't0k' } });
+  assert.equal(source.source, 'REST with a token (GITHUB_TOKEN)');
+  assert.equal(source.login, 'ana');
+  assert.equal(fetcher.seen[0].auth, 'Bearer t0k');
+  assert.deepEqual(source.gaps, ['gh is not installed']);
+});
+
+test('source 2: a token from gh auth token, then from git credential fill', async () => {
+  const fromGh = await findToken({ env: {}, runner: fakeRunner([['gh auth token', ok('gho_x\n')]]) });
+  assert.deepEqual(fromGh, { token: 'gho_x', from: 'gh auth token' });
+
+  const runner = fakeRunner([['gh ', missing()], ['git credential fill', ok('protocol=https\nhost=github.com\nusername=ana\npassword=ghp_y\n')]]);
+  assert.deepEqual(await findToken({ env: {}, runner }), { token: 'ghp_y', from: 'git credential' });
+  assert.equal(runner.calls.at(-1).input, 'protocol=https\nhost=github.com\n\n');
+
+  assert.equal(await findToken({ env: {}, runner: fakeRunner([]) }), null);
+});
+
+test('source 3: anonymous when no token works, and it says what it cannot see', async () => {
+  const runner = fakeRunner([['gh api user', fail('gh: not logged in')]]);
+  const fetcher = fakeFetch([['user', { status: 401 }], [`repos/${REPO}`, { full_name: REPO }]]);
+  const source = await chooseSource({ offline: false, repo: REPO, runner, fetcher, env: { GH_TOKEN: 'expired' } });
+  assert.equal(source.source, 'REST without a token');
+  assert.equal(source.github.authenticated, false);
+  assert.deepEqual(source.gaps, ['gh is not signed in', 'the token from GH_TOKEN was refused (HTTP 401)',
+    'no GitHub sign-in: no notifications or review threads, and 60 API requests per hour']);
+});
+
+test('source 4: git only when GitHub cannot be reached, or with --offline', async () => {
+  const down = async () => { throw new Error('getaddrinfo ENOTFOUND api.github.com'); };
+  const source = await chooseSource({ offline: false, repo: REPO, runner: fakeRunner([['gh ', missing()]]), fetcher: down, env: {} });
+  assert.equal(source.source, 'git only');
+  assert.equal(source.github, null);
+  assert.match(source.gaps.at(-1), /^GitHub unreachable/);
+
+  const offline = await chooseSource({ offline: true, repo: REPO, runner: fakeRunner([]), fetcher: down, env: {} });
+  assert.equal(offline.source, 'git only (--offline)');
+});
+
+test('a rate-limited anonymous call is reported as such', async () => {
+  const runner = fakeRunner([['gh ', missing()]]);
+  const fetcher = fakeFetch([[`repos/${REPO}`, { status: 403, remaining: '0' }]]);
+  const source = await chooseSource({ offline: false, repo: REPO, runner, fetcher, env: {} });
+  assert.equal(source.source, 'git only');
+  assert.match(source.gaps.at(-1), /rate limit/);
+});
+
+test('identity: --user, then the sign-in, then git config github.user, then a no-reply email', async () => {
+  const runner = fakeRunner([['git config --get github.user', ok('cfg\n')]]);
+  assert.deepEqual(await resolveIdentity({ flag: 'flag', signedIn: 'gh', runner }), { login: 'flag', from: '--user' });
+  assert.deepEqual(await resolveIdentity({ flag: null, signedIn: 'gh', runner }), { login: 'gh', from: 'GitHub sign-in' });
+  assert.deepEqual(await resolveIdentity({ flag: null, signedIn: null, runner }), { login: 'cfg', from: 'git config github.user' });
+  const byEmail = fakeRunner([['git config --get user.email', ok('9+ana@users.noreply.github.com\n')]]);
+  assert.deepEqual(await resolveIdentity({ flag: null, signedIn: null, runner: byEmail }),
+    { login: 'ana', from: 'user.email (no-reply address)' });
+  assert.deepEqual(await resolveIdentity({ flag: null, signedIn: null, runner: fakeRunner([]) }), { login: null, from: null });
+});
+
+// --- collection and output ----------------------------------------------------
+
+function gitTable(extra = []) {
+  return [
+    ...extra,
+    ['git --version', ok('git version 2.47.0')],
+    ['git rev-parse --show-toplevel', ok('/repo')],
+    ['git remote get-url origin', ok('https://github.com/Phenriquerafael/LABDSOF_G9A.git')],
+    ['git config --get user.email', ok('9+ana@users.noreply.github.com')],
+    ['git fetch', ok()],
+    ['git symbolic-ref', ok('origin/main')],
+    ['git log origin/main', ok('e2450d6\t2026-11-30T14:36:45Z\tMerge pull request #177 from LABSOFT-G9/x\n')],
+    ['git for-each-ref', ok('feature/x\torigin/feature/x\t\t<9+ana@users.noreply.github.com>\nold\torigin/old\t[gone]\t<9+ana@users.noreply.github.com>\ntheirs\t\t\t<rui@example.com>\n')],
+    ['git rev-list --left-right --count origin/main...feature/x', ok('3\t2\n')],
+    ['git rev-list --left-right --count origin/main...old', ok('9\t1\n')],
+    ['git rev-list --count origin/feature/x..feature/x', ok('1\n')],
+    ['git rev-list --count origin/old..old', ok('0\n')],
+    ['git merge-tree --write-tree --name-only --no-messages origin/main feature/x', { ...fail(''), code: 1, stdout: 'abc123\nservices/issue/README.md\n' }],
+    ['git merge-tree --write-tree --name-only --no-messages origin/main old', ok('def456\n')],
+  ];
+}
+
+test('git only: merges, and your branches that are behind, unpushed, conflicting or merged', async () => {
+  const runner = fakeRunner(gitTable([['gh ', missing()]]));
+  const digest = await collect({ options: parseArgs(['--offline']), runner, fetcher: fakeFetch([]), env: {}, now: NOW });
+  assert.equal(digest.repo, DEFAULT_REPO);
+  assert.equal(digest.user, 'ana');
+  assert.equal(digest.local.merges.length, 1);
+  assert.deepEqual(digest.local.branches.map((b) => [b.name, b.ahead, b.behind, b.unpushed, b.conflicts, b.gone]), [
+    ['feature/x', 2, 3, 1, ['services/issue/README.md'], false],
+    ['old', 1, 9, 0, [], true],
+  ]);
+  const text = renderMarkdown(digest);
+  assert.match(text, /Not available without GitHub/);
+  assert.match(text, /conflicts: services\/issue\/README\.md/);
+  assert.match(text, /probably merged by squash/);
+});
+
+test('an old git without merge-tree --write-tree is a gap, not a failure', async () => {
+  const table = gitTable([['gh ', missing()], ['git merge-tree', fail('unknown option', 129)]]);
+  const digest = await collect({ options: parseArgs(['--offline']), runner: fakeRunner(table), fetcher: fakeFetch([]), env: {}, now: NOW });
+  assert.ok(digest.gaps.some((g) => g.includes('git 2.38+')));
+  assert.equal(digest.local.branches[0].conflicts, null);
+});
+
+test('online: your PR, a review request and an unanswered mention, through a token', async () => {
+  const runner = fakeRunner(gitTable([['gh ', missing()]]));
+  const pr = {
+    number: 9, title: 'US-1: a change', html_url: 'https://github.com/x/pull/9', user: user('ana'), draft: false,
+    head: { sha: 'abcdef1234', ref: 'feature/x' }, base: { ref: 'main' }, mergeable: false, mergeable_state: 'dirty',
+    requested_reviewers: [user('pedro')], body: 'Closes #5. Refs #6', updated_at: '2026-11-30T10:00:00Z',
+  };
+  const fetcher = fakeFetch([
+    ['user', { login: 'ana' }],
+    [`repos/${REPO}/branches/main`, { commit: { sha: 'e2450d6aaaa' } }],
+    [`repos/${REPO}/commits/e2450d6aaaa/check-runs`, { check_runs: [{ name: 'Publish', status: 'completed', conclusion: 'failure' }] }],
+    [`repos/${REPO}/pulls?state=closed`, [{ number: 8, title: 'Merged', user: user('ana'), merged_at: '2026-11-30T09:00:00Z', html_url: 'u', body: 'Closes #4' }]],
+    ['search/issues?q=' + encodeURIComponent('org:LABSOFT-G9 is:pr is:open author:ana'), { items: [{ number: 9, repository_url: `https://api.github.com/repos/${REPO}` }] }],
+    ['search/issues?q=' + encodeURIComponent('org:LABSOFT-G9 is:pr is:open review-requested:ana'), { items: [
+      { number: 11, title: 'Newer', user: user('rui'), html_url: 'u11', created_at: '2026-11-30T08:00:00Z', repository_url: `https://api.github.com/repos/${REPO}` },
+      { number: 10, title: 'Older', user: user('rui'), html_url: 'u10', created_at: '2026-11-29T08:00:00Z', repository_url: `https://api.github.com/repos/${REPO}` },
+    ] }],
+    ['search/issues?q=' + encodeURIComponent('org:LABSOFT-G9 is:open mentions:ana'), { items: [
+      { number: 3, title: 'Question', user: user('rui'), body: '@ana?', html_url: 'u3', created_at: '2026-11-30T07:00:00Z', repository_url: `https://api.github.com/repos/${REPO}` },
+    ] }],
+    ['search/issues?q=' + encodeURIComponent('org:LABSOFT-G9 is:open assignee:ana'), { items: [] }],
+    [`repos/${REPO}/pulls/9/reviews`, [{ user: user('pedro'), state: 'CHANGES_REQUESTED', commit_id: 'abcdef1', submitted_at: '2026-11-30T11:00:00Z', body: 'Fix it', html_url: 'r1' }]],
+    [`repos/${REPO}/pulls/9/comments`, []],
+    [`repos/${REPO}/pulls/9`, pr],
+    [`repos/${REPO}/issues/9/comments`, []],
+    [`repos/${REPO}/issues/3/comments`, []],
+    [`repos/${REPO}/issues/10/events`, [{ event: 'review_requested', requested_reviewer: user('ana'), created_at: '2026-11-29T09:00:00Z' }]],
+    [`repos/${REPO}/issues/11/events`, []],
+    [`repos/${REPO}/commits/abcdef1234/check-runs`, { check_runs: [{ name: 'build', status: 'completed', conclusion: 'success' }] }],
+    [`repos/${REPO}`, { full_name: REPO }],
+    ['notifications', [{ repository: { full_name: REPO, owner: { login: 'LABSOFT-G9' } }, reason: 'mention', subject: { type: 'Issue', title: 'Question' }, updated_at: 'x', unread: true },
+      { repository: { full_name: 'other/repo', owner: { login: 'other' } }, reason: 'author', subject: { type: 'PullRequest', title: 'Elsewhere' }, updated_at: 'x', unread: true }]],
+    ['graphql', { status: 502 }],
+  ]);
+  const digest = await collect({ options: parseArgs([]), runner, fetcher, env: { GH_TOKEN: 't' }, now: NOW });
+
+  assert.equal(digest.source, 'REST with a token (GH_TOKEN)');
+  assert.equal(digest.mainChecks.state, 'failing');
+  assert.deepEqual(digest.merged.map((m) => [m.number, m.yours, m.issues.closes]), [[8, true, [4]]]);
+  const [mine] = digest.yourPRs;
+  assert.equal(mine.conflicts, true);
+  assert.deepEqual(mine.issues, { closes: [5], refs: [6] });
+  assert.deepEqual(mine.waitingOn, ['you: conflicts with the base branch', 'you: unanswered comments', 'you: changes requested by pedro']);
+  assert.deepEqual(digest.reviewRequests.map((r) => r.number), [10, 11]);
+  assert.deepEqual(digest.mentions.map((m) => m.number), [3]);
+  assert.deepEqual(digest.notifications.map((n) => n.title), ['Question']);
+  assert.ok(digest.gaps.some((g) => g.startsWith('#9 review threads')), 'a GraphQL failure is a gap');
+
+  const json = JSON.parse(await captured(['--json'], runner, fetcher, { GH_TOKEN: 't' }));
+  assert.equal(json.user, 'ana');
+  assert.doesNotMatch(JSON.stringify(json), /"t"/, 'the token is never printed');
+});
+
+async function captured(argv, runner, fetcher, env) {
+  let text = '';
+  const code = await main(argv, { runner, fetcher, env, stdout: { write: (s) => { text += s; } }, stderr: { write: () => {} } });
+  assert.equal(code, 0);
+  return text;
+}
+
+test('main fails only without git or outside a checkout, and explains bad flags', async () => {
+  const errors = [];
+  const stderr = { write: (s) => errors.push(s) };
+  const stdout = { write: () => {} };
+  assert.equal(await main([], { runner: fakeRunner([['git --version', missing()]]), stdout, stderr }), 2);
+  assert.match(errors.at(-1), /needs git/);
+  assert.equal(await main([], { runner: fakeRunner([['git --version', ok('git version 2.47')], ['git rev-parse', fail('not a git repository', 128)]]), stdout, stderr }), 2);
+  assert.match(errors.at(-1), /inside a clone/);
+  assert.equal(await main(['--bogus'], { runner: fakeRunner([]), stdout, stderr }), 2);
+  assert.match(errors.at(-1), /unknown option --bogus/);
+  let help = '';
+  assert.equal(await main(['--help'], { runner: fakeRunner([]), stdout: { write: (s) => { help += s; } }, stderr }), 0);
+  assert.match(help, /--offline/);
+});
+
+test('run reports a missing program instead of throwing, on any platform', async () => {
+  const result = await run('bmc-sweep-no-such-program', ['--version'], { timeoutMs: 5_000 });
+  assert.equal(result.ok, false);
+  assert.equal(result.missing, true);
+  const node = await run(process.execPath, ['-e', 'process.stdout.write("hi")']);
+  assert.deepEqual([node.ok, node.stdout], [true, 'hi']);
+  const echoed = await run(process.execPath, ['-e', 'process.stdin.pipe(process.stdout)'], { input: 'piped' });
+  assert.equal(echoed.stdout, 'piped');
+});
