@@ -55,6 +55,14 @@ describe("createHttpClient", () => {
     expect(headersOf().has("Idempotency-Key")).toBe(false);
   });
 
+  it("sends a given Idempotency-Key on other writes too (Dispatch's PATCH needs one)", async () => {
+    const { http, headersOf } = client(new Response(null, { status: 204 }));
+    await http.request("PATCH", "/x", { idempotencyKey: "key-9", ifMatch: 2 });
+    expect(headersOf().get(CSRF_HEADER)).toBe("1");
+    expect(headersOf().get("Idempotency-Key")).toBe("key-9");
+    expect(headersOf().get("If-Match")).toBe('"2"');
+  });
+
   it("turns a problem+json body into an ApiError with its code and correlation id", async () => {
     const { http } = client(
       json(

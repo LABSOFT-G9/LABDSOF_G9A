@@ -253,6 +253,19 @@ keyboard pass each UI story records in its PR.
   issue moves to `scheduled` only once Issue applies `BookingConfirmed` (US-07-03, #109), so after a manual
   confirmation the issue state may lag behind the booking. The mock Dispatch service keeps its own data, so a manual
   confirmation there does not move the mock issue. The contractor's view of the booking belongs to US-07-02 (#102).
+- US-06-02 (contractor selection) reads `GET /contractors?issueId=` and sends `POST /interventions` and
+  `PATCH /interventions/{id}` as merged in Dispatch (#152, US-06-01). The panel shows on the issue page to the
+  building's administrators while the issue is `triaged` or `in_coordination` (Issue's `isDispatchable`), and only
+  while there is no active intervention or the active one is still `awaiting_approval`; after that the approval
+  (US-07-02, #102) and booking panels take over. Every rule, order field and unknown is shown by its code if the client
+  has no wording for it, so a new one is never hidden. A `404` from `GET /contractors` is shown as "not available
+  yet", because Dispatch's projection of the issue lags behind Issue. Dispatch requires an `Idempotency-Key` on
+  `PATCH` too, so the HTTP client now sends a given key on any method (it still generates one only for `POST`). The
+  mock Dispatch service has the seed's catalogue (`R__synthetic_fixtures.sql`, same names, trades and coverage;
+  Synthetic Plumbing Co. keeps the mock contractor persona's ID) and learns issues from the Issue port, so in
+  `npm run dev` triaging "Entrance hall" as plumbing as Administrator A lists Synthetic Aqua Plumbers then Synthetic
+  Plumbing Co., and triaging "Garage" (Building B) as electrical shows the empty-list explanation. Saving a draft does
+  not move the mock issue to `in_coordination`: that is Issue applying Dispatch's events (US-07-03, #109).
 - `/me` never carries the contractor link, which belongs to Dispatch (#80), so over HTTP `contractor` is `null`.
 - The edge ignores a return path on sign-in and always lands on `/`; the client keeps it in `sessionStorage` instead
   (#80). The CSRF header and the edge paths match EN-02-04 (#139) but are untested against the real edge until it

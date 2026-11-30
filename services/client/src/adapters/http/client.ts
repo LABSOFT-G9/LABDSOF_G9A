@@ -20,8 +20,8 @@ export interface RequestOptions<S extends z.ZodType> {
   /** Aggregate version for optimistic locking: sent as `If-Match` (technical design §4.1). */
   readonly ifMatch?: number | string;
   /**
-   * `Idempotency-Key` of an effectful POST. Generated when absent; pass the same key to make a retry of the same
-   * user action safe.
+   * `Idempotency-Key` of an effectful request. Generated for a POST when absent; pass the same key to make a retry of
+   * the same user action safe. Other methods send it only when given (Dispatch requires one on `PATCH` too).
    */
   readonly idempotencyKey?: string;
   readonly signal?: AbortSignal;
@@ -49,6 +49,7 @@ export function createHttpClient(
     const headers = new Headers({ Accept: "application/json", "X-Correlation-Id": randomId() });
     if (!SAFE_METHODS.has(verb)) headers.set(CSRF_HEADER, "1");
     if (verb === "POST") headers.set("Idempotency-Key", idempotencyKey ?? randomId());
+    else if (idempotencyKey !== undefined) headers.set("Idempotency-Key", idempotencyKey);
     if (ifMatch !== undefined) headers.set("If-Match", `"${ifMatch}"`);
     const isForm = body instanceof FormData;
     if (body !== undefined && !isForm) headers.set("Content-Type", "application/json");
