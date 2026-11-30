@@ -553,6 +553,56 @@ export const en = {
     contactedBody: "The request was already sent to the contractor, so the contractor can no longer be changed.",
     reload: "Reload",
   },
+  notifications: {
+    title: "Notifications",
+    subtitle: "Updates about the issues and work you follow. Only you see them.",
+    bell: (unread: number) =>
+      unread === 0 ? "Notifications" : `Notifications, ${unread > 99 ? "more than 99" : unread} unread`,
+    unread: "Unread",
+    important: "Important",
+    markRead: "Mark as read",
+    markAllRead: "Mark all as read",
+    markingAllRead: "Marking…",
+    markedAllRead: (marked: number) => (marked === 0 ? "Everything was already read." : `Marked ${marked} as read.`),
+    empty: "No notifications yet",
+    emptyHint: "When an issue you follow changes, you will see it here.",
+    showMore: "Show more",
+    loadingMore: "Loading…",
+    markFailed: "It could not be marked as read. Try again.",
+    templates: {
+      "report.received": "Your report was received.",
+      "issue.triaged": "An issue you follow was triaged.",
+      "issue.summary_published": (area: string | undefined) =>
+        area ? `A shared summary was published for ${area}.` : "A shared summary was published for an issue.",
+      "intervention.contractor_responded": (response: string | undefined) =>
+        // Dispatch's `ResponseDecision` tokens, as Issue passes them on (US-10-03).
+        response === "accept"
+          ? "The contractor accepted the work request."
+          : response === "decline"
+            ? "The contractor declined the work request."
+            : response === "counterpropose"
+              ? "The contractor proposed other terms."
+              : "The contractor responded to the work request.",
+      "booking.confirmed": "A visit was booked for an issue you follow.",
+      "booking.not_recorded": "A visit could not be booked in the calendar.",
+      "booking.cancelled": "A booked visit was cancelled.",
+      "intervention.completed": "The contractor reported the work as completed.",
+      "issue.resolved": "An issue you follow was resolved.",
+      "issue.cancelled": "An issue you follow was cancelled.",
+      "issue.reopened": "An issue you follow was reopened.",
+      "contractor.request_sent": (area: string | undefined) =>
+        area ? `You have a new work request: ${area}.` : "You have a new work request.",
+      "contractor.booking_cancelled": "A booked visit was cancelled.",
+      "contractor.terms_changed": "The terms of a work request changed.",
+      "contractor.request_cancelled": "A work request was cancelled.",
+      "contractor.rework_requested": "Rework was requested on a job you completed.",
+    },
+    details: {
+      category: "Category",
+      urgency: "Urgency",
+      window: "Visit",
+    },
+  },
   admin: {
     title: "Admin",
     subtitle: "Platform staff only. Other users get “not found”.",

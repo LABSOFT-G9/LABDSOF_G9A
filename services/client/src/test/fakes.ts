@@ -1,5 +1,6 @@
 import type { DispatchApi } from "@/ports/dispatch-api";
 import type { IssueApi } from "@/ports/issue-api";
+import type { NotificationApi } from "@/ports/notification-api";
 
 const unused = (name: string) => () => Promise.reject(new Error(`${name} was not expected in this test`));
 
@@ -29,6 +30,17 @@ export function stubDispatchApi(overrides: Partial<DispatchApi> = {}): DispatchA
     replaceContractor: unused("replaceContractor"),
     listInterventions: unused("listInterventions"),
     confirmManually: unused("confirmManually"),
+    ...overrides,
+  };
+}
+
+/** A NotificationApi whose every method fails loudly unless the test replaces it. */
+export function stubNotificationApi(overrides: Partial<NotificationApi> = {}): NotificationApi {
+  return {
+    list: unused("list"),
+    unreadCount: unused("unreadCount"),
+    markRead: unused("markRead"),
+    markAllRead: unused("markAllRead"),
     ...overrides,
   };
 }

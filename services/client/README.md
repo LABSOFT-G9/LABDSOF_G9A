@@ -38,7 +38,7 @@ src/
   app/          composition root: config.ts (env), container.ts (ports → adapters), router.tsx, query-client.ts,
                 context.tsx (ServicesProvider, useServices, useAppContext), loaders.ts (routeData)
   contracts/    zod schemas + inferred types, one file per backend service; problem.ts (RFC 9457 errors)
-  ports/        interfaces (and the models they return) the UI depends on: AuthSession, IssueApi, DispatchApi, Clock; services.ts bundles them
+  ports/        interfaces (and the models they return) the UI depends on: AuthSession, IssueApi, DispatchApi, NotificationApi, Clock; services.ts bundles them
   adapters/
     http/       client.ts (the one fetch wrapper) + one adapter per port, over /api/<service>/…
     mock/       in-memory adapters, synthetic personas and data, simulated latency and failures
@@ -176,7 +176,8 @@ page. A page without `<PageHeader>` renders `<DocumentTitle>` and an `<h1 tabInd
 - Everything: `VITE_ADAPTERS=http` in `.env.local` (dev). The Docker image already builds with `http`; pass
   `--build-arg VITE_ADAPTERS=mock` for an image without a backend.
 - One port: uncomment its line in `PORT_ADAPTERS` (`src/app/container.ts`), e.g. `issues: "http"` while sign-in
-  stays mocked. `dispatch: "http"` does the same for the Dispatch service.
+  stays mocked. `dispatch: "http"` and `notifications: "http"` do the same for
+  the Dispatch and Notification services.
 
 In dev, `/api`, `/oidc`, `/logout` and `/auth` are proxied to `API_PROXY_TARGET` (default `http://localhost:80`, the
 local stack's Traefik), so cookies stay first-party.
@@ -266,6 +267,20 @@ keyboard pass each UI story records in its PR.
   `npm run dev` triaging "Entrance hall" as plumbing as Administrator A lists Synthetic Aqua Plumbers then Synthetic
   Plumbing Co., and triaging "Garage" (Building B) as electrical shows the empty-list explanation. Saving a draft does
   not move the mock issue to `in_coordination`: that is Issue applying Dispatch's events (US-07-03, #109).
+- US-10-02 (in-app notifications) reads the Notification service's inbox as merged in #163 (US-10-01):
+  `GET /notifications`, `/unread-count`, `POST /notifications/{id}/read` and `/read-all`, under `/api/notifications`.
+  - The client writes each notification's text from its `templateKey` and `params`, and shows the service's `title` for
+    a template it does not know yet.
+  - A `link` opens only `/issues/<id>` or `/reports/<id>` of this app; anything else is shown without a link. The page
+    authorises the reader itself, so a link never grants access.
+  - The bell asks for the unread count every 30 seconds (`UNREAD_POLL_MS`), because there is no push to the browser.
+    If the service cannot be reached, the bell has no count and the rest of the app works as before.
+  - Nothing reaches the inbox yet: RabbitMQ (EN-02-02, #78) and the producers (US-10-03, #110) are not on `main`. Until
+    then it is empty over HTTP; the mock inbox has notifications for Residents A1, Administrators A and B and the
+    contractor.
+  - The `response` of `intervention.contractor_responded` is read as Dispatch's `accept`, `decline` or
+    `counterpropose`, as the US-10-03 pull request (#177) sends it. Contractor notifications have no link until the
+    contractor's request page (US-07-02, #102) is on `main`. Preferences (`GET`/`PUT /preferences`) are not built.
 - `/me` never carries the contractor link, which belongs to Dispatch (#80), so over HTTP `contractor` is `null`.
 - The edge ignores a return path on sign-in and always lands on `/`; the client keeps it in `sessionStorage` instead
   (#80). The CSRF header and the edge paths match EN-02-04 (#139) but are untested against the real edge until it
