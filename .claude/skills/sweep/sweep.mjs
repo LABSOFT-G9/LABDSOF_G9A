@@ -254,12 +254,15 @@ export function waitingOn(pr) {
   const lastMine = pr.lastMine || '';
   if (pr.conflicts) you.push('you: conflicts with the base branch');
   if (pr.checks?.state === 'failing') you.push(`you: failing checks (${pr.checks.failed.join(', ')})`);
-  if ((pr.unanswered || []).some((u) => !u.outsider && !String(u.kind).startsWith('review APPROVED'))) {
+  // Only the team is owed an answer; an outsider, or an author whose membership is unknown, is reported.
+  if ((pr.unanswered || []).some((u) => u.outsider === false || u.outsider === undefined
+    ? !String(u.kind).startsWith('review APPROVED') : false)) {
     you.push('you: unanswered comments');
   }
   const others = [];
-  // A verdict from outside the team is reported, never binding: anyone may review a public repo.
-  const team = (pr.reviews || []).filter((r) => !r.outsider);
+  // A verdict from outside the team, or from an author whose membership is unknown, is reported,
+  // never binding: anyone may review a public repo.
+  const team = (pr.reviews || []).filter((r) => r.outsider === false || r.outsider === undefined);
   for (const r of team) {
     if (r.state === 'CHANGES_REQUESTED') {
       const pushedSince = pr.head && r.commit && !String(pr.head).startsWith(r.commit) && !r.commit.startsWith(String(pr.head));
@@ -714,7 +717,10 @@ async function prDetails(github, repo, number, me, gaps) {
     updatedAt: pr.updated_at, mergeableState: pr.mergeable_state ?? 'unknown', conflicts: mergeable,
     requestedReviewers: (pr.requested_reviewers || []).map((u) => u.login),
     reviews: latestReviews(reviews, trusted), checks: summarizeChecks(checkRuns),
-    unanswered: me ? unanswered(conversation, me).map(({ user, ...rest }) => ({ user: user?.login, ...rest })) : [],
+    // Your inline replies count as answers here too (they never appear as entries themselves).
+    unanswered: me ? unanswered([...conversation,
+      ...reviewComments.filter((c) => same(c.user?.login, me)).map((c) => ({ user: c.user, at: c.created_at }))], me)
+      .map(({ user, ...rest }) => ({ user: user?.login, ...rest })) : [],
     unansweredInline: me ? unansweredThreads(reviewComments, me, resolvedRoots, { trusted, readRoots }) : [],
     openThreads: openThreads ?? undefined,
     issues: linkedIssues(pr.body),
@@ -764,7 +770,7 @@ export async function collect({ options, runner = run, fetcher = globalThis.fetc
   gaps.push(...source.gaps);
   const github = source.github;
   if (github && !github.authenticated) {
-    gaps.push('team membership: without sign-in only collaborators and owners are certain; other authors are marked "membership unknown"');
+    gaps.push('team membership: without sign-in only collaborators and owners are certain; anyone else is "membership unknown", reported but not binding');
   }
   if (github && !options.repo) {
     // Follows a moved repository (origin may still name the old one).

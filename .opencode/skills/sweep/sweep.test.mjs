@@ -153,11 +153,13 @@ test('isOutsider: only owners, members and collaborators are the team', () => {
   assert.equal(isOutsider('COLLABORATOR', false), false);
 });
 
-test('a verdict whose membership is unknown stays binding', () => {
+test('a verdict or comment whose membership is unknown is reported, not binding', () => {
   const base = { checks: { state: 'passing', failed: [] }, requestedReviewers: [], unanswered: [] };
   assert.deepEqual(waitingOn({ ...base, lastMine: '',
-    reviews: [{ user: 'martim', state: 'CHANGES_REQUESTED', commit: 'abc1234', at: '2026-11-30T10:00:00Z', outsider: null }] }),
-  ['you: changes requested by martim']);
+    reviews: [{ user: 'someone', state: 'CHANGES_REQUESTED', commit: 'abc1234', at: '2026-11-30T10:00:00Z', outsider: null }] }),
+  ['review']);
+  assert.deepEqual(waitingOn({ ...base, reviews: [{ user: 'someone', state: 'APPROVED', outsider: null }] }), ['review']);
+  assert.deepEqual(waitingOn({ ...base, unanswered: [{ kind: 'comment', outsider: null }] }), ['review']);
   assert.deepEqual(latestReviews([{ user: user('x'), state: 'APPROVED', author_association: 'CONTRIBUTOR', commit_id: 'a', submitted_at: 'z' }], false)[0].outsider, null);
 });
 
@@ -440,7 +442,8 @@ test('online: your PR, a review request and an unanswered mention, through a tok
     [`repos/${REPO}/branches/main`, { commit: { sha: 'e2450d6aaaa' } }],
     [`repos/${REPO}/commits/e2450d6aaaa/check-runs`, { check_runs: [{ name: 'Publish', status: 'completed', conclusion: 'failure' }] }],
     [`repos/${REPO}/pulls?state=closed`, [{ number: 8, title: 'Merged', user: user('ana'), merged_at: '2026-11-30T09:00:00Z', html_url: 'u', body: 'Closes #4' }]],
-    ['search/issues?q=' + encodeURIComponent('org:LABSOFT-G9 is:pr is:open author:ana'), { items: [{ number: 9, repository_url: `https://api.github.com/repos/${REPO}` }] }],
+    ['search/issues?q=' + encodeURIComponent('org:LABSOFT-G9 is:pr is:open author:ana'), { items: [{ number: 9, repository_url: `https://api.github.com/repos/${REPO}` },
+      { number: 19, repository_url: `https://api.github.com/repos/${REPO}` }] }],
     ['search/issues?q=' + encodeURIComponent('org:LABSOFT-G9 is:pr is:open review-requested:ana'), { items: [
       { number: 11, title: 'Newer', user: user('rui'), html_url: 'u11', created_at: '2026-11-30T08:00:00Z', repository_url: `https://api.github.com/repos/${REPO}` },
       { number: 10, title: 'Older', user: user('rui'), html_url: 'u10', created_at: '2026-11-29T08:00:00Z', repository_url: `https://api.github.com/repos/${REPO}` },
@@ -451,6 +454,14 @@ test('online: your PR, a review request and an unanswered mention, through a tok
     ['search/issues?q=' + encodeURIComponent('org:LABSOFT-G9 is:open assignee:ana'), { items: [] }],
     [`repos/${REPO}/pulls/9/reviews`, [{ user: user('pedro'), state: 'CHANGES_REQUESTED', commit_id: 'abcdef1', submitted_at: '2026-11-30T11:00:00Z', body: 'Fix it', html_url: 'r1' }]],
     [`repos/${REPO}/pulls/9/comments`, []],
+    [`repos/${REPO}/pulls/19/reviews`, [{ user: user('pedro'), state: 'CHANGES_REQUESTED', commit_id: 'fedcba9', submitted_at: '2026-11-30T11:00:00Z', body: 'Fix it', html_url: 'r2', author_association: 'MEMBER' }]],
+    [`repos/${REPO}/pulls/19/comments`, [
+      { id: 50, user: user('pedro'), created_at: '2026-11-30T10:59:00Z', path: 'a.java', body: 'here', author_association: 'MEMBER' },
+      { id: 51, in_reply_to_id: 50, user: user('ana'), created_at: '2026-11-30T11:30:00Z', path: 'a.java', body: 'fixed in abc', author_association: 'MEMBER' },
+    ]],
+    [`repos/${REPO}/pulls/19`, { ...pr, number: 19, head: { sha: 'fedcba9999', ref: 'feature/y' }, mergeable: true, mergeable_state: 'blocked', requested_reviewers: [] }],
+    [`repos/${REPO}/issues/19/comments`, []],
+    [`repos/${REPO}/commits/fedcba9999/check-runs`, { check_runs: [] }],
     [`repos/${REPO}/pulls/9`, pr],
     [`repos/${REPO}/issues/9/comments`, []],
     [`repos/${REPO}/issues/3/comments`, []],
@@ -474,7 +485,9 @@ test('online: your PR, a review request and an unanswered mention, through a tok
   assert.equal(digest.source, 'REST with a token (GH_TOKEN)');
   assert.equal(digest.mainChecks.state, 'failing');
   assert.deepEqual(digest.merged.map((m) => [m.number, m.yours, m.issues.closes]), [[8, true, [4]]]);
-  const [mine] = digest.yourPRs;
+  const [mine, answered] = digest.yourPRs;
+  assert.deepEqual(answered.waitingOn, ['re-review: pedro (changes requested on fedcba9, answered)'],
+    'an inline reply after the change request answers it');
   assert.equal(mine.conflicts, true);
   assert.deepEqual(mine.issues, { closes: [5], refs: [6] });
   assert.deepEqual(mine.waitingOn, ['you: conflicts with the base branch', 'you: unanswered comments', 'you: changes requested by pedro']);
