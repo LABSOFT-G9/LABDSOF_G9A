@@ -39,10 +39,11 @@ public final class IssueEventHandlers {
                 event -> memberships.apply(IssueEvents.membership(eventType, event.data(), clock.instant())));
     }
 
-    /** {@code issue.IssueResolved} or {@code issue.IssueCancelled}: the issue's interventions end (US-09). */
+    /** {@code issue.IssueResolved} or {@code issue.IssueCancelled}: the issue's intervention ends (US-09). */
     public static EventHandler closure(String eventType, ApplyIssueClosureUseCase closures) {
         return handler(eventType,
-                event -> closures.apply(IssueEvents.closure(eventType, event.data(), event.correlationId())));
+                event -> closures.apply(IssueEvents.closure(eventType, event.data(), event.aggregateVersion(),
+                        event.correlationId())));
     }
 
     private static EventHandler handler(String eventType, Effect effect) {

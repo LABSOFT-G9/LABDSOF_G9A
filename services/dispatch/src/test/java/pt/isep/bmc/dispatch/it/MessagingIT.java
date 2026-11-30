@@ -3,7 +3,9 @@ package pt.isep.bmc.dispatch.it;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static pt.isep.bmc.dispatch.support.Fixtures.ADMIN_A;
 import static pt.isep.bmc.dispatch.support.Fixtures.BUILDING_A;
+import static pt.isep.bmc.dispatch.support.Fixtures.PLUMBING_CO;
 
 import java.time.Duration;
 import java.util.UUID;
@@ -21,6 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  * its own restricted broker user: Issue's events on {@code dispatch.inbox}
  * reach the projections once each, one Dispatch cannot read goes to the
  * dead-letter queue, and Dispatch's outbox reaches {@code issue.inbox}.
+ * Issue's closures end the intervention they are about, once (US-09-01).
  */
 class MessagingIT extends IntegrationTestSupport {
 
@@ -58,6 +61,28 @@ class MessagingIT extends IntegrationTestSupport {
                 {"issueId": "%s", "buildingId": "%s", "state": "%s", "version": %d, "dispatchable": true,
                  "category": "plumbing", "urgency": "high", "areaLabel": "Garage level -1"}
                 """.formatted(issueId, BUILDING_A, state, version));
+    }
+
+    /** {@code IssueResolved} as Issue's outbox writes it (US-09-02); {@code version} is the closure's. */
+    static String resolved(String eventId, String issueId, long version) {
+        return issueEvent(eventId, "IssueResolved", issueId, version,
+                "{\"issueId\": \"%s\", \"resolutionKind\": \"manual\"}".formatted(issueId));
+    }
+
+    String issueOf(String interventionId) {
+        return jdbc.sql("SELECT issue_id FROM interventions WHERE id = :id").param("id", interventionId)
+                .query(String.class).single();
+    }
+
+    String interventionState(String interventionId) {
+        return jdbc.sql("SELECT state FROM interventions WHERE id = :id").param("id", interventionId)
+                .query(String.class).single();
+    }
+
+    void awaitProcessed(String eventId) {
+        await().atMost(WAIT).untilAsserted(() -> assertThat(jdbc.sql(
+                "SELECT COUNT(*) FROM processed_events WHERE event_id = :id").param("id", eventId)
+                .query(Long.class).single()).isEqualTo(1));
     }
 
     String projectedState(String issueId) {
@@ -120,6 +145,51 @@ class MessagingIT extends IntegrationTestSupport {
         await().atMost(WAIT).untilAsserted(() -> assertThat(jdbc.sql(
                 "SELECT status FROM outbox WHERE event_type = 'InterventionApproved'").query(String.class).single())
                 .isEqualTo("sent"));
+    }
+
+    @Test
+    void aManualClosureCancelsTheRequestOnceAndIssueIsTold() {
+        String interventionId = sentIntervention();
+        String issueId = issueOf(interventionId);
+        assertThat(next("issue.inbox").get("type").asString()).isEqualTo("InterventionApproved");
+        String closure = resolved(UUID.randomUUID().toString(), issueId, 5);
+
+        TestBroker.publish("issue", "issue.IssueResolved", closure);
+        TestBroker.publish("issue", "issue.IssueResolved", closure);
+
+        JsonNode cancelled = next("issue.inbox");
+        assertThat(cancelled.get("type").asString()).isEqualTo("InterventionCancelled");
+        assertThat(cancelled.get("subject").asString()).isEqualTo(interventionId);
+        assertThat(cancelled.get("correlationid").asString()).isEqualTo("corr-issue-it");
+        assertThat(cancelled.at("/data/reasonCode").asString()).isEqualTo("issue_resolved");
+        assertThat(interventionState(interventionId)).isEqualTo("cancelled");
+        await().atMost(WAIT).untilAsserted(() -> assertThat(TestBroker.depth("dispatch.inbox")).isZero());
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM outbox WHERE event_type = 'InterventionCancelled'")
+                .query(Long.class).single()).isEqualTo(1);
+        assertThat(TestBroker.depth("dispatch.inbox.dlq")).isZero();
+    }
+
+    @Test
+    void aClosureFromBeforeAReopeningThatArrivesLateLeavesTheNewInterventionAlone() {
+        // The issue was triaged (3), closed (4), reopened (5) and triaged again (6). The closure was dead-lettered,
+        // and is replayed only after the reopened issue got a new intervention.
+        String issueId = UUID.randomUUID().toString();
+        String triagedAgain = stateChanged(issueId, "triaged", 6);
+        TestBroker.publish("issue", "issue.IssueStateChanged", triagedAgain);
+        await().atMost(WAIT).untilAsserted(() -> assertThat(projectedState(issueId)).isEqualTo("triaged"));
+        String interventionId = (String) draft(ADMIN_A, issueId, PLUMBING_CO).json().get("interventionId");
+        assertThat(approve(ADMIN_A, interventionId, 1, 1).status()).isEqualTo(200);
+
+        String late = UUID.randomUUID().toString();
+        TestBroker.publish("issue", "issue.IssueResolved", resolved(late, issueId, 4));
+        awaitProcessed(late);
+        assertThat(interventionState(interventionId)).isEqualTo("sent");
+
+        String current = UUID.randomUUID().toString();
+        TestBroker.publish("issue", "issue.IssueResolved", resolved(current, issueId, 8));
+        awaitProcessed(current);
+        assertThat(interventionState(interventionId)).isEqualTo("cancelled");
+        assertThat(TestBroker.depth("dispatch.inbox.dlq")).isZero();
     }
 
     @Test

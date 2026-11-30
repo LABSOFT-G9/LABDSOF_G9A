@@ -66,14 +66,18 @@ public final class IssueEvents {
                 appliedAt);
     }
 
-    /** {@code IssueResolved} or {@code IssueCancelled}: the issue whose intervention ends (US-09). */
-    public static IssueClosure closure(String eventType, JsonNode data, String correlationId) {
+    /**
+     * {@code IssueResolved} or {@code IssueCancelled}: the issue whose intervention ends (US-09).
+     *
+     * @param issueVersion the envelope's {@code aggregateversion}: the {@code data} has no version of its own
+     */
+    public static IssueClosure closure(String eventType, JsonNode data, long issueVersion, String correlationId) {
         IssueClosure.Kind kind = switch (eventType) {
             case ISSUE_RESOLVED -> IssueClosure.Kind.RESOLVED;
             case ISSUE_CANCELLED -> IssueClosure.Kind.CANCELLED;
             default -> throw new IllegalArgumentException("not a closure event: " + eventType);
         };
-        return new IssueClosure(new IssueId(uuid(data, "issueId")), kind, correlationId);
+        return new IssueClosure(new IssueId(uuid(data, "issueId")), issueVersion, kind, correlationId);
     }
 
     private static String text(JsonNode data, String field) {
