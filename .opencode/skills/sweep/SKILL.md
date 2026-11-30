@@ -1,11 +1,11 @@
 ---
 name: sweep
-description: "Use when the user says \"sweep\" (or a typo of it, such as \"seep\" or \"swep\") in the LABDSOF_G9A repository: check the LABSOFT-G9 PRs, reviews, comments, review requests, mentions, merges and CI that concern the user, act on what is addressed to them, and report who each of their PRs is waiting on."
+description: "Use when the user says \"sweep\" (or a typo of it, such as \"seep\" or \"swep\") in the LABDSOF_G9A repository: check the LABSOFT-G9 PRs, reviews, comments, review requests, mentions, merges and CI that concern the user, act on what is addressed to them, report who each of their PRs is waiting on, and, when nothing needs them, suggest what to work on next."
 ---
 
 # Sweep
 
-A sweep finds what is new for **the person running it** across the `LABSOFT-G9` org, acts on what is addressed to them, and ends with a short report. It works the same in Claude Code, Codex, opencode and T3 Code, on Windows, macOS and Linux.
+A sweep finds what is new for **the person running it** across the `LABSOFT-G9` org, acts on what is addressed to them, and ends with a short report. When nothing needs them, it suggests what to work on next. It works the same in Claude Code, Codex, opencode and T3 Code, on Windows, macOS and Linux.
 
 Load the `labdsof-workflow` skill first: every commit, PR, review and issue a sweep touches follows it.
 
@@ -86,7 +86,41 @@ Replies to a review use `# | Point | Done`. No "Generated with" footer in commen
 
 If the harness can watch a PR (T3 Code's `watch_pull_request`, for example), watch each PR you pushed to, end the turn, act on the wake, and unwatch before handing back. Otherwise report "CI pending on `<sha>`" and stop. Never use `sleep`, polling loops or `gh run watch`.
 
-## 5. Report
+## 5. When nothing needs the user: suggest work
+
+A **quiet sweep** is one where no thread needs the user, no CI is failing on their PRs, and no review is requested from them. Only then, look for work, using the digest's "Candidates" section, in this order:
+
+1. **Follow-ups from the user's own PRs:** "Still open" rows, and anything promised "after X merges" whose X has merged.
+2. **Issues assigned to the user** in the current sprint with no open PR.
+3. **Unassigned issues in the current sprint** in the user's areas (the area labels they use most).
+4. **A teammate's item at risk:** no PR, idle 5+ days, sprint ending within 7 days. The suggestion is to *offer help*: draft the message, never take it over.
+5. **Something noticed that the user doesn't own** (for example `main`'s CI red): suggest telling its owner.
+
+Never suggest epics, parent issues (their sub-issues are the work), or blocked items: the `blocked` label, or a dependency on an open issue or unmerged PR the work cannot proceed without. Stack on an unmerged PR only one level deep, and only on one that is already approved.
+
+**Ask, don't start.** Put at most 3 candidates, ranked, as questions in the grilling format, the first being the one you would start:
+
+```
+❓ **Q1** - **<candidate>**: <why now, what it unblocks, the evidence (issue, PR, row)>. Options:
+- **(a) <the recommended option> (Recommended)**
+- (b) <another option>
+
+➡️ **<recommended answer>**
+```
+
+Always mark the recommended option in **bold** with "(Recommended)", and word each question so that "yes" accepts it.
+
+**Saying nothing is a valid answer.** When every candidate is dropped (blocked, would need deep stacking, or there is simply nothing), say so in one line with the reason, for example "Nothing to start: the closure notifications wait on #181 and #182".
+
+**When the user says yes:**
+
+- Assign the issue to the user if it is unassigned.
+- Set the board Status to In progress if the user has board permission; otherwise say who must.
+- Branch from `main` and start the work under `labdsof-workflow`.
+
+An offer of help only drafts the message for the user to send.
+
+## 6. Report
 
 One line per thing that happened and what the sweep did about it, then the user's open PRs:
 

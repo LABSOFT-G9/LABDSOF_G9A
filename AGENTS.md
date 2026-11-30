@@ -13,7 +13,7 @@ Canonical copies live in `.agents/skills/` (open standard), mirrored byte-for-by
 - `grill-me` — user-invoked entry point that starts a `grilling` session.
 - `council` — on "council", get read-only review or feedback from three strong models from different providers, then iterate until they are satisfied.
 - `sol-loop` — on "sol loop", review the current change with GPT Sol in a bounded loop before or after a PR.
-- `sweep` — on "sweep", check your PRs, reviews, review requests, mentions, merges and CI across LABSOFT-G9, act on what is addressed to you, and report who each PR is waiting on. Its read-only helper is `node .agents/skills/sweep/sweep.mjs`.
+- `sweep` — on "sweep", check your PRs, reviews, review requests, mentions, merges and CI across LABSOFT-G9, act on what is addressed to you, report who each PR is waiting on, and suggest work when nothing needs you. Its read-only helper is `node .agents/skills/sweep/sweep.mjs`.
 
 `grilling` and `grill-me` are vendored from `mattpocock/skills`, `council` and `sol-loop` from `t3dotgg/tstack` (all MIT); keep their `LICENSE` files and pinned `source`.
 

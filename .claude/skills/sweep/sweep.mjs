@@ -26,6 +26,9 @@ export const API = 'https://api.github.com';
 export const DEFAULT_REPO = 'LABSOFT-G9/LABDSOF_G9A';
 export const DEFAULT_SINCE_DAYS = 3;
 const MERGED_SHOWN = 15;
+export const AREA_LABELS = ['backend', 'frontend', 'ai', 'devops', 'security', 'documentation', 'product'];
+export const IDLE_DAYS = 5;
+export const SPRINT_ENDING_DAYS = 7;
 const BOT_LOGINS = new Set(['github-actions', 'dependabot', 'copilot', 'github-advanced-security', 'codecov']);
 
 // ---------------------------------------------------------------------------
@@ -230,6 +233,96 @@ export function waitingOn(pr) {
   if (pr.draft) others.push('you: draft');
   if (!others.length) others.push(pr.reviews?.some((r) => r.state === 'APPROVED') ? 'merge' : 'review');
   return others;
+}
+
+/** The current sprint: the open milestone with the nearest due date that has not passed. */
+export function currentSprint(milestones, now = new Date()) {
+  const today = now.toISOString().slice(0, 10);
+  const future = milestones.filter((m) => m.due_on && m.due_on.slice(0, 10) >= today)
+    .sort((a, b) => a.due_on.localeCompare(b.due_on));
+  const m = future[0];
+  if (!m) return null;
+  const daysLeft = Math.ceil((new Date(m.due_on).getTime() - now.getTime()) / 86_400_000);
+  return { number: m.number, title: m.title, dueOn: m.due_on.slice(0, 10), daysLeft };
+}
+
+/**
+ * Your areas: the area labels on your recent issues and PRs, most used first,
+ * keeping only those used at least half as often as the most used one.
+ */
+export function areasFrom(items) {
+  const counts = new Map();
+  for (const item of items) {
+    for (const label of item.labels || []) {
+      const name = String(label.name || label).toLowerCase();
+      if (AREA_LABELS.includes(name)) counts.set(name, (counts.get(name) || 0) + 1);
+    }
+  }
+  const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const top = ranked[0]?.[1] ?? 0;
+  return ranked.filter(([, n]) => n * 2 >= top).map(([name]) => name);
+}
+
+/** The rows of a PR body's "Still open" table (the follow-ups it left), without the header. */
+export function stillOpenRows(body) {
+  const lines = String(body || '').split(/\r?\n/);
+  // A heading or a bold label ("## Still open", "**Still open after this PR:**"), not prose.
+  const start = lines.findIndex((l) => /^\s*(?:#{1,6}\s+|\*\*)still open\b/i.test(l));
+  if (start < 0) return [];
+  const rows = [];
+  let inTable = false;
+  for (const line of lines.slice(start + 1)) {
+    const t = line.trim();
+    if (t.startsWith('|')) {
+      inTable = true;
+      const cells = t.split('|').slice(1, -1).map((c) => c.trim());
+      if (cells.every((c) => /^:?-{3,}:?$/.test(c))) continue;
+      rows.push(cells);
+    } else if (inTable || (t && !t.startsWith('|') && rows.length === 0 && /^#{1,6} /.test(t))) {
+      break;
+    }
+  }
+  return rows.slice(1); // the first row is the header
+}
+
+/**
+ * Sorts the current sprint's open issues into what a quiet sweep may suggest:
+ * yours (assigned, no open PR), unassigned in your areas, and teammates' items
+ * at risk. Epics, parents (issues with sub-issues: their children are the
+ * work), PRs and blocked items are never suggested; blocked ones are counted,
+ * so "nothing" can say why.
+ */
+export function classifyCandidates({ issues, openPrIssues, me, areas, sprint, now = new Date() }) {
+  const result = { assigned: [], unassigned: [], atRisk: [], blocked: [], inProgress: [] };
+  if (!me) return result;
+  for (const issue of issues) {
+    if (issue.pull_request) continue;
+    const labels = (issue.labels || []).map((l) => String(l.name || l).toLowerCase());
+    if (labels.includes('epic') || /^\[EP-/i.test(issue.title) || issue.sub_issues_summary?.total > 0) continue;
+    const assignees = (issue.assignees || []).map((u) => u.login);
+    const idleDays = Math.floor((now.getTime() - new Date(issue.updated_at).getTime()) / 86_400_000);
+    const prs = openPrIssues.get(issue.number) || [];
+    const item = { number: issue.number, title: issue.title, url: issue.html_url, labels, assignees, idleDays, prs };
+    if (labels.includes('blocked')) {
+      result.blocked.push(item);
+      continue;
+    }
+    if (prs.length) {
+      if (assignees.some((a) => same(a, me))) result.inProgress.push(item);
+      continue;
+    }
+    if (assignees.some((a) => same(a, me))) result.assigned.push(item);
+    else if (!assignees.length) {
+      if (labels.some((l) => areas.includes(l))) result.unassigned.push(item);
+    } else if (sprint && sprint.daysLeft <= SPRINT_ENDING_DAYS && idleDays >= IDLE_DAYS) {
+      result.atRisk.push(item);
+    }
+  }
+  const byNumber = (a, b) => a.number - b.number;
+  result.assigned.sort(byNumber);
+  result.unassigned.sort(byNumber);
+  result.atRisk.sort((a, b) => b.idleDays - a.idleDays);
+  return result;
 }
 
 export function excerpt(text, max = 160) {
@@ -517,10 +610,37 @@ async function prDetails(github, repo, number, me, gaps) {
     unansweredInline: me ? unansweredThreads(reviewComments, me) : [],
     openThreads: openThreads ?? undefined,
     issues: linkedIssues(pr.body),
+    body: pr.body ?? '',
   };
   result.waitingOn = waitingOn({ ...result, lastMine,
     unanswered: [...result.unanswered, ...result.unansweredInline.map((t) => ({ ...t, kind: 'inline comment' }))] });
   return result;
+}
+
+/** What a quiet sweep may suggest: the current sprint's issues, sorted, and your PRs' follow-ups. */
+async function collectCandidates(github, repo, org, me, digest, now) {
+  const milestones = await github.list(`repos/${repo}/milestones?state=open`, 1);
+  const sprint = currentSprint(milestones, now);
+  const openPrs = await github.list(`repos/${repo}/pulls?state=open`, 2);
+  const openPrIssues = new Map();
+  for (const pr of openPrs) {
+    const { closes, refs } = linkedIssues(pr.body);
+    for (const n of [...closes, ...refs]) {
+      if (!openPrIssues.has(n)) openPrIssues.set(n, []);
+      openPrIssues.get(n).push(pr.number);
+    }
+  }
+  const recent = await github.list(`search/issues?q=${encodeURIComponent(`org:${org} involves:${me}`)}&sort=updated&order=desc`, 1);
+  const areas = areasFrom(recent.filter((i) => same(i.user?.login, me) || (i.assignees || []).some((a) => same(a.login, me))));
+  const issues = sprint ? await github.list(`repos/${repo}/issues?state=open&milestone=${sprint.number}`, 3) : [];
+  const sorted = classifyCandidates({ issues, openPrIssues, me, areas, sprint, now });
+  const followUps = [];
+  for (const pr of [...digest.yourPRs.map((p) => ({ number: p.number, body: p.body })),
+    ...digest.merged.filter((m) => m.yours).map((m) => ({ number: m.number, body: m.body, merged: true }))]) {
+    for (const row of stillOpenRows(pr.body)) followUps.push({ pr: pr.number, merged: !!pr.merged, what: row[0], who: row[1] ?? '' });
+  }
+  // The "who" column holds names, not logins, so every row is kept; the agent reads them.
+  return { sprint, areas, followUps, ...sorted };
 }
 
 /** Everything the digest shows. Never throws for a GitHub failure: it records a gap instead. */
@@ -549,6 +669,7 @@ export async function collect({ options, runner = run, fetcher = globalThis.fetc
   const digest = {
     generatedAt: now.toISOString(), since, repo, org, source: source.source, user: me, userFrom: identity.from,
     gaps, local, mainChecks: null, merged: [], yourPRs: [], reviewRequests: [], mentions: [], notifications: null,
+    candidates: null,
   };
   if (!github) return digest;
 
@@ -562,7 +683,7 @@ export async function collect({ options, runner = run, fetcher = globalThis.fetc
     const closed = await github.list(`repos/${repo}/pulls?state=closed&sort=updated&direction=desc`, 2);
     return closed.filter((p) => p.merged_at && p.merged_at >= since).map((p) => ({
       number: p.number, title: p.title, author: p.user?.login, mergedAt: p.merged_at, url: p.html_url,
-      yours: same(p.user?.login, me), issues: linkedIssues(p.body),
+      yours: same(p.user?.login, me), issues: linkedIssues(p.body), body: p.body ?? '',
     }));
   }, []);
 
@@ -612,6 +733,10 @@ export async function collect({ options, runner = run, fetcher = globalThis.fetc
       }
     }
   }
+
+  if (me) digest.candidates = await attempt(gaps, 'candidates', () => collectCandidates(github, repo, org, me, digest, now), null);
+  // The bodies were needed only for the follow-ups; the digest keeps what they say, not their text.
+  for (const item of [...digest.yourPRs, ...digest.merged]) delete item.body;
 
   if (github.authenticated) {
     digest.notifications = await attempt(gaps, 'notifications', async () => {
@@ -699,6 +824,24 @@ export function renderMarkdown(d) {
       if (b.gone) bits.push('its remote branch is deleted (probably merged by squash)');
       out.push(`- ${b.name}: ${bits.join(', ')}`);
     }
+  }
+
+  const c = d.candidates;
+  if (c) {
+    out.push('', '## Candidates for a quiet sweep', '');
+    out.push(c.sprint ? `- Sprint: ${c.sprint.title}, due ${c.sprint.dueOn} (${c.sprint.daysLeft} days left). Your areas: ${c.areas.join(', ') || 'unknown'}.`
+      : '- No open sprint milestone with a future due date.');
+    const line = (i) => `#${i.number} ${i.title}${i.assignees.length ? ` (${i.assignees.join(', ')})` : ''}${i.idleDays ? `, idle ${i.idleDays} d` : ''}`;
+    out.push(`- Follow-ups in your PRs' "Still open": ${c.followUps.length ? '' : 'none'}`);
+    for (const f of c.followUps) out.push(`  - #${f.pr}${f.merged ? ' (merged)' : ''}: ${f.what}${f.who ? ` (${f.who})` : ''}`);
+    out.push(`- Assigned to you, no open PR: ${c.assigned.length ? '' : 'none'}`);
+    for (const i of c.assigned) out.push(`  - ${line(i)}`);
+    out.push(`- Unassigned in your areas: ${c.unassigned.length ? '' : 'none'}`);
+    for (const i of c.unassigned) out.push(`  - ${line(i)} [${i.labels.join(', ')}]`);
+    out.push(`- Teammates' items at risk (no PR, idle ${IDLE_DAYS}+ days, sprint ends within ${SPRINT_ENDING_DAYS}): ${c.atRisk.length ? '' : 'none'}`);
+    for (const i of c.atRisk) out.push(`  - ${line(i)}`);
+    if (c.blocked.length) out.push(`- Blocked (never suggested): ${c.blocked.map((i) => `#${i.number}`).join(', ')}`);
+    if (c.inProgress.length) out.push(`- Yours with an open PR already: ${c.inProgress.map((i) => `#${i.number} (PR ${i.prs.map((n) => `#${n}`).join(', ')})`).join(', ')}`);
   }
 
   if (d.notifications) {

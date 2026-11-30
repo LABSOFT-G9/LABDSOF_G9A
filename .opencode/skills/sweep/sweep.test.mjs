@@ -4,8 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DEFAULT_REPO, canonicalRepo, chooseSource, collect, findToken, isBot, latestReviews, linkedIssues, loginFromEmail,
-  main, parseArgs, parseRemote, parseSince, renderMarkdown, resolveIdentity, run, summarizeChecks, unanswered,
+  DEFAULT_REPO, areasFrom, canonicalRepo, chooseSource, classifyCandidates, collect, currentSprint, findToken, isBot, latestReviews, linkedIssues, loginFromEmail,
+  main, parseArgs, parseRemote, parseSince, renderMarkdown, resolveIdentity, run, stillOpenRows, summarizeChecks, unanswered,
   unansweredThreads, waitingOn,
 } from './sweep.mjs';
 
@@ -186,6 +186,77 @@ test('waitingOn: an approval is news, and an answered change request waits on th
   assert.deepEqual(waitingOn({ ...base, checks: { state: 'pending', failed: [] } }), ['CI', 'review: pedro']);
 });
 
+// --- candidates for a quiet sweep -------------------------------------------
+
+test('currentSprint is the open milestone due soonest that has not passed', () => {
+  const milestones = [
+    { number: 1, title: 'Sprint A', due_on: '2026-11-01T00:00:00Z' },
+    { number: 3, title: 'Sprint C', due_on: '2027-01-03T00:00:00Z' },
+    { number: 2, title: 'Sprint B', due_on: '2026-12-06T00:00:00Z' },
+    { number: 4, title: 'No date', due_on: null },
+  ];
+  assert.deepEqual(currentSprint(milestones, NOW), { number: 2, title: 'Sprint B', dueOn: '2026-12-06', daysLeft: 6 });
+  assert.equal(currentSprint([milestones[0]], NOW), null);
+});
+
+test('areasFrom keeps the area labels you use most', () => {
+  const items = [
+    { labels: [{ name: 'backend' }, { name: 'Task' }] }, { labels: [{ name: 'backend' }] },
+    { labels: [{ name: 'backend' }, { name: 'devops' }] }, { labels: [{ name: 'devops' }, { name: 'Story' }] },
+    { labels: [{ name: 'frontend' }] },
+  ];
+  assert.deepEqual(areasFrom(items), ['backend', 'devops']);
+  assert.deepEqual(areasFrom([]), []);
+});
+
+test('stillOpenRows reads the "Still open" table under a heading, not prose', () => {
+  const body = [
+    'One criterion is still open: generated types.',
+    '',
+    '**Still open after this PR:**',
+    '',
+    '| What | Who |',
+    '|---|---|',
+    '| Generated types | Ricardo |',
+    '| The AI consumer | Sandro, US-03-01 |',
+    '',
+    '## Verification',
+    '| not | this |',
+  ].join('\r\n');
+  assert.deepEqual(stillOpenRows(body), [['Generated types', 'Ricardo'], ['The AI consumer', 'Sandro, US-03-01']]);
+  assert.deepEqual(stillOpenRows('## Still open\n\nNothing.'), []);
+  assert.deepEqual(stillOpenRows(null), []);
+});
+
+test('classifyCandidates: yours, unassigned in your areas, at risk; never epics, parents, PRs or blocked', () => {
+  const issue = (number, extra = {}) => ({ number, title: `[US-0${number}] item`, html_url: `u${number}`, labels: [],
+    assignees: [], updated_at: '2026-11-29T12:00:00Z', ...extra });
+  const issues = [
+    issue(1, { assignees: [user('ana')] }),
+    issue(2, { assignees: [user('ana')] }),
+    issue(3, { labels: [{ name: 'backend' }] }),
+    issue(4, { labels: [{ name: 'frontend' }] }),
+    issue(5, { assignees: [user('rui')], updated_at: '2026-11-20T12:00:00Z' }),
+    issue(6, { assignees: [user('rui')] }),
+    issue(7, { labels: [{ name: 'Epic' }] }),
+    issue(8, { title: '[EP-01] epic by title' }),
+    issue(9, { assignees: [user('ana')], sub_issues_summary: { total: 2 } }),
+    issue(10, { assignees: [user('ana')], labels: [{ name: 'blocked' }] }),
+    issue(11, { pull_request: {} }),
+  ];
+  const sprint = { daysLeft: 6 };
+  const c = classifyCandidates({ issues, openPrIssues: new Map([[2, [40]]]), me: 'ana', areas: ['backend'], sprint, now: NOW });
+  assert.deepEqual(c.assigned.map((i) => i.number), [1]);
+  assert.deepEqual(c.inProgress.map((i) => [i.number, i.prs]), [[2, [40]]]);
+  assert.deepEqual(c.unassigned.map((i) => i.number), [3]);
+  assert.deepEqual(c.atRisk.map((i) => [i.number, i.idleDays]), [[5, 10]]);
+  assert.deepEqual(c.blocked.map((i) => i.number), [10]);
+
+  const early = classifyCandidates({ issues, openPrIssues: new Map(), me: 'ana', areas: [], sprint: { daysLeft: 20 }, now: NOW });
+  assert.deepEqual(early.atRisk, [], 'nothing is at risk while the sprint has more than 7 days left');
+  assert.deepEqual(classifyCandidates({ issues, openPrIssues: new Map(), me: null, areas: [], sprint, now: NOW }).assigned, []);
+});
+
 // --- the fallback chain -------------------------------------------------------
 
 const REPO = 'LABSOFT-G9/LABDSOF_G9A';
@@ -334,6 +405,13 @@ test('online: your PR, a review request and an unanswered mention, through a tok
     [`repos/${REPO}/issues/10/events`, [{ event: 'review_requested', requested_reviewer: user('ana'), created_at: '2026-11-29T09:00:00Z' }]],
     [`repos/${REPO}/issues/11/events`, []],
     [`repos/${REPO}/commits/abcdef1234/check-runs`, { check_runs: [{ name: 'build', status: 'completed', conclusion: 'success' }] }],
+    [`repos/${REPO}/milestones`, [{ number: 2, title: 'Sprint B', due_on: '2026-12-06T00:00:00Z' }]],
+    [`repos/${REPO}/pulls?state=open`, [{ number: 9, body: 'Closes #5. Refs #6' }]],
+    ['search/issues?q=' + encodeURIComponent('org:LABSOFT-G9 involves:ana'), { items: [{ user: user('ana'), assignees: [], labels: [{ name: 'backend' }] }] }],
+    [`repos/${REPO}/issues?state=open&milestone=2`, [
+      { number: 5, title: '[US-05] mine, in PR', labels: [], assignees: [user('ana')], updated_at: '2026-11-30T00:00:00Z' },
+      { number: 12, title: '[US-12] backend, free', labels: [{ name: 'backend' }], assignees: [], updated_at: '2026-11-30T00:00:00Z' },
+    ]],
     [`repos/${REPO}`, { full_name: REPO }],
     ['notifications', [{ repository: { full_name: REPO, owner: { login: 'LABSOFT-G9' } }, reason: 'mention', subject: { type: 'Issue', title: 'Question' }, updated_at: 'x', unread: true },
       { repository: { full_name: 'other/repo', owner: { login: 'other' } }, reason: 'author', subject: { type: 'PullRequest', title: 'Elsewhere' }, updated_at: 'x', unread: true }]],
@@ -352,6 +430,12 @@ test('online: your PR, a review request and an unanswered mention, through a tok
   assert.deepEqual(digest.mentions.map((m) => m.number), [3]);
   assert.deepEqual(digest.notifications.map((n) => n.title), ['Question']);
   assert.ok(digest.gaps.some((g) => g.startsWith('#9 review threads')), 'a GraphQL failure is a gap');
+  assert.equal(digest.candidates.sprint.title, 'Sprint B');
+  assert.deepEqual(digest.candidates.areas, ['backend']);
+  assert.deepEqual(digest.candidates.unassigned.map((i) => i.number), [12]);
+  assert.deepEqual(digest.candidates.inProgress.map((i) => i.number), [5]);
+  assert.equal(digest.yourPRs[0].body, undefined, 'PR bodies are not kept in the digest');
+  assert.match(renderMarkdown(digest), /## Candidates for a quiet sweep/);
 
   const json = JSON.parse(await captured(['--json'], runner, fetcher, { GH_TOKEN: 't' }));
   assert.equal(json.user, 'ana');
