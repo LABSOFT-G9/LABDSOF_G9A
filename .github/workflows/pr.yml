@@ -250,21 +250,27 @@ jobs:
           docker compose -f compose.yaml -f compose.local.yaml logs --no-color --tail 200 traefik keycloak issue
 
   # AGENT-06: the three skill folders must stay identical, and the sweep
-  # helper (Node, no packages) must pass its tests.
+  # helper (Node, no packages) must pass its tests on every system the team
+  # uses, with the oldest Node it supports.
   agent-skills:
-    name: Agent skills
+    name: Agent skills (${{ matrix.os }})
     needs: services
     if: needs.services.outputs.skills == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 20
-      - run: scripts/check-skill-mirrors.sh
+          node-version: 18
+      - if: runner.os == 'Linux'
+        run: scripts/check-skill-mirrors.sh
       - run: node --test .agents/skills/sweep/sweep.test.mjs
 
   ci-required:

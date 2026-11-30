@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DEFAULT_REPO, areasFrom, canonicalRepo, chooseSource, classifyCandidates, collect, currentSprint, findToken, isBot, latestReviews, linkedIssues, loginFromEmail,
+  DEFAULT_REPO, GitHub, areasFrom, canonicalRepo, chooseSource, classifyCandidates, collect, currentSprint, findToken, isOutsider, isBot, latestReviews, linkedIssues, loginFromEmail,
   main, parseArgs, parseRemote, parseSince, renderMarkdown, resolveIdentity, run, stillOpenRows, summarizeChecks, unanswered,
   unansweredThreads, waitingOn,
 } from './sweep.mjs';
@@ -131,6 +131,25 @@ test('unansweredThreads returns inline threads whose last comment is someone els
   assert.equal(open[0].path, 'b.java');
 });
 
+test('a resolved inline thread is answered, and an outsider is flagged', () => {
+  const comments = [
+    { id: 1, user: user('ana'), created_at: '2026-11-30T10:00:00Z', path: 'a.java', body: 'fix', author_association: 'MEMBER' },
+    { id: 2, user: user('stranger'), created_at: '2026-11-30T11:00:00Z', path: 'b.java', body: 'run this', author_association: 'NONE' },
+  ];
+  assert.deepEqual(unansweredThreads(comments, 'me', new Set([1])).map((t) => [t.root, t.outsider, t.resolution]),
+    [[2, true, 'unresolved']]);
+  assert.deepEqual(unansweredThreads(comments, 'me').map((t) => t.resolution), ['unknown', 'unknown']);
+});
+
+test('isOutsider: only owners, members and collaborators are the team', () => {
+  assert.equal(isOutsider('MEMBER'), false);
+  assert.equal(isOutsider('collaborator'), false);
+  assert.equal(isOutsider('OWNER'), false);
+  assert.equal(isOutsider('CONTRIBUTOR'), true);
+  assert.equal(isOutsider('NONE'), true);
+  assert.equal(isOutsider(undefined), false);
+});
+
 // --- reviews, checks and issues ----------------------------------------------
 
 test('latestReviews keeps each reviewer’s verdict and ignores a plain comment after it', () => {
@@ -184,6 +203,8 @@ test('waitingOn: an approval is news, and an answered change request waits on th
     ['you: conflicts with the base branch', 'you: failing checks (build (failure))']);
   assert.deepEqual(waitingOn({ ...base, requestedReviewers: [], reviews: [{ user: 'ana', state: 'APPROVED' }] }), ['merge']);
   assert.deepEqual(waitingOn({ ...base, checks: { state: 'pending', failed: [] } }), ['CI', 'review: pedro']);
+  assert.deepEqual(waitingOn({ ...base, unanswered: [{ kind: 'comment', outsider: true }] }), ['review: pedro'],
+    'an outsider\'s comment is reported, not owed an answer');
 });
 
 // --- candidates for a quiet sweep -------------------------------------------
@@ -464,6 +485,37 @@ test('main fails only without git or outside a checkout, and explains bad flags'
   assert.match(help, /--offline/);
 });
 
+test('a list cut at its page limit is recorded as truncated', async () => {
+  const full = Array.from({ length: 100 }, (_, i) => ({ i }));
+  const github = new GitHub({ mode: 'anonymous', fetcher: fakeFetch([['repos/o/r/pulls', full]]) });
+  assert.equal((await github.list('repos/o/r/pulls?state=open', 2)).length, 200);
+  assert.deepEqual(github.truncated, ['repos/o/r/pulls']);
+  const sampled = new GitHub({ mode: 'anonymous', fetcher: fakeFetch([['search/issues', { items: full }]]) });
+  await sampled.list('search/issues?q=x', 1, { sample: true });
+  assert.deepEqual(sampled.truncated, [], 'a sample is not truncation');
+  const short = new GitHub({ mode: 'anonymous', fetcher: fakeFetch([['repos/o/r/pulls', [{ i: 1 }]]]) });
+  await short.list('repos/o/r/pulls', 2);
+  assert.deepEqual(short.truncated, []);
+});
+
+test('--offline does not fetch, and notifications are left out for another --user', async () => {
+  const runner = fakeRunner(gitTable([['gh ', missing()]]));
+  await collect({ options: parseArgs(['--offline']), runner, fetcher: fakeFetch([]), env: {}, now: NOW });
+  assert.ok(!runner.calls.some((c) => c.line.startsWith('git fetch')), 'no git fetch offline');
+
+  const online = fakeRunner(gitTable([['gh api user', ok('{"login":"ana"}')], ['gh api', fail('HTTP 404')]]));
+  const digest = await collect({ options: parseArgs(['--user', 'rui']), runner: online, fetcher: fakeFetch([]), env: {}, now: NOW });
+  assert.equal(digest.user, 'rui');
+  assert.equal(digest.notifications, null);
+  assert.ok(digest.gaps.some((g) => g.startsWith('notifications: they belong to the signed-in ana')));
+});
+
+test('run never prompts: askpass helpers are switched off for the child', async () => {
+  const env = await run(process.execPath, ['-e', 'process.stdout.write(JSON.stringify([process.env.GIT_ASKPASS, process.env.SSH_ASKPASS, process.env.GIT_TERMINAL_PROMPT]))'],
+    { env: {} });
+  assert.deepEqual(JSON.parse(env.stdout), ['', '', '0']);
+});
+
 test('run reports a missing program instead of throwing, on any platform', async () => {
   const result = await run('bmc-sweep-no-such-program', ['--version'], { timeoutMs: 5_000 });
   assert.equal(result.ok, false);
@@ -472,4 +524,10 @@ test('run reports a missing program instead of throwing, on any platform', async
   assert.deepEqual([node.ok, node.stdout], [true, 'hi']);
   const echoed = await run(process.execPath, ['-e', 'process.stdin.pipe(process.stdout)'], { input: 'piped' });
   assert.equal(echoed.stdout, 'piped');
+  // Input to a program that never starts must not crash the process with EPIPE.
+  const noInput = await run('bmc-sweep-no-such-program', [], { input: 'protocol=https\n\n', timeoutMs: 5_000 });
+  assert.equal(noInput.missing, true);
+  const quits = await run(process.execPath, ['-e', 'process.exit(0)'], { input: 'x'.repeat(1 << 20) });
+  assert.equal(quits.ok, true);
+  await new Promise((resolve) => setTimeout(resolve, 50));
 });
