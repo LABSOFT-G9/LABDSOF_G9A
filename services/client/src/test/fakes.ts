@@ -24,9 +24,6 @@ export function stubIssueApi(overrides: Partial<IssueApi> = {}): IssueApi {
 /** A DispatchApi whose every method fails loudly unless the test replaces it. */
 export function stubDispatchApi(overrides: Partial<DispatchApi> = {}): DispatchApi {
   return {
-    listEligibleContractors: unused("listEligibleContractors"),
-    createIntervention: unused("createIntervention"),
-    replaceContractor: unused("replaceContractor"),
     listInterventions: unused("listInterventions"),
     confirmManually: unused("confirmManually"),
     ...overrides,

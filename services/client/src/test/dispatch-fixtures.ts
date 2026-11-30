@@ -1,50 +1,8 @@
-import type { Booking, EligibleContractor, EligibleContractors, Intervention, Proposal } from "@/contracts/dispatch";
+import type { Booking, Intervention } from "@/contracts/dispatch";
 
 /** Synthetic Dispatch answers for tests, in the wire shape (`InterventionResponse`, `BookingResponse`). */
 
 export const WINDOW = { start: "2026-12-03T09:00:00Z", end: "2026-12-03T11:00:00Z" };
-
-export const PROPOSAL: Proposal = {
-  proposalVersion: 1,
-  scopeExtract: "Replace the leaking valve under the sink.",
-  window: WINDOW,
-  terms: "Fixed price, materials included.",
-  createdAt: "2026-11-27T10:00:00Z",
-};
-
-export function eligibleContractor(overrides: Partial<EligibleContractor> = {}): EligibleContractor {
-  return {
-    contractorId: "0199f2a0-0000-7000-8000-000000000401",
-    displayName: "Synthetic Plumbing Co.",
-    synthetic: true,
-    specialisations: ["plumbing"],
-    matched: ["specialisation:plumbing", "coverage:building"],
-    unknown: ["price", "distance", "availability"],
-    ...overrides,
-  };
-}
-
-/** `GET /contractors?issueId=` for a plumbing issue in Building A: Aqua Plumbers, then Plumbing Co. */
-export function eligibleContractors(overrides: Partial<EligibleContractors> = {}): EligibleContractors {
-  return {
-    issueId: "0199f2a1-0000-7000-8000-000000002001",
-    criteria: {
-      category: "plumbing",
-      issueState: "triaged",
-      dispatchable: true,
-      eligibility: ["active", "specialisation", "coverage:building"],
-      order: ["displayName", "contractorId"],
-    },
-    items: [
-      eligibleContractor({
-        contractorId: "0199f2a0-0000-7000-8000-00000000e006",
-        displayName: "Synthetic Aqua Plumbers",
-      }),
-      eligibleContractor(),
-    ],
-    ...overrides,
-  };
-}
 
 export function booking(overrides: Partial<Booking> = {}): Booking {
   return {
