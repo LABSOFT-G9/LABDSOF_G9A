@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useAppConfig } from "@/app/context";
 import { InstallButton } from "@/features/install";
+import { NotificationBell } from "@/features/notifications";
 import { navFor } from "@/features/shell/nav";
 import { UserMenu } from "@/features/shell/user-menu";
 import type { Session } from "@/ports/auth-session";
@@ -35,7 +36,7 @@ const readSidebarOpen = () => {
 
 /**
  * The signed-in layout: a sidebar from 768 px, a bottom tab bar below it; a top bar with the install button, theme
- * toggle and account menu. Skip link first, one <main>, visible focus everywhere (NFR-07).
+ * toggle, notifications and account menu. Skip link first, one <main>, visible focus everywhere (NFR-07).
  */
 export function AppShell({ session, children }: { session: Session; children: ReactNode }) {
   const { adapters } = useAppConfig();
@@ -96,6 +97,7 @@ export function AppShell({ session, children }: { session: Session; children: Re
             <div className="ml-auto flex items-center gap-1">
               <InstallButton />
               <ThemeToggle />
+              <NotificationBell />
               <UserMenu session={session} />
             </div>
           </div>

@@ -2,16 +2,18 @@ import { httpAuthSession } from "@/adapters/http/auth-session";
 import { createHttpClient } from "@/adapters/http/client";
 import { httpDispatchApi } from "@/adapters/http/dispatch-api";
 import { httpIssueApi } from "@/adapters/http/issue-api";
+import { httpNotificationApi } from "@/adapters/http/notification-api";
 import { createMockIdentity, mockAuthSession } from "@/adapters/mock/auth-session";
 import { type IssueLookup, mockDispatchApi } from "@/adapters/mock/dispatch-api";
 import { mockIssueApi } from "@/adapters/mock/issue-api";
+import { mockNotificationApi } from "@/adapters/mock/notification-api";
 import { createMockRuntime } from "@/adapters/mock/runtime";
 import { systemClock } from "@/adapters/system-clock";
 import type { AdapterMode, AppConfig } from "@/app/config";
 import type { Services } from "@/ports/services";
 import { isApiError } from "@/shared/lib/errors";
 
-type SwitchablePort = "auth" | "issues" | "dispatch";
+type SwitchablePort = "auth" | "issues" | "dispatch" | "notifications";
 
 /**
  * Per-port override of VITE_ADAPTERS. Uncomment a line to wire one port differently from the rest, e.g. the real
@@ -20,6 +22,7 @@ type SwitchablePort = "auth" | "issues" | "dispatch";
 const PORT_ADAPTERS: Partial<Record<SwitchablePort, AdapterMode>> = {
   // issues: "http",
   // dispatch: "http",
+  // notifications: "http",
 };
 
 /**
@@ -72,6 +75,10 @@ export function createContainer(
       modeOf("dispatch") === "mock"
         ? mockDispatchApi(identity, runtime, clock, authIsMocked, lookupIssue)
         : httpDispatchApi(http),
+    notifications:
+      modeOf("notifications") === "mock"
+        ? mockNotificationApi(identity, runtime, clock, authIsMocked)
+        : httpNotificationApi(http),
     clock,
     ...(authIsMocked ? { devPersonas: mockAuth } : {}),
   };

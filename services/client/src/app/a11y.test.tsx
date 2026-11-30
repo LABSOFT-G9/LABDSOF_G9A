@@ -48,6 +48,9 @@ describe("accessibility (axe)", () => {
     ["/reports", "resident-a1", "Reports"],
     ["/reports/new", "resident-a1", "Report a fault"],
     ["/settings", "resident-a1", "Settings"],
+    // US-10-02: the inbox, with unread and important notifications, and one without a link.
+    ["/notifications", "resident-a1", "Notifications"],
+    ["/notifications", "contractor", "Notifications"],
     ["/admin", "platform-staff", "Admin"],
     ["/nowhere", "resident-a1", "Page not found"],
   ])("%s as %s", async (path, persona, heading) => {
