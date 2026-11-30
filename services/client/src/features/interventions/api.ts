@@ -1,5 +1,11 @@
 import { mutationOptions, type QueryClient, queryOptions } from "@tanstack/react-query";
-import type { Intervention, InterventionList, ManualConfirmation } from "@/contracts/dispatch";
+import {
+  type DraftIntervention,
+  type Intervention,
+  type InterventionList,
+  type ManualConfirmation,
+  TERMINAL_INTERVENTION_STATES,
+} from "@/contracts/dispatch";
 import { issueKeys } from "@/features/issues";
 import type { DispatchApi } from "@/ports/dispatch-api";
 import { isApiError } from "@/shared/lib/errors";
@@ -8,7 +14,59 @@ import { isApiError } from "@/shared/lib/errors";
 export const interventionKeys = {
   all: ["interventions"] as const,
   forIssue: (issueId: string) => [...interventionKeys.all, "issue", issueId] as const,
+  contractors: (issueId: string) => [...interventionKeys.all, "contractors", issueId] as const,
 };
+
+/** The issue's intervention that is still going, if any: Dispatch allows one at a time (technical design §3.2). */
+export const activeIntervention = (list: InterventionList | undefined): Intervention | undefined =>
+  list?.items.find((item) => !TERMINAL_INTERVENTION_STATES.includes(item.state));
+
+/**
+ * The contractors who may take the issue now, with the criteria used (US-06). Not retried on a 4xx: a `404` means
+ * Dispatch does not know the issue yet, and the panel says so.
+ */
+export const eligibleContractorsQuery = (dispatch: DispatchApi, issueId: string) =>
+  queryOptions({
+    queryKey: interventionKeys.contractors(issueId),
+    queryFn: ({ signal }) => dispatch.listEligibleContractors(issueId, signal),
+  });
+
+export interface DraftVariables {
+  readonly draft: DraftIntervention;
+  readonly idempotencyKey: string;
+}
+
+/** Saving a draft adds an intervention to the issue; the issue is refetched too, for Issue's view of it (US-07-03). */
+export const createInterventionMutation = (dispatch: DispatchApi, queryClient: QueryClient, issueId: string) =>
+  mutationOptions({
+    mutationFn: ({ draft, idempotencyKey }: DraftVariables) => dispatch.createIntervention(draft, idempotencyKey),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: interventionKeys.forIssue(issueId) }),
+        queryClient.invalidateQueries({ queryKey: issueKeys.all }),
+      ]);
+    },
+  });
+
+export interface ReplaceContractorVariables {
+  readonly version: number;
+  readonly contractorId: string;
+  readonly idempotencyKey: string;
+}
+
+export const replaceContractorMutation = (
+  dispatch: DispatchApi,
+  queryClient: QueryClient,
+  issueId: string,
+  interventionId: string,
+) =>
+  mutationOptions({
+    mutationFn: ({ version, contractorId, idempotencyKey }: ReplaceContractorVariables) =>
+      dispatch.replaceContractor(interventionId, version, contractorId, idempotencyKey),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: interventionKeys.forIssue(issueId) });
+    },
+  });
 
 /** How often a booking the worker is still handling is asked again. */
 export const BOOKING_POLL_MS = 10_000;

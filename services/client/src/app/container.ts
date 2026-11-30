@@ -4,13 +4,14 @@ import { httpDispatchApi } from "@/adapters/http/dispatch-api";
 import { httpIssueApi } from "@/adapters/http/issue-api";
 import { httpNotificationApi } from "@/adapters/http/notification-api";
 import { createMockIdentity, mockAuthSession } from "@/adapters/mock/auth-session";
-import { mockDispatchApi } from "@/adapters/mock/dispatch-api";
+import { type IssueLookup, mockDispatchApi } from "@/adapters/mock/dispatch-api";
 import { mockIssueApi } from "@/adapters/mock/issue-api";
 import { mockNotificationApi } from "@/adapters/mock/notification-api";
 import { createMockRuntime } from "@/adapters/mock/runtime";
 import { systemClock } from "@/adapters/system-clock";
 import type { AdapterMode, AppConfig } from "@/app/config";
 import type { Services } from "@/ports/services";
+import { isApiError } from "@/shared/lib/errors";
 
 type SwitchablePort = "auth" | "issues" | "dispatch" | "notifications";
 
@@ -46,11 +47,28 @@ export function createContainer(
     ? mockAuth
     : httpAuthSession(http, { loginUri: config.loginUri, logoutUri: config.logoutUri });
 
+  const issues =
+    overrides.issues ??
+    (modeOf("issues") === "mock" ? mockIssueApi(identity, runtime, clock, authIsMocked) : httpIssueApi(http));
+  // The mock Dispatch learns issues from the Issue port, in place of Issue's events: one triaged on screen can then be
+  // dispatched. A 404 is an issue it does not know.
+  const lookupIssue: IssueLookup = async (issueId) => {
+    try {
+      const issue = await issues.getIssue(issueId);
+      return { buildingId: issue.buildingId, state: issue.state, category: issue.triage?.category ?? null };
+    } catch (error) {
+      if (isApiError(error, 404)) return null;
+      throw error;
+    }
+  };
+
   const services: Services = {
     auth,
-    issues: modeOf("issues") === "mock" ? mockIssueApi(identity, runtime, clock, authIsMocked) : httpIssueApi(http),
+    issues,
     dispatch:
-      modeOf("dispatch") === "mock" ? mockDispatchApi(identity, runtime, clock, authIsMocked) : httpDispatchApi(http),
+      modeOf("dispatch") === "mock"
+        ? mockDispatchApi(identity, runtime, clock, authIsMocked, lookupIssue)
+        : httpDispatchApi(http),
     notifications:
       modeOf("notifications") === "mock"
         ? mockNotificationApi(identity, runtime, clock, authIsMocked)

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Issue, TriageResult } from "@/contracts/issue";
 import type { Session } from "@/ports/auth-session";
 import { ApiError } from "@/shared/lib/errors";
-import { stubDispatchApi, stubIssueApi } from "@/test/fakes";
+import { stubDispatchApi, stubIssueApi, stubNotificationApi } from "@/test/fakes";
 import { renderApp } from "@/test/render-app";
 
 /** US-02-02: the issue list, the triage form and the history view, through the whole app over mock adapters. */
@@ -1018,6 +1018,8 @@ describe("shared issue (US-04-02)", () => {
         issues: stubIssueApi({ getIssue: async () => issue, getHistory: async () => ({ items: [] }), setImpact }),
         // An administrator of a triaged issue also gets the booking panel (US-08-02): no intervention yet.
         dispatch: stubDispatchApi({ listInterventions: async () => ({ items: [] }) }),
+        // The bell (US-10-02) asks for the unread count; the mock service would answer 401 without a mock persona.
+        notifications: stubNotificationApi({ unreadCount: async () => ({ unread: 0 }) }),
       },
     });
     await screen.findByRole("heading", { level: 1, name: "Entrance hall" });
