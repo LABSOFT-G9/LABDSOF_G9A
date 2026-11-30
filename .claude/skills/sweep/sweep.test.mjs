@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DEFAULT_REPO, GitHub, areasFrom, canonicalRepo, chooseSource, classifyCandidates, collect, currentSprint, findToken, isOutsider, isBot, latestReviews, linkedIssues, loginFromEmail,
+  DEFAULT_REPO, GitHub, areasFrom, batchSshCommand, canonicalRepo, chooseSource, classifyCandidates, collect, currentSprint, findToken, isOutsider, isBot, latestReviews, linkedIssues, loginFromEmail,
   main, parseArgs, parseRemote, parseSince, renderMarkdown, resolveIdentity, run, stillOpenRows, summarizeChecks, unanswered,
   unansweredThreads, waitingOn,
 } from './sweep.mjs';
@@ -148,6 +148,26 @@ test('isOutsider: only owners, members and collaborators are the team', () => {
   assert.equal(isOutsider('CONTRIBUTOR'), true);
   assert.equal(isOutsider('NONE'), true);
   assert.equal(isOutsider(undefined), false);
+  // Without sign-in GitHub may hide private org membership: only collaborators and owners are certain.
+  assert.equal(isOutsider('NONE', false), null);
+  assert.equal(isOutsider('COLLABORATOR', false), false);
+});
+
+test('a verdict whose membership is unknown stays binding', () => {
+  const base = { checks: { state: 'passing', failed: [] }, requestedReviewers: [], unanswered: [] };
+  assert.deepEqual(waitingOn({ ...base, lastMine: '',
+    reviews: [{ user: 'martim', state: 'CHANGES_REQUESTED', commit: 'abc1234', at: '2026-11-30T10:00:00Z', outsider: null }] }),
+  ['you: changes requested by martim']);
+  assert.deepEqual(latestReviews([{ user: user('x'), state: 'APPROVED', author_association: 'CONTRIBUTOR', commit_id: 'a', submitted_at: 'z' }], false)[0].outsider, null);
+});
+
+test('an inline thread past the ones whose resolution was read is "unknown"', () => {
+  const comments = [
+    { id: 1, user: user('ana'), created_at: '2026-11-30T10:00:00Z', path: 'a', body: 'x', author_association: 'MEMBER' },
+    { id: 2, user: user('ana'), created_at: '2026-11-30T11:00:00Z', path: 'b', body: 'y', author_association: 'MEMBER' },
+  ];
+  const open = unansweredThreads(comments, 'me', new Set(), { readRoots: new Set([1]) });
+  assert.deepEqual(open.map((t) => [t.root, t.resolution]), [[1, 'unresolved'], [2, 'unknown']]);
 });
 
 // --- reviews, checks and issues ----------------------------------------------
@@ -504,6 +524,9 @@ test('a list cut at its page limit is recorded as truncated', async () => {
   const github = new GitHub({ mode: 'anonymous', fetcher: fakeFetch([['repos/o/r/pulls', full]]) });
   assert.equal((await github.list('repos/o/r/pulls?state=open', 2)).length, 200);
   assert.deepEqual(github.truncated, ['repos/o/r/pulls']);
+  const labelled = new GitHub({ mode: 'anonymous', fetcher: fakeFetch([['search/issues', { items: full }]]) });
+  await labelled.list('search/issues?q=x', 1, { label: 'search "author:ana"' });
+  assert.deepEqual(labelled.truncated, ['search "author:ana"'], 'a search gap says which search');
   const sampled = new GitHub({ mode: 'anonymous', fetcher: fakeFetch([['search/issues', { items: full }]]) });
   await sampled.list('search/issues?q=x', 1, { sample: true });
   assert.deepEqual(sampled.truncated, [], 'a sample is not truncation');
@@ -512,17 +535,42 @@ test('a list cut at its page limit is recorded as truncated', async () => {
   assert.deepEqual(short.truncated, []);
 });
 
-test('git fetch never prompts, and keeps the user\'s own ssh command', async () => {
-  const plain = fakeRunner(gitTable([['gh ', missing()], ['git config --get core.sshCommand', fail('')]]));
-  await collect({ options: parseArgs([]), runner: plain, fetcher: async () => { throw new Error('offline'); }, env: {}, now: NOW });
-  const fetchCall = plain.calls.find((c) => c.line.startsWith('git fetch'));
-  assert.equal(fetchCall.env.GIT_SSH_COMMAND, `${process.env.GIT_SSH_COMMAND || 'ssh'} -o BatchMode=yes`);
+test('batchSshCommand adds BatchMode to OpenSSH only, and keeps the user\'s command', () => {
+  assert.equal(batchSshCommand({}), 'ssh -o BatchMode=yes');
+  assert.equal(batchSshCommand({ configured: 'ssh -i ~/.ssh/team -p 2222\n' }), 'ssh -i ~/.ssh/team -p 2222 -o BatchMode=yes');
+  assert.equal(batchSshCommand({ envCommand: 'ssh -i a', configured: 'ssh -i b' }), 'ssh -i a -o BatchMode=yes');
+  assert.equal(batchSshCommand({ configured: '"C:/Program Files/OpenSSH/ssh.exe" -i k' }),
+    '"C:/Program Files/OpenSSH/ssh.exe" -i k -o BatchMode=yes');
+  assert.equal(batchSshCommand({ configured: 'ssh -o BatchMode=yes' }), 'ssh -o BatchMode=yes');
+  assert.equal(batchSshCommand({ configured: 'plink -batch' }), null, 'a wrapper keeps its own command');
+  assert.equal(batchSshCommand({ gitSsh: 'C:/PuTTY/plink.exe' }), null, 'GIT_SSH is left alone');
+});
 
-  if (!process.env.GIT_SSH_COMMAND) {
-    const keyed = fakeRunner(gitTable([['gh ', missing()], ['git config --get core.sshCommand', ok('ssh -i ~/.ssh/team\n')]]));
-    await collect({ options: parseArgs([]), runner: keyed, fetcher: async () => { throw new Error('offline'); }, env: {}, now: NOW });
-    assert.equal(keyed.calls.find((c) => c.line.startsWith('git fetch')).env.GIT_SSH_COMMAND, 'ssh -i ~/.ssh/team -o BatchMode=yes');
-  }
+test('git fetch passes the batch ssh command, or none for a wrapper', async () => {
+  const fetchEnv = async (table, env) => {
+    const runner = fakeRunner(gitTable([['gh ', missing()], ...table]));
+    await collect({ options: parseArgs([]), runner, fetcher: async () => { throw new Error('offline'); }, env, now: NOW });
+    return runner.calls.find((c) => c.line.startsWith('git fetch')).env;
+  };
+  assert.deepEqual(await fetchEnv([['git config --get core.sshCommand', ok('ssh -i ~/.ssh/team\n')]], {}),
+    { GIT_SSH_COMMAND: 'ssh -i ~/.ssh/team -o BatchMode=yes' });
+  assert.deepEqual(await fetchEnv([['git config --get core.sshCommand', fail('')]], { GIT_SSH: 'plink' }), {});
+});
+
+test('without a git email, local branches are listed with an unknown author', async () => {
+  const runner = fakeRunner(gitTable([['gh ', missing()], ['git config --get user.email', fail('')]]));
+  const digest = await collect({ options: parseArgs(['--offline']), runner, fetcher: fakeFetch([]), env: {}, now: NOW });
+  assert.deepEqual(digest.local.branches.map((b) => [b.name, b.owner]), [['feature/x', 'unknown'], ['old', 'unknown']]);
+  assert.match(renderMarkdown(digest), /author unknown/);
+});
+
+test('run finishes soon after the child exits, even if a grandchild keeps the output open', async () => {
+  const started = Date.now();
+  const result = await run(process.execPath, ['-e',
+    "require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 5000)'], { stdio: 'inherit', detached: true }).unref(); process.exit(0)"],
+  { timeoutMs: 30_000 });
+  assert.ok(Date.now() - started < 3_000, `waited ${Date.now() - started} ms`);
+  assert.equal(result.ok, true);
 });
 
 test('run stops waiting when a grandchild keeps the output open after a timeout', async () => {
