@@ -85,7 +85,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return respond(problem);
     }
 
-    /** An earlier intervention is still being cancelled (US-09-02). Nothing was changed. */
+    /** An earlier intervention has not ended yet (US-09-02). Nothing was changed. */
     @ExceptionHandler(InterventionEndingException.class)
     ResponseEntity<ProblemDetail> interventionEnding(InterventionEndingException e, HttpServletRequest request) {
         return respond(problem(HttpStatus.CONFLICT, e, request));

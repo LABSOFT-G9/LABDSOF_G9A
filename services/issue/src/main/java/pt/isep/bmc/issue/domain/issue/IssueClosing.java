@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import pt.isep.bmc.issue.domain.dispatch.InterventionProjection;
-import pt.isep.bmc.issue.domain.dispatch.InterventionState;
 import pt.isep.bmc.issue.domain.event.DomainEvent;
 import pt.isep.bmc.issue.domain.event.IssueCancelled;
 import pt.isep.bmc.issue.domain.event.IssueReopened;
@@ -30,7 +29,7 @@ import pt.isep.bmc.issue.domain.shared.ValidationException;
  *   <li>invalid fields, all of them at once ({@link ValidationException});</li>
  *   <li>a stale version, then a state that does not allow the change
  *       ({@link Issue#resolve}, {@link Issue#cancel}, {@link Issue#reopen});</li>
- *   <li>for a reopening, an earlier intervention still being cancelled
+ *   <li>for a reopening, an earlier intervention that has not ended yet
  *       ({@link InterventionEndingException}).</li>
  * </ol>
  *
@@ -89,7 +88,7 @@ public final class IssueClosing {
                 List.of(new IssueResolved(resolved.id(), resolved.buildingId(), resolved.version(), kind.get(),
                                 active.map(InterventionProjection::interventionId), now),
                         IssueStateChanged.of(resolved, areaLabel)),
-                active.flatMap(intervention -> closedWithTheIssue(intervention, now)));
+                active.flatMap(intervention -> intervention.closedWithTheIssue(now)));
     }
 
     /** {@code POST /issues/{id}/cancellation}: from any open state, with a required reason. */
@@ -113,13 +112,13 @@ public final class IssueClosing {
                 List.of(new IssueCancelled(cancelled.id(), cancelled.buildingId(), cancelled.version(),
                                 active.map(InterventionProjection::interventionId), now),
                         IssueStateChanged.of(cancelled, areaLabel)),
-                active.flatMap(intervention -> closedWithTheIssue(intervention, now)));
+                active.flatMap(intervention -> intervention.closedWithTheIssue(now)));
     }
 
     /**
      * {@code POST /issues/{id}/reopening}: a {@code resolved} issue goes back
      * to {@code in_triage}, with a reason code and a reason. Refused while an
-     * earlier intervention is still being cancelled.
+     * earlier intervention has not ended yet.
      */
     public static ClosingOutcome reopen(
             BuildingAccess access, Issue issue, boolean callerReported, long expectedVersion, String rawReasonCode,
@@ -158,20 +157,6 @@ public final class IssueClosing {
     /** The intervention that has not ended, if any: Dispatch keeps at most one per issue. */
     static Optional<InterventionProjection> active(List<InterventionProjection> interventions) {
         return interventions.stream().filter(intervention -> !intervention.state().isTerminal()).findFirst();
-    }
-
-    /**
-     * Dispatch closes a {@code completion_reported} intervention with the
-     * issue and sends no event for it: Issue's copy follows here. The version
-     * stays the last one Dispatch sent.
-     */
-    private static Optional<InterventionProjection> closedWithTheIssue(InterventionProjection active, Instant now) {
-        if (active.state() != InterventionState.COMPLETION_REPORTED) {
-            return Optional.empty();
-        }
-        return Optional.of(new InterventionProjection(active.interventionId(), active.issueId(),
-                InterventionState.CLOSED, active.lastVersion(), active.contractorUserId(), active.firstAppliedAt(),
-                now));
     }
 
     private static Optional<TriageReason> reason(String raw, boolean required, List<FieldViolation> violations) {

@@ -209,6 +209,30 @@ class IssueClosureIT extends IntegrationTestSupport {
     }
 
     @Test
+    void aCompletionReportArrivingAfterAManualClosureEndsTheInterventionAndTheIssueCanBeReopened() {
+        String issueId = triagedIssue();
+        String intervention = approved(issueId);
+        send("BookingConfirmed", issueId, intervention, 3, "booked",
+                ", \"window\": {\"start\": \"2026-12-02T09:00:00Z\", \"end\": \"2026-12-02T12:00:00Z\"},"
+                        + " \"source\": \"calendar\"");
+        send("InterventionStarted", issueId, intervention, 4, "in_progress", "");
+        // The contractor reports the work done in Dispatch while the administrator closes the issue by hand.
+        assertThat(close(ADMIN_A, issueId, 5, "manual", REASON).status()).isEqualTo(200);
+        assertThat(lastEvent(issueId, "IssueResolved")).containsEntry("activeInterventionId", intervention);
+        assertThat(interventionState(intervention)).isEqualTo("in_progress");
+
+        // Dispatch closes the reported intervention with no event; its report arrives late.
+        assertThat(send("CompletionReported", issueId, intervention, 5, "completion_reported", ""))
+                .isEqualTo(DispatchEventResult.HISTORY_ONLY);
+        assertThat(interventionState(intervention)).isEqualTo("closed");
+        assertThat(issue(issueId)).containsEntry("state", "resolved").containsEntry("version", 6);
+
+        Response reopened = reopen(ADMIN_A, issueId, 6, "problem_returned", "Water again on Monday.");
+        assertThat(reopened.status()).isEqualTo(200);
+        assertThat(reopened.json()).containsEntry("state", "in_triage").containsEntry("version", 7);
+    }
+
+    @Test
     void aReopenedIssueIsTriagedAgainAndTakesANewIntervention() {
         String[] work = awaitingValidation();
         String issueId = work[0];
