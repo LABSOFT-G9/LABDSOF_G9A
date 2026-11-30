@@ -11,6 +11,7 @@ Implemented so far:
 - US-03-03 ([#108](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/108)), in part: a triage suggestion is applied when it answers the triage request and the issue is still `received`, recorded once per event, and shown to administrators as unconfirmed. The consumer that reads `TriageSuggested` from `issue.inbox` comes with EN-02-02 ([#78](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/78)).
 - US-14-02 ([#96](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/96)): Issue's own critical check (`critical-alerts-v1`). It runs with the report, without the AI, the broker or any network; its alerts are shown to the building's administrators and nothing removes one.
 - US-07-03 ([#109](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/109)): Dispatch's intervention, booking and completion events move the issue by version, with one history entry per event; repeated, late and misplaced events have no effect. The RabbitMQ listener that reads them from `issue.inbox` comes with EN-02-02 ([#78](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/78)); until then the tests feed `ApplyDispatchEventUseCase` messages shaped as Dispatch's outbox writes them.
+- US-09-02 ([#106](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/106)): an administrator resolves an issue (validated after the completion report, or manual with a justification), cancels it, or reopens a resolved one into triage. Issue records the decision and tells Dispatch through `IssueResolved`, `IssueCancelled` and `IssueStateChanged`; it never calls Dispatch.
 
 ## Architecture
 
@@ -57,6 +58,9 @@ Paths are service-relative. The edge serves them under `/api/issue` and strips t
 | `GET /issues/{id}/history` | The same | `{items: [{sequence, type, visibility, actorRole, occurredAt, category, urgency, reason, origin, applied, code, window}]}`, oldest first. Residents get public entries only, without reasons or codes. `origin` is set on `triage_suggested` entries, `applied` on those and on Dispatch entries, `code` on `critical_alert_raised` and Dispatch entries, `window` (`{start, end}`) on `booking_confirmed` and `booking_confirmed_manually`. Roles, never identities |
 | `POST /issues/{id}/triage` + `If-Match: "<version>"` + `Idempotency-Key` | Administrators of the building | Body `{category, urgency, reason}`. `200`, `ETag` with the new version, `{issueId, state: "triaged", version, category, urgency, decisionSource: "human"}` |
 | `POST /issues/{id}/publication` + `If-Match: "<version>"` + `Idempotency-Key` | Administrators of the building | Body `{summary}`. `200`, `ETag` with the new version, `{issueId, version, summary: {text, publishedAt}}`. Publishing again replaces the summary |
+| `POST /issues/{id}/closure` + `If-Match: "<version>"` + `Idempotency-Key` | Administrators of the building | Body `{kind, reason}`: `kind` is `validated` (from `awaiting_validation`; `reason` optional) or `manual` (from any open state; `reason` required). `200`, `ETag` with the new version, `{issueId, state: "resolved", version, kind, reasonCode: null}` |
+| `POST /issues/{id}/cancellation` + `If-Match` + `Idempotency-Key` | Administrators of the building | Body `{reason}`, required. From any open state. `200`, `{issueId, state: "cancelled", version, kind: null, reasonCode: null}`. Final |
+| `POST /issues/{id}/reopening` + `If-Match` + `Idempotency-Key` | Administrators of the building | Body `{reasonCode, reason}`, both required; codes `problem_returned`, `work_incomplete`, `closed_by_mistake`, `other`. From `resolved` only. `200`, `{issueId, state: "in_triage", version, kind: null, reasonCode}` |
 | `PUT` / `DELETE /issues/{id}/impact` | Residents of the building, for themselves, once a summary is published | `200`, `{count, mine}`. Safe to repeat |
 | `PUT` / `DELETE /issues/{id}/subscription` | Anyone who may see the issue, for themselves | `200`, `{subscribed}`. Safe to repeat |
 | `GET /buildings/{id}/areas` | Members of the building | Areas for the report form |
@@ -65,15 +69,15 @@ Paths are service-relative. The edge serves them under `/api/issue` and strips t
   - `400 VALIDATION_FAILED` (with `errors[]`) or `INVALID_AREA`
   - `400 VALIDATION_FAILED` without `errors[]`, for a body that is not JSON or has a field of the wrong JSON type. A text field takes a JSON string only: `"reason": 42` is rejected, never stored as `"42"` (`JacksonConfig`)
   - `401 UNAUTHENTICATED`
-  - `403 FORBIDDEN`, when the caller can see an issue but may not do this to it: triage or publish as a resident, confirm impact as an administrator
+  - `403 FORBIDDEN`, when the caller can see an issue but may not do this to it: triage, publish, close, cancel or reopen as a resident, confirm impact as an administrator
   - `403 CSRF_HEADER_REQUIRED`, for a state-changing request without the CSRF header
   - `404 NOT_FOUND`, for anything unknown or outside the caller's scope
   - `405` for any attempt to modify a report, or to set an issue's state directly
-  - `409 VERSION_CONFLICT` (with `currentVersion`, `currentState`), `INVALID_TRANSITION` (with `currentState`) or `NOT_PUBLISHED` (impact on an issue with no summary yet)
+  - `409 VERSION_CONFLICT` (with `currentVersion`, `currentState`), `INVALID_TRANSITION` (with `currentState`), `NOT_PUBLISHED` (impact on an issue with no summary yet) or `INTERVENTION_ENDING` (reopening while an earlier intervention is still being cancelled)
   - `422 IDEMPOTENCY_KEY_REUSED`
   - `503 DEPENDENCY_UNAVAILABLE`, which never comes with a receipt
 
-  Error bodies never contain the report text or a triage reason.
+  Error bodies never contain the report text, a triage reason or a closure reason.
 - **CSRF** ([ADR-005](../../documents/adr/ADR-005-authentication-authorisation.md#csrf)). Every `POST`, `PUT`, `PATCH` or `DELETE` must carry the custom header named by `CSRF_HEADER` (default `X-BMC-CSRF`), with any non-blank value. A cross-origin page cannot add it without a CORS pre-flight, and there is no CORS. Reads need no header. The check runs before token validation, so such a request gets `403` even without a token.
 - **Idempotency.** The key is scoped per user and operation and kept for 24 hours. The same key and body replay the original result (`201` for a report, `200` for a triage decision or a publication), including when several retries run at the same time. The same key with a different body gets `422`. A triage or publication replay checks the caller's permissions again: an administrator who was revoked since gets the same `404` or `403` as for a new request, not the stored receipt.
 - **Triage** (technical design 3.1 and 3.3). Categories: `plumbing`, `electrical`, `lift`, `cleaning`, `structural`, `other`. Urgencies: `low`, `normal`, `high`, `critical`. Reason: 1 to 500 characters, internal.
@@ -81,6 +85,13 @@ Paths are service-relative. The edge serves them under `/api/issue` and strips t
   - `If-Match` is the quoted version the administrator was looking at. If the issue changed since: `409 VERSION_CONFLICT`, and nothing is overwritten. Of several decisions based on the same version, exactly one wins.
   - The decision, the issue's next version, the history entry and the `IssueTriaged` and `IssueStateChanged` outbox rows are one transaction. Events never carry the reason.
   - Works without AI. A suggestion never sets category or urgency, and a late one changes nothing (`Issue.suggestTriage`).
+- **Closure** (US-09-02; technical design 3.1). `domain/issue/IssueClosing` checks who may act, then every field, then the version, then the state, like triage.
+  - **Resolve.** `validated` only from `awaiting_validation`: before `CompletionReported` reaches Issue it is `409 INVALID_TRANSITION`, and the client shows the last update time. `manual` from any open state, with a justification, also while a booking is pending. Unknown cost never blocks either.
+  - **Cancel.** From any open state, with a reason. `cancelled` is final: reopening it is `409 INVALID_TRANSITION`, and a new report is made instead.
+  - **Reopen.** Only `resolved`, back to `in_triage`, with a reason code and a reason. Category and urgency stay until someone triages again; the issue is not dispatchable until then. Earlier interventions stay ended in history, and a new one is needed.
+  - **The active intervention.** `IssueResolved` and `IssueCancelled` name it (`activeInterventionId`), and Dispatch cancels it or, if the work was reported done, closes it. Dispatch sends no event for that closure (US-09-01), so Issue closes its own copy of a `completion_reported` intervention in the same transaction. Any other one ends through Dispatch's cancellation events, which Issue still follows after the closure without moving the issue. Reopening while one is still being cancelled is `409 INTERVENTION_ENDING`: the reopened issue must have no active intervention, or the next one would wait for ever.
+  - **Writes.** The decision (`closure_decisions`, with actor, reason and resulting version), the issue's next version, a public history entry (`issue_resolved` with the kind, `issue_cancelled`, `issue_reopened` with the code), Issue's copy of an ending intervention and the outbox rows (`IssueResolved`, `IssueCancelled` or `IssueReopened`, then `IssueStateChanged`) are one transaction. Reasons are shown to the building's administrators only and never enter an event.
+  - **Not yet.** The `issue.resolved`, `issue.cancelled` and `issue.reopened` notifications come with US-10-03 (#177).
 - **Triage suggestions** (US-03, technical design 3.1, 3.3 and 4.4). They arrive in `TriageSuggested`, not through the API: `RecordTriageSuggestionUseCase` is what the queue consumer calls.
   - **Applied.** A suggestion that names the version triage was asked for (`issueVersion` of `TriageRequested`, today always 1), while the issue is `received`, moves it to `in_triage` with the next version. A summary published in between moves the issue's version but not the report the suggestion was computed from, so the suggestion still applies. The suggestion, the issue, the internal `triage_suggested` history entry and the `IssueStateChanged` outbox row are one transaction. A decision sent with the version from before the suggestion gets `409 VERSION_CONFLICT`.
   - **Late.** Any other suggestion (a person already decided, another suggestion was applied, or it names a version triage was never asked for) is stored and gets its own history entry with `applied: false`. It changes no state, version, category or urgency and writes no event.
@@ -157,3 +168,4 @@ The integration tests start MySQL with Testcontainers, using the same image pin 
 - an empty issuer configuration
 - a state-changing request without the CSRF header
 - report text never appearing in logs, even at DEBUG
+- closure (`IssueClosureIT`): validated and manual resolution, cancellation and reopening over REST, the events Dispatch acts on, permissions, stale versions, replays and two closures from one version, late Dispatch events after a closure, reopening while a cancellation is pending, and a new intervention after a reopening

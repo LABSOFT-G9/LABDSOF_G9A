@@ -8,6 +8,7 @@ option java_package = "pt.isep.bmc.contracts.issue.v1";
 // A resolved issue went back to triage.
 message IssueReopened {
   string issue_id = 1;
-  // A code, never free text. OPEN: the values are settled in US-09.
+  // A code, never free text: `problem_returned`, `work_incomplete`,
+  // `closed_by_mistake` or `other` (US-09-02).
   string reason_code = 2;
 }
