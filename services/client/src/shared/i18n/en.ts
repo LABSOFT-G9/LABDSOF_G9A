@@ -150,12 +150,15 @@ export const en = {
       raisedAt: (when: string) => `Raised ${when}`,
       pendingTitle: "Critical check not finished",
       pendingBody: "Review the report yourself for danger. This is not the same as “nothing found”.",
-      // ASSUMPTION codes until the critical-alerts-v1 rule set is agreed (#96); `other` words any unknown code.
+      // The codes of the Issue service's rule set critical-alerts-v1 (US-14-02, #96); `other` words any unknown code.
       signals: {
         smoke_or_fire: "The report mentions smoke or fire.",
-        gas_smell: "The report mentions a smell of gas.",
+        gas_smell: "The report mentions gas: a smell, a leak or carbon monoxide.",
         exposed_wiring: "The report mentions exposed wiring.",
         water_near_electrics: "The report mentions water near electrics.",
+        electric_shock: "The report mentions an electric shock.",
+        person_trapped: "The report mentions a person stuck in a lift.",
+        collapse_risk: "The report mentions something that collapsed or fell.",
         other: "A critical-alert rule matched this report.",
       },
     },
@@ -202,11 +205,17 @@ export const en = {
       summary_published: "Summary shared with the building",
       intervention_approved: "Request approved by the administrator",
       contractor_accepted: "Contractor accepted the request",
+      contractor_counterproposed: "Contractor proposed other terms",
       contractor_declined: "Contractor declined the request",
+      intervention_terms_changed: "Terms of the request changed",
       booking_confirmed: "Booking confirmed with the calendar",
       booking_confirmed_manually: "Booking confirmed manually",
+      booking_state_changed: "Booking status changed",
       intervention_started: "Work started",
       completion_reported: "Completion reported",
+      rework_requested: "Work to be redone",
+      intervention_cancellation_pending: "Cancellation in progress",
+      intervention_cancelled: "Request cancelled",
       resolved: "Resolved",
       cancelled: "Cancelled",
       other: "Update",
@@ -220,6 +229,7 @@ export const en = {
     shared: {
       badge: "Shared",
       title: "Shared with the building",
+      ownChoicesTitle: "Your own choices",
       adminTitle: "Share with the building",
       adminHint:
         "Residents of the building see this summary instead of the report. The report text and who reported it stay private.",
@@ -304,6 +314,9 @@ export const en = {
       unknown: "This value was not accepted.",
       summary: "The report was not sent. Check the highlighted fields.",
     },
+    restored: "Your report was not sent",
+    restoredBody:
+      "Your session ended before it was sent. Nothing was saved. Your text is back: check it and send it again.",
     notSaved: "Your report was not saved",
     notSavedBody:
       "BMC could not store it right now, so nobody has received it. Your text is still here. Try again in a moment.",

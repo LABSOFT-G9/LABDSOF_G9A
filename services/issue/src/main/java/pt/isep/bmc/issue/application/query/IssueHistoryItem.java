@@ -3,9 +3,11 @@ package pt.isep.bmc.issue.application.query;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
+import pt.isep.bmc.issue.domain.dispatch.VisitWindow;
 import pt.isep.bmc.issue.domain.issue.HistoryVisibility;
 import pt.isep.bmc.issue.domain.issue.IssueCategory;
 import pt.isep.bmc.issue.domain.issue.IssueUrgency;
+import pt.isep.bmc.issue.domain.issue.SuggestionOrigin;
 import pt.isep.bmc.issue.domain.issue.TriageReason;
 
 /**
@@ -13,8 +15,11 @@ import pt.isep.bmc.issue.domain.issue.TriageReason;
  * which role.
  *
  * @param type     wire value, for example {@code triage_decided}
- * @param category the decided category, on a triage decision only
+ * @param category the decided category on a triage decision, or the suggested one on a suggestion
+ * @param origin   who suggested, on a suggestion only
+ * @param applied  on a suggestion only: whether it moved the issue to {@code in_triage}; false for a late one
  * @param reason   internal: present only for administrators of the building
+ * @param code     on a critical alert only: the code of the rule that matched
  */
 public record IssueHistoryItem(
         int sequence,
@@ -24,7 +29,11 @@ public record IssueHistoryItem(
         Instant occurredAt,
         Optional<IssueCategory> category,
         Optional<IssueUrgency> urgency,
-        Optional<TriageReason> reason) {
+        Optional<TriageReason> reason,
+        Optional<SuggestionOrigin> origin,
+        Optional<Boolean> applied,
+        Optional<String> code,
+        Optional<VisitWindow> window) {
 
     public IssueHistoryItem {
         Objects.requireNonNull(type, "type");
@@ -34,10 +43,18 @@ public record IssueHistoryItem(
         Objects.requireNonNull(category, "category");
         Objects.requireNonNull(urgency, "urgency");
         Objects.requireNonNull(reason, "reason");
+        Objects.requireNonNull(origin, "origin");
+        Objects.requireNonNull(applied, "applied");
+        Objects.requireNonNull(code, "code");
+        Objects.requireNonNull(window, "window");
     }
 
-    /** The same entry with the internal reason removed. */
-    public IssueHistoryItem withoutReason() {
-        return new IssueHistoryItem(sequence, type, visibility, actorRole, occurredAt, category, urgency, Optional.empty());
+    /**
+     * The same entry as residents see it: without the decision's reason and without a code, such as why a
+     * contractor declined or why an intervention was cancelled.
+     */
+    public IssueHistoryItem withoutInternalDetails() {
+        return new IssueHistoryItem(sequence, type, visibility, actorRole, occurredAt, category, urgency, Optional.empty(),
+                origin, applied, Optional.empty(), window);
     }
 }
