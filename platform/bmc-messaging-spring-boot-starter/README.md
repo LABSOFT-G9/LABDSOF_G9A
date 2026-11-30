@@ -101,7 +101,7 @@ All under `bmc.messaging`. The defaults are the starting values of technical des
 | `inbox.processed-retention` | `7d` | How long processed IDs are kept. Less than 7 days is refused. |
 | `inbox.purge-interval` | `1h` | Pause between clean-ups. |
 
-`outbox.not-published-types` exists because a message bound to no queue is returned, and a returned message stops the publisher until a queue is bound. Some Issue events have no consumer outside Issue (`ReportSubmitted`, for example; open in [ADR-001](../../documents/adr/ADR-001-backend-boundaries.md)). Listing a type here keeps its rows `pending` and out of the lag metric. The cleaner fix is not to write such rows at all.
+`outbox.not-published-types` exists because a message bound to no queue is returned, and a returned message stops the publisher until a queue is bound. Some Issue events have no consumer outside Issue (`ReportSubmitted`, for example; open in [ADR-001](../../documents/adr/ADR-001-backend-boundaries.md)). Listing a type here keeps its rows `pending` and out of the lag metric. The cleaner fix is not to write such rows at all. Until the publisher handles a returned message itself, each producer has an `EventRoutingTest` (Issue, Dispatch) that fails when a type it writes is neither bound in `infra/rabbitmq/definitions.json` nor listed here. It catches an event added by one PR and bound by none, which each PR's own tests cannot see.
 
 ## What the tests found
 
