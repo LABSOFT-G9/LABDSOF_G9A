@@ -20,6 +20,8 @@ node .agents/skills/sweep/sweep.mjs --json     # the same data, for parsing
 
 Options: `--user LOGIN` (whose sweep it is), `--since 2026-11-28` or `--since 2d` (merges and mentions; default 3 days), `--repo OWNER/NAME`, `--offline` (git only). It needs Node 18+ and git, and uses the best source that works: `gh` signed in; then the REST API with a token (`GH_TOKEN`, `GITHUB_TOKEN`, `gh auth token`, git's stored GitHub credential); then the REST API without a token (public repos only, 60 requests/hour, no notifications or review threads); then git only. It never prints a token and never writes to GitHub.
 
+`--user` only chooses whose sweep it is. Everything the sweep writes (replies, reviews, pushes) is done as the signed-in account, so before writing, check that `gh api user --jq .login` is the user; if not, report and do not write.
+
 **Read the "Could not see" list.** Whatever a fallback missed, say so in the report; never present a partial sweep as complete. If identity is unknown, ask the user for their login or tell them `gh auth login` fixes it.
 
 Without Node, gather the same facts by hand:

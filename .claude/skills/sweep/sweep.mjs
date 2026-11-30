@@ -193,7 +193,8 @@ export function latestReviews(reviews) {
     const login = r.user.login;
     const previous = byUser.get(login);
     if (r.state === 'COMMENTED' && previous && previous.state !== 'COMMENTED') continue;
-    byUser.set(login, { user: login, state: r.state, commit: String(r.commit_id || '').slice(0, 7), at: r.submitted_at });
+    byUser.set(login, { user: login, state: r.state, commit: String(r.commit_id || '').slice(0, 7), at: r.submitted_at,
+      outsider: isOutsider(r.author_association) });
   }
   return [...byUser.values()];
 }
@@ -236,9 +237,13 @@ export function waitingOn(pr) {
     you.push('you: unanswered comments');
   }
   const others = [];
-  for (const r of pr.reviews || []) {
+  // A verdict from outside the team is reported, never binding: anyone may review a public repo.
+  const team = (pr.reviews || []).filter((r) => !r.outsider);
+  for (const r of team) {
     if (r.state === 'CHANGES_REQUESTED') {
-      if (String(r.at) > lastMine) you.push(`you: changes requested by ${r.user}`);
+      const pushedSince = pr.head && r.commit && !String(pr.head).startsWith(r.commit) && !r.commit.startsWith(String(pr.head));
+      if (String(r.at) > lastMine && !pushedSince) you.push(`you: changes requested by ${r.user}`);
+      else if (pushedSince) others.push(`re-review: ${r.user} (changes requested on ${r.commit}; head is ${pr.head})`);
       else others.push(`re-review: ${r.user} (changes requested on ${r.commit}, answered)`);
     }
     if (r.state === 'DISMISSED' && !(pr.requestedReviewers || []).includes(r.user)) {
@@ -251,7 +256,7 @@ export function waitingOn(pr) {
   const waiting = (pr.requestedReviewers || []).filter((u) => !named.has(u));
   if (waiting.length) others.push(`review: ${waiting.join(', ')}`);
   if (pr.draft) others.push('you: draft');
-  if (!others.length) others.push(pr.reviews?.some((r) => r.state === 'APPROVED') ? 'merge' : 'review');
+  if (!others.length) others.push(team.some((r) => r.state === 'APPROVED') ? 'merge' : 'review');
   return others;
 }
 
@@ -289,20 +294,17 @@ export function stillOpenRows(body) {
   // A heading or a bold label ("## Still open", "**Still open after this PR:**"), not prose.
   const start = lines.findIndex((l) => /^\s*(?:#{1,6}\s+|\*\*)still open\b/i.test(l));
   if (start < 0) return [];
-  const rows = [];
-  let inTable = false;
+  // Only blank lines may come between the label and its table; anything else means it has none.
+  const table = [];
   for (const line of lines.slice(start + 1)) {
     const t = line.trim();
-    if (t.startsWith('|')) {
-      inTable = true;
-      const cells = t.split('|').slice(1, -1).map((c) => c.trim());
-      if (cells.every((c) => /^:?-{3,}:?$/.test(c))) continue;
-      rows.push(cells);
-    } else if (inTable || (t && !t.startsWith('|') && rows.length === 0 && /^#{1,6} /.test(t))) {
-      break;
-    }
+    if (t.startsWith('|')) table.push(t.split('|').slice(1, -1).map((c) => c.trim()));
+    else if (t || table.length) break;
   }
-  return rows.slice(1); // the first row is the header
+  const isSeparator = (cells) => cells.length > 0 && cells.every((c) => /^:?-{3,}:?$/.test(c));
+  // A row followed by the separator row is the header.
+  const headerless = table.length < 2 || !isSeparator(table[1]);
+  return table.filter((cells, i) => !isSeparator(cells) && (headerless || i !== 0));
 }
 
 /**
@@ -367,7 +369,6 @@ export function run(command, args, { input, timeoutMs = 30_000, env } = {}) {
         env: {
           ...process.env,
           GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '', SSH_ASKPASS: '', GCM_INTERACTIVE: 'never', GH_PROMPT_DISABLED: '1',
-          GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND || 'ssh -o BatchMode=yes',
           ...env,
         },
       });
@@ -377,16 +378,33 @@ export function run(command, args, { input, timeoutMs = 30_000, env } = {}) {
     }
     let stdout = '';
     let stderr = '';
-    const timer = setTimeout(() => child.kill(), timeoutMs);
+    let done = false;
+    const finish = (result) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      clearTimeout(grace);
+      resolve(result);
+    };
+    let grace;
+    // Kill the child at the limit. A grandchild (ssh behind git fetch, a credential helper)
+    // can keep the pipes open after that, so stop waiting one second later regardless.
+    const timer = setTimeout(() => {
+      child.kill();
+      grace = setTimeout(() => {
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        finish({ ok: false, code: null, stdout, stderr: `${stderr}timed out after ${timeoutMs} ms`, missing: false, timedOut: true });
+      }, 1_000);
+      grace.unref?.();
+    }, timeoutMs);
     child.stdout?.on('data', (d) => { stdout += d; });
     child.stderr?.on('data', (d) => { stderr += d; });
     child.on('error', (error) => {
-      clearTimeout(timer);
-      resolve({ ok: false, code: null, stdout, stderr: String(error.message), missing: error.code === 'ENOENT' });
+      finish({ ok: false, code: null, stdout, stderr: String(error.message), missing: error.code === 'ENOENT' });
     });
     child.on('close', (code) => {
-      clearTimeout(timer);
-      resolve({ ok: code === 0, code, stdout, stderr, missing: false });
+      finish({ ok: code === 0, code, stdout, stderr, missing: false });
     });
     // A child that exits (or never starts) before reading would raise EPIPE on this stream.
     child.stdin?.on('error', () => {});
@@ -569,7 +587,11 @@ async function collectGit({ runner, since, gaps, email, offline }) {
   if (offline) {
     gaps.push('no git fetch (--offline): merges and branches are as of your last fetch');
   } else {
-    const fetched = await git(['fetch', '--quiet', '--prune', 'origin'], { timeoutMs: 90_000 });
+    // Never let ssh ask for a passphrase or a host key; keep the user's own ssh command (key per clone).
+    const configured = await git(['config', '--get', 'core.sshCommand']);
+    const ssh = process.env.GIT_SSH_COMMAND || (configured.ok && configured.stdout.trim()) || 'ssh';
+    const fetched = await git(['fetch', '--quiet', '--prune', 'origin'],
+      { timeoutMs: 90_000, env: { GIT_SSH_COMMAND: `${ssh} -o BatchMode=yes` } });
     if (!fetched.ok) gaps.push(`git fetch failed (${excerpt(fetched.stderr, 120) || 'no network?'}): local refs may be old`);
   }
   const head = await git(['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']);
@@ -833,7 +855,7 @@ export function renderMarkdown(d) {
     out.push(`### ${ref(p)} ${p.title}`);
     out.push(`- ${p.url} · head ${p.head} · ${p.draft ? 'draft · ' : ''}mergeable: ${p.mergeableState}${p.conflicts ? ' (CONFLICTS)' : ''}`);
     out.push(`- Checks: ${p.checks.state} (${p.checks.passed}/${p.checks.total} passed${p.checks.failed.length ? `; failed: ${p.checks.failed.join(', ')}` : ''}${p.checks.pending.length ? `; pending: ${p.checks.pending.length}` : ''})`);
-    out.push(`- Reviews: ${p.reviews.length ? p.reviews.map((r) => `${r.user} ${r.state} on ${r.commit}`).join('; ') : 'none'}${p.requestedReviewers.length ? ` · requested: ${p.requestedReviewers.join(', ')}` : ''}`);
+    out.push(`- Reviews: ${p.reviews.length ? p.reviews.map((r) => `${r.user}${r.outsider ? ' (outside the team)' : ''} ${r.state} on ${r.commit}`).join('; ') : 'none'}${p.requestedReviewers.length ? ` · requested: ${p.requestedReviewers.join(', ')}` : ''}`);
     if (p.issues.closes.length || p.issues.refs.length) out.push(`- Issues: closes ${p.issues.closes.map((n) => `#${n}`).join(', ') || '-'}; refs ${p.issues.refs.map((n) => `#${n}`).join(', ') || '-'}`);
     for (const u of p.unanswered) {
       const label = u.kind.startsWith('review APPROVED') ? 'New approval' : `Unanswered ${u.kind}`;

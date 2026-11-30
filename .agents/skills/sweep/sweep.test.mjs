@@ -18,7 +18,7 @@ function fakeRunner(table) {
   const calls = [];
   const runner = async (command, args, options = {}) => {
     const line = [command, ...args].join(' ');
-    calls.push({ line, input: options.input });
+    calls.push({ line, input: options.input, env: options.env });
     for (const [prefix, answer] of table) {
       if (line.startsWith(prefix)) return typeof answer === 'function' ? answer(line, options) : answer;
     }
@@ -205,6 +205,13 @@ test('waitingOn: an approval is news, and an answered change request waits on th
   assert.deepEqual(waitingOn({ ...base, checks: { state: 'pending', failed: [] } }), ['CI', 'review: pedro']);
   assert.deepEqual(waitingOn({ ...base, unanswered: [{ kind: 'comment', outsider: true }] }), ['review: pedro'],
     'an outsider\'s comment is reported, not owed an answer');
+  assert.deepEqual(waitingOn({ ...base, reviews: [{ user: 'stranger', state: 'CHANGES_REQUESTED', commit: 'abc1234', at: 'z', outsider: true }] }),
+    ['review: pedro'], 'an outsider\'s change request is not binding');
+  assert.deepEqual(waitingOn({ ...base, requestedReviewers: [], reviews: [{ user: 'stranger', state: 'APPROVED', outsider: true }] }),
+    ['review'], 'an outsider\'s approval does not make a PR ready to merge');
+  assert.deepEqual(waitingOn({ ...base, head: 'beef123', lastMine: '',
+    reviews: [{ user: 'pedro', state: 'CHANGES_REQUESTED', commit: 'abc1234', at: '2026-11-30T10:00:00Z' }] }),
+  ['re-review: pedro (changes requested on abc1234; head is beef123)'], 'a push answers a change request');
 });
 
 // --- candidates for a quiet sweep -------------------------------------------
@@ -246,6 +253,10 @@ test('stillOpenRows reads the "Still open" table under a heading, not prose', ()
   ].join('\r\n');
   assert.deepEqual(stillOpenRows(body), [['Generated types', 'Ricardo'], ['The AI consumer', 'Sandro, US-03-01']]);
   assert.deepEqual(stillOpenRows('## Still open\n\nNothing.'), []);
+  assert.deepEqual(stillOpenRows('## Still open\n\nWe will do X later.\n\n| Area | Owner |\n|---|---|\n| API | Rui |'), [],
+    'prose between the label and a table means the label has no table');
+  assert.deepEqual(stillOpenRows('**Still open**\n| Generated types | Ricardo |\n| AI consumer | Sandro |'),
+    [['Generated types', 'Ricardo'], ['AI consumer', 'Sandro']], 'a table without a header keeps its first row');
   assert.deepEqual(stillOpenRows(null), []);
 });
 
@@ -458,9 +469,12 @@ test('online: your PR, a review request and an unanswered mention, through a tok
   assert.equal(digest.yourPRs[0].body, undefined, 'PR bodies are not kept in the digest');
   assert.match(renderMarkdown(digest), /## Candidates for a quiet sweep/);
 
-  const json = JSON.parse(await captured(['--json'], runner, fetcher, { GH_TOKEN: 't' }));
-  assert.equal(json.user, 'ana');
-  assert.doesNotMatch(JSON.stringify(json), /"t"/, 'the token is never printed');
+  const secret = 'ghp_DoNotPrintMe0123456789';
+  const withSecret = fakeFetch([['user', { login: 'ana' }]]);
+  const jsonText = await captured(['--json'], runner, withSecret, { GH_TOKEN: secret });
+  assert.equal(JSON.parse(jsonText).user, 'ana');
+  const markdown = await captured([], runner, withSecret, { GH_TOKEN: secret });
+  assert.ok(!jsonText.includes(secret) && !markdown.includes(secret), 'the token is never printed');
 });
 
 async function captured(argv, runner, fetcher, env) {
@@ -496,6 +510,28 @@ test('a list cut at its page limit is recorded as truncated', async () => {
   const short = new GitHub({ mode: 'anonymous', fetcher: fakeFetch([['repos/o/r/pulls', [{ i: 1 }]]]) });
   await short.list('repos/o/r/pulls', 2);
   assert.deepEqual(short.truncated, []);
+});
+
+test('git fetch never prompts, and keeps the user\'s own ssh command', async () => {
+  const plain = fakeRunner(gitTable([['gh ', missing()], ['git config --get core.sshCommand', fail('')]]));
+  await collect({ options: parseArgs([]), runner: plain, fetcher: async () => { throw new Error('offline'); }, env: {}, now: NOW });
+  const fetchCall = plain.calls.find((c) => c.line.startsWith('git fetch'));
+  assert.equal(fetchCall.env.GIT_SSH_COMMAND, `${process.env.GIT_SSH_COMMAND || 'ssh'} -o BatchMode=yes`);
+
+  if (!process.env.GIT_SSH_COMMAND) {
+    const keyed = fakeRunner(gitTable([['gh ', missing()], ['git config --get core.sshCommand', ok('ssh -i ~/.ssh/team\n')]]));
+    await collect({ options: parseArgs([]), runner: keyed, fetcher: async () => { throw new Error('offline'); }, env: {}, now: NOW });
+    assert.equal(keyed.calls.find((c) => c.line.startsWith('git fetch')).env.GIT_SSH_COMMAND, 'ssh -i ~/.ssh/team -o BatchMode=yes');
+  }
+});
+
+test('run stops waiting when a grandchild keeps the output open after a timeout', async () => {
+  const started = Date.now();
+  const result = await run(process.execPath, ['-e',
+    "require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 5000)'], { stdio: 'inherit' }); console.log('started')"],
+  { timeoutMs: 300 });
+  assert.ok(Date.now() - started < 3_000, `waited ${Date.now() - started} ms`);
+  assert.equal(result.ok, false);
 });
 
 test('--offline does not fetch, and notifications are left out for another --user', async () => {
