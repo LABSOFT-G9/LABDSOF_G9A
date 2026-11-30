@@ -3,6 +3,7 @@ package pt.isep.bmc.messaging.inbox;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -11,6 +12,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
@@ -19,9 +21,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.AcknowledgeMode;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer;
 import pt.isep.bmc.messaging.CloudEvent;
 import pt.isep.bmc.messaging.MessagingMetrics;
+import pt.isep.bmc.messaging.outbox.OutboxPublisher;
+import pt.isep.bmc.messaging.outbox.OutboxStore;
+import pt.isep.bmc.messaging.support.KilledPublisher;
 import pt.isep.bmc.messaging.support.Stack;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -130,6 +136,72 @@ class InboxListenerIT {
         assertThat(calls).hasValue(1);
         assertThat(Stack.count("effects")).isEqualTo(1);
         assertThat(Stack.count("processed_events")).isEqualTo(1);
+    }
+
+    /**
+     * NFR-04, ADR-003 "Verification", spike item 4: the publisher's process is killed after the broker confirmed a
+     * message and before the outbox row is marked sent. MySQL rolls the open transaction back, the row is pending
+     * again, the next publisher sends it a second time, and the consumer applies it once.
+     */
+    @Test
+    void anEventSentAgainAfterThePublisherIsKilledBetweenConfirmAndCommitHasOneEffect() throws Exception {
+        consume(InboxListenerIT::recordEffect);
+        String id = Stack.insertOutboxRow(source, "Noted", Instant.parse("2026-11-30T12:00:00Z"));
+
+        Process publisher = new ProcessBuilder(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-cp", System.getProperty("java.class.path"), KilledPublisher.class.getName(),
+                Stack.jdbcUrl(), Stack.jdbcUsername(), Stack.jdbcPassword(),
+                Stack.rabbitHost(), String.valueOf(Stack.rabbitPort()), Stack.rabbitUsername(), Stack.rabbitPassword(),
+                Stack.EXCHANGE)
+                .redirectErrorStream(true)
+                .start();
+        String confirmed = awaitConfirmed(publisher);
+        assertThat(confirmed).isEqualTo(id);
+        publisher.destroyForcibly();
+        assertThat(publisher.waitFor(30, TimeUnit.SECONDS)).isTrue();
+
+        // The kill rolled the transaction back: the row is pending, unlocked, and goes out again.
+        OutboxPublisher restarted = new OutboxPublisher(new OutboxStore(Stack.jdbc()), rabbitTemplate(), Stack.transaction(),
+                metrics, Clock.systemUTC(), Stack.EXCHANGE, 50, Duration.ofSeconds(5), Set.of());
+        await().atMost(WAIT).until(() -> restarted.publishPending().sent() == 1);
+        assertThat(Stack.outboxStatus(id)).isEqualTo("sent");
+
+        // Delivered twice, applied once.
+        await().atMost(WAIT).untilAsserted(() -> assertThat(metrics.duplicateCount()).isEqualTo(1));
+        assertThat(metrics.processedCount()).isEqualTo(1);
+        assertThat(calls).hasValue(1);
+        assertThat(Stack.count("effects")).isEqualTo(1);
+    }
+
+    /** Reads the child's output until it reports the confirmed event ID. */
+    private static String awaitConfirmed(Process process) throws Exception {
+        java.util.concurrent.CompletableFuture<String> line = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(process.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
+                for (String l = reader.readLine(); l != null; l = reader.readLine()) {
+                    if (l.startsWith(KilledPublisher.CONFIRMED)) {
+                        return l.substring(KilledPublisher.CONFIRMED.length()).trim();
+                    }
+                }
+                return null;
+            } catch (java.io.IOException e) {
+                return null;
+            }
+        });
+        try {
+            return line.get(60, TimeUnit.SECONDS);
+        } finally {
+            if (!line.isDone()) {
+                process.destroyForcibly();
+            }
+        }
+    }
+
+    private static RabbitTemplate rabbitTemplate() {
+        RabbitTemplate rabbit = new RabbitTemplate(Stack.connectionFactory());
+        rabbit.setMandatory(true);
+        return rabbit;
     }
 
     @Test
