@@ -150,9 +150,10 @@ class UseCaseConfig {
             EventOutbox outbox,
             IdempotencyStore idempotency,
             IdGenerator ids,
+            NotificationRequests notifications,
             Clock clock) {
         return new CloseIssueService(transactions, memberships, buildings, issues, reports, interventions, decisions,
-                outbox, idempotency, ids, clock);
+                outbox, idempotency, ids, notifications, clock);
     }
 
     /** US-07-03: Dispatch's events from {@code issue.inbox}; the listener of EN-02-02 (#78) calls it. */

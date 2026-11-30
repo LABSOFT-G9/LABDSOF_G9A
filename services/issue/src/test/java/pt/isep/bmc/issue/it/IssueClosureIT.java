@@ -155,6 +155,10 @@ class IssueClosureIT extends IntegrationTestSupport {
         assertThat(history(issueId, ADMIN_A).getLast()).containsEntry("type", "issue_resolved")
                 .containsEntry("visibility", "public").containsEntry("code", "validated")
                 .containsEntry("actorRole", "administrator");
+        // The reporter is told (US-10-03); the administrator who closed it is not.
+        assertThat(lastEvent(issueId, "NotificationRequested")).containsEntry("templateKey", "issue.resolved")
+                .containsEntry("recipientUserIds", List.of(RESIDENT_A1))
+                .containsEntry("params", Map.of("issueId", issueId, "resolutionKind", "validated"));
     }
 
     @Test
@@ -206,6 +210,8 @@ class IssueClosureIT extends IntegrationTestSupport {
                 .containsEntry("reasonCode", "problem_returned");
         assertThat(lastEvent(issueId, "IssueReopened")).isEqualTo(Map.of("issueId", issueId,
                 "reasonCode", "problem_returned"));
+        assertThat(lastEvent(issueId, "NotificationRequested")).containsEntry("templateKey", "issue.reopened")
+                .containsEntry("params", Map.of("issueId", issueId, "reasonCode", "problem_returned"));
     }
 
     @Test
@@ -259,6 +265,9 @@ class IssueClosureIT extends IntegrationTestSupport {
         assertThat(cancelled.status()).isEqualTo(200);
         assertThat(cancelled.json()).containsEntry("state", "cancelled").containsEntry("kind", null);
         assertThat(lastEvent(issueId, "IssueCancelled")).isEqualTo(Map.of("issueId", issueId));
+        assertThat(lastEvent(issueId, "NotificationRequested")).containsEntry("templateKey", "issue.cancelled")
+                .containsEntry("recipientUserIds", List.of(RESIDENT_A1))
+                .containsEntry("params", Map.of("issueId", issueId));
 
         Response reopened = reopen(ADMIN_A, issueId, 3, "closed_by_mistake", REASON);
         assertThat(reopened.status()).isEqualTo(409);

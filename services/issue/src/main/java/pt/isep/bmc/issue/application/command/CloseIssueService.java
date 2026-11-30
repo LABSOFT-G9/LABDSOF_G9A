@@ -35,7 +35,8 @@ import pt.isep.bmc.issue.domain.membership.BuildingAccess;
 /**
  * Stores a closure decision (resolution, cancellation or reopening), the
  * issue's next version, the history entry, Issue's copy of an intervention that
- * ends with the issue, the outbox rows and the idempotency record in
+ * ends with the issue, the outbox rows (with the {@code NotificationRequested}
+ * rows for the issue's followers, US-10-03) and the idempotency record in
  * <b>one</b> transaction (US-09-02; technical design 3.1 and 5). A rejected
  * decision stores nothing.
  *
@@ -63,6 +64,7 @@ public final class CloseIssueService implements CloseIssueUseCase {
     private final IdempotencyStore idempotency;
     private final IdempotentExecutor idempotent;
     private final IdGenerator ids;
+    private final NotificationRequests notifications;
     private final Clock clock;
 
     public CloseIssueService(
@@ -76,6 +78,7 @@ public final class CloseIssueService implements CloseIssueUseCase {
             EventOutbox outbox,
             IdempotencyStore idempotency,
             IdGenerator ids,
+            NotificationRequests notifications,
             Clock clock) {
         this.memberships = memberships;
         this.buildings = buildings;
@@ -87,6 +90,7 @@ public final class CloseIssueService implements CloseIssueUseCase {
         this.idempotency = idempotency;
         this.idempotent = new IdempotentExecutor(transactions, idempotency);
         this.ids = ids;
+        this.notifications = notifications;
         this.clock = clock;
     }
 
@@ -138,7 +142,9 @@ public final class CloseIssueService implements CloseIssueUseCase {
         issues.appendHistory(outcome.history());
         outcome.endedIntervention().ifPresent(interventions::save);
         for (DomainEvent event : outcome.events()) {
-            outbox.append(new OutboxEvent(ids.newId(), event, command.correlationId()));
+            OutboxEvent written = new OutboxEvent(ids.newId(), event, command.correlationId());
+            outbox.append(written);
+            notifications.afterIssueEvent(written, outcome.issue(), command.actor(), areaLabel, now);
         }
         return receipt(outcome.decision(), false);
     }

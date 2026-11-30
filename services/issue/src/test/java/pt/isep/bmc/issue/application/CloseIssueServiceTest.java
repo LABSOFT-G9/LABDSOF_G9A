@@ -6,9 +6,11 @@ import static pt.isep.bmc.issue.application.SharingFixtures.ADMIN;
 import static pt.isep.bmc.issue.application.SharingFixtures.CLOCK;
 import static pt.isep.bmc.issue.application.SharingFixtures.NOW;
 import static pt.isep.bmc.issue.application.SharingFixtures.NOW_MILLIS;
+import static pt.isep.bmc.issue.application.SharingFixtures.OTHER_ADMIN;
 import static pt.isep.bmc.issue.application.SharingFixtures.OUTSIDER;
 import static pt.isep.bmc.issue.application.SharingFixtures.REPORTER;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,7 +59,7 @@ class CloseIssueServiceTest {
         world = new SharingFixtures();
         ports = world.ports;
         service = new CloseIssueService(ports, ports, ports, ports, ports, ports, ports.closureRepository(), ports,
-                ports, ports, CLOCK);
+                ports, ports, ports.notifications(), CLOCK);
     }
 
     /** Puts the issue in {@code state} at {@code version}, as Dispatch's events would have. */
@@ -116,12 +118,12 @@ class CloseIssueServiceTest {
         assertThat(ports.interventions.get(reported.interventionId()).state()).isEqualTo(InterventionState.CLOSED);
         assertThat(ports.outbox).extracting(OutboxEvent::correlationId).containsOnly("c-9");
         assertThat(ports.outbox).extracting(row -> row.event().type())
-                .containsExactly("IssueResolved", "IssueStateChanged");
+                .containsExactly("IssueResolved", "NotificationRequested", "IssueStateChanged");
         assertThat((IssueResolved) ports.outbox.getFirst().event()).satisfies(event -> {
             assertThat(event.resolutionKind()).isEqualTo(ResolutionKind.VALIDATED);
             assertThat(event.activeInterventionId()).contains(reported.interventionId());
         });
-        assertThat((IssueStateChanged) ports.outbox.get(1).event()).satisfies(event -> {
+        assertThat((IssueStateChanged) ports.outbox.get(2).event()).satisfies(event -> {
             assertThat(event.state()).isEqualTo(IssueState.RESOLVED);
             assertThat(event.dispatchable()).isFalse();
         });
@@ -183,6 +185,42 @@ class CloseIssueServiceTest {
     }
 
     @Test
+    void eachDecisionTellsTheFollowersButNotTheAdministratorWhoMadeIt() {
+        at(IssueState.TRIAGED, 2);
+        ports.subscriptionRepository().add(world.issue.id(), OTHER_ADMIN, NOW);
+        ports.subscriptionRepository().add(world.issue.id(), ADMIN, NOW);
+
+        service.decide(resolve(ADMIN, "k1", 2, "manual", REASON));
+        service.decide(reopen(ADMIN, "k2", 3, "closed_by_mistake", REASON));
+        service.decide(cancel(ADMIN, "k3", 4, REASON));
+
+        assertThat(ports.notificationRequests()).satisfiesExactly(
+                resolved -> {
+                    assertThat(resolved.templateKey()).isEqualTo("issue.resolved");
+                    assertThat(resolved.params()).containsExactlyInAnyOrderEntriesOf(Map.of(
+                            "issueId", world.issue.id().toString(), "resolutionKind", "manual"));
+                    assertThat(resolved.issueVersion()).isEqualTo(3);
+                },
+                reopened -> {
+                    assertThat(reopened.templateKey()).isEqualTo("issue.reopened");
+                    assertThat(reopened.params()).containsEntry("reasonCode", "closed_by_mistake");
+                },
+                cancelled -> {
+                    assertThat(cancelled.templateKey()).isEqualTo("issue.cancelled");
+                    assertThat(cancelled.params()).containsOnlyKeys("issueId");
+                });
+        // The reporter and the subscribed administrator; never the one who acted, and never the reason.
+        assertThat(ports.notificationRequests()).allSatisfy(request -> {
+            assertThat(request.recipients()).containsExactly(OTHER_ADMIN, REPORTER);
+            assertThat(request.params()).doesNotContainValue(REASON);
+            assertThat(request.priority()).isEqualTo("normal");
+        });
+        assertThat(ports.notificationRequests()).extracting(request -> request.sourceEventId())
+                .containsExactly(ports.outbox.get(0).eventId().toString(), ports.outbox.get(3).eventId().toString(),
+                        ports.outbox.get(6).eventId().toString());
+    }
+
+    @Test
     void reopeningWaitsForAnEarlierInterventionStillBeingCancelled() {
         at(IssueState.RESOLVED, 7);
         intervention(InterventionState.CANCELLATION_PENDING);
@@ -205,7 +243,9 @@ class CloseIssueServiceTest {
         assertThat(again.replayed()).isTrue();
         assertThat(again.version()).isEqualTo(first.version());
         assertThat(ports.closures).hasSize(1);
-        assertThat(ports.outbox).hasSize(2);
+        // The replay writes nothing: no second event, and no second notification.
+        assertThat(ports.outbox).extracting(row -> row.event().type())
+                .containsExactly("IssueResolved", "NotificationRequested", "IssueStateChanged");
         assertThatThrownBy(() -> service.decide(cancel(ADMIN, "k2", 2, REASON)))
                 .isInstanceOf(VersionConflictException.class);
     }
