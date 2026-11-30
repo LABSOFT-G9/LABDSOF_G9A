@@ -35,9 +35,8 @@ import { Textarea } from "@/shared/ui/textarea";
 const CLOSED_ISSUE = ["resolved", "cancelled"];
 
 /**
- * `409 INVALID_TRANSITION` names the intervention's state, or the issue's once it is resolved or cancelled. Work
- * commands are refused only from `resolved` or `cancelled` issues and from intervention states other than those, so
- * either word names the issue's state.
+ * `409 INVALID_TRANSITION` names the intervention's state, or the issue's once it is resolved or cancelled.
+ * `cancelled` can be either one, and both are worded the same.
  */
 const currentStateText = (error: ApiError) => {
   const state = String(error.extensions["currentState"] ?? "");

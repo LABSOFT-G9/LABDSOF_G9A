@@ -37,7 +37,7 @@ describe("the work, for the building's administrator", () => {
     expect(within(card).getByText("Report 1")).toBeInTheDocument();
     expect(card).toHaveTextContent("Reported by an administrator for the contractor");
     expect(within(card).getByText("The contractor reported it by phone.")).toBeInTheDocument();
-    expect(card).toHaveTextContent("Validating the work and closing the issue are not available on this page yet.");
+    expect(card).toHaveTextContent("To accept the work, validate it under Closure.");
 
     await user.type(within(card).getByLabelText("What still needs doing"), "The tap still drips.");
     await user.click(within(card).getByRole("button", { name: "Send back" }));
