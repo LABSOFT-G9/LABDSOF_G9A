@@ -5,6 +5,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import pt.isep.bmc.issue.adapters.in.startup.PendingCriticalChecksRunner;
+import pt.isep.bmc.issue.application.command.CloseIssueService;
 import pt.isep.bmc.issue.application.command.CompletePendingCriticalChecksService;
 import pt.isep.bmc.issue.application.command.DecideTriageService;
 import pt.isep.bmc.issue.application.command.ImpactService;
@@ -17,6 +18,7 @@ import pt.isep.bmc.issue.application.command.SubmitReportService;
 import pt.isep.bmc.issue.application.command.SubscriptionService;
 import pt.isep.bmc.issue.application.port.in.CompletePendingCriticalChecksUseCase;
 import pt.isep.bmc.issue.application.port.out.BuildingRepository;
+import pt.isep.bmc.issue.application.port.out.ClosureDecisionRepository;
 import pt.isep.bmc.issue.application.port.out.CriticalCheckLog;
 import pt.isep.bmc.issue.application.port.out.CriticalSignalRepository;
 import pt.isep.bmc.issue.application.port.out.DispatchEventLog;
@@ -119,6 +121,24 @@ class UseCaseConfig {
             Clock clock) {
         return new DecideTriageService(
                 transactions, memberships, buildings, issues, reports, decisions, outbox, idempotency, ids, clock);
+    }
+
+    /** US-09-02: resolving, cancelling and reopening an issue. */
+    @Bean
+    CloseIssueService closeIssueService(
+            TransactionRunner transactions,
+            MembershipRepository memberships,
+            BuildingRepository buildings,
+            IssueRepository issues,
+            ReportRepository reports,
+            InterventionRepository interventions,
+            ClosureDecisionRepository decisions,
+            EventOutbox outbox,
+            IdempotencyStore idempotency,
+            IdGenerator ids,
+            Clock clock) {
+        return new CloseIssueService(transactions, memberships, buildings, issues, reports, interventions, decisions,
+                outbox, idempotency, ids, clock);
     }
 
     /** US-07-03: Dispatch's events from {@code issue.inbox}; the listener of EN-02-02 (#78) calls it. */

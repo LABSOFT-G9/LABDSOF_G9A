@@ -223,6 +223,68 @@ public final class Issue {
     }
 
     /**
+     * An administrator closes the issue as resolved (technical design 3.1):
+     * {@code validated} only from {@code awaiting_validation}, after the
+     * completion report reached the issue; {@code manual} from any open state.
+     *
+     * @param expectedVersion the version the administrator was looking at ({@code If-Match})
+     * @throws VersionConflictException   if the issue has changed since then; checked first
+     * @throws InvalidTransitionException if the issue cannot be resolved this way in its state
+     */
+    public Issue resolve(long expectedVersion, ResolutionKind kind, Instant now) {
+        Objects.requireNonNull(kind, "kind");
+        checkVersion(expectedVersion);
+        boolean allowed = kind == ResolutionKind.VALIDATED ? state == IssueState.AWAITING_VALIDATION : state.isOpen();
+        if (!allowed) {
+            throw new InvalidTransitionException(state.value());
+        }
+        return moveTo(IssueState.RESOLVED, now);
+    }
+
+    /**
+     * An administrator cancels the issue from any open state: it needs no
+     * work, for example a duplicate. {@code cancelled} is final.
+     *
+     * @throws VersionConflictException   if the issue has changed since {@code expectedVersion}; checked first
+     * @throws InvalidTransitionException if the issue is already resolved or cancelled
+     */
+    public Issue cancel(long expectedVersion, Instant now) {
+        checkVersion(expectedVersion);
+        if (!state.isOpen()) {
+            throw new InvalidTransitionException(state.value());
+        }
+        return moveTo(IssueState.CANCELLED, now);
+    }
+
+    /**
+     * An administrator reopens a resolved issue: it goes back to
+     * {@code in_triage}, keeping its category and urgency until someone
+     * decides again. A cancelled issue is never reopened; a new report is made
+     * instead (technical design 3.1).
+     *
+     * @throws VersionConflictException   if the issue has changed since {@code expectedVersion}; checked first
+     * @throws InvalidTransitionException unless the issue is {@code resolved}
+     */
+    public Issue reopen(long expectedVersion, Instant now) {
+        checkVersion(expectedVersion);
+        if (state != IssueState.RESOLVED) {
+            throw new InvalidTransitionException(state.value());
+        }
+        return moveTo(IssueState.IN_TRIAGE, now);
+    }
+
+    private void checkVersion(long expectedVersion) {
+        if (expectedVersion != version) {
+            throw new VersionConflictException(version, state.value());
+        }
+    }
+
+    private Issue moveTo(IssueState target, Instant now) {
+        return new Issue(id, buildingId, areaId, target, version + 1, category, urgency, criticalCheckStatus,
+                criticalRulesVersion, publishedSummaryId, createdAt, now);
+    }
+
+    /**
      * Dispatch reported the active intervention in a state that stands for
      * {@code target} (technical design 3.3): the issue follows it, whatever its
      * open state, because the event carries the full intervention state and a

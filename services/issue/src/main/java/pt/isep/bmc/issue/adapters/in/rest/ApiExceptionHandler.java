@@ -21,6 +21,7 @@ import pt.isep.bmc.issue.application.error.StorageUnavailableException;
 import pt.isep.bmc.issue.domain.shared.AccessDeniedException;
 import pt.isep.bmc.issue.domain.shared.DomainException;
 import pt.isep.bmc.issue.domain.shared.ForbiddenException;
+import pt.isep.bmc.issue.domain.shared.InterventionEndingException;
 import pt.isep.bmc.issue.domain.shared.InvalidAreaException;
 import pt.isep.bmc.issue.domain.shared.InvalidTransitionException;
 import pt.isep.bmc.issue.domain.shared.NotPublishedException;
@@ -82,6 +83,12 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = problem(HttpStatus.CONFLICT, e, request);
         problem.setProperty("currentState", e.currentState());
         return respond(problem);
+    }
+
+    /** An earlier intervention is still being cancelled (US-09-02). Nothing was changed. */
+    @ExceptionHandler(InterventionEndingException.class)
+    ResponseEntity<ProblemDetail> interventionEnding(InterventionEndingException e, HttpServletRequest request) {
+        return respond(problem(HttpStatus.CONFLICT, e, request));
     }
 
     /** The operation needs a published summary first (US-04). Nothing was changed. */

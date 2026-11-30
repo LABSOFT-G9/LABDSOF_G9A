@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.function.Supplier;
 import pt.isep.bmc.issue.application.port.out.BuildingRepository;
+import pt.isep.bmc.issue.application.port.out.ClosureDecisionRepository;
 import pt.isep.bmc.issue.application.port.out.CriticalCheckLog;
 import pt.isep.bmc.issue.application.port.out.CriticalSignalRepository;
 import pt.isep.bmc.issue.application.port.out.DispatchEventLog;
@@ -40,6 +41,7 @@ import pt.isep.bmc.issue.domain.building.BuildingId;
 import pt.isep.bmc.issue.domain.dispatch.DispatchEventRecord;
 import pt.isep.bmc.issue.domain.dispatch.InterventionProjection;
 import pt.isep.bmc.issue.domain.issue.CriticalCheckStatus;
+import pt.isep.bmc.issue.domain.issue.ClosureDecision;
 import pt.isep.bmc.issue.domain.issue.CriticalSignal;
 import pt.isep.bmc.issue.domain.issue.Issue;
 import pt.isep.bmc.issue.domain.issue.IssueHistoryEntry;
@@ -70,6 +72,7 @@ public final class InMemoryPorts implements TransactionRunner, MembershipReposit
     public final List<OutboxEvent> outbox = new ArrayList<>();
     public final Map<IdempotencyScope, IdempotencyRecord> keys = new HashMap<>();
     public final List<TriageDecision> decisions = new ArrayList<>();
+    public final List<ClosureDecision> closures = new ArrayList<>();
     public final List<TriageSuggestion> suggestions = new ArrayList<>();
     public final List<IssueSummary> summaries = new ArrayList<>();
     public final List<Mark> confirmations = new ArrayList<>();
@@ -407,6 +410,27 @@ public final class InMemoryPorts implements TransactionRunner, MembershipReposit
                         .filter(mark -> BuildingAccess.of(mark.userId(), findByUser(mark.userId()), now)
                                 .isResidentOf(building))
                         .count();
+            }
+        };
+    }
+
+    /** Closure decisions (US-09-02), appended and undone with the transaction. */
+    public ClosureDecisionRepository closureRepository() {
+        return new ClosureDecisionRepository() {
+            @Override
+            public void add(ClosureDecision decision) {
+                if (find(decision.issueId(), decision.resultingVersion()).isPresent()) {
+                    throw new IllegalStateException("one decision per issue version");
+                }
+                closures.add(decision);
+                journal(() -> closures.remove(decision));
+            }
+
+            @Override
+            public Optional<ClosureDecision> find(IssueId issueId, long resultingVersion) {
+                return closures.stream()
+                        .filter(d -> d.issueId().equals(issueId) && d.resultingVersion() == resultingVersion)
+                        .findFirst();
             }
         };
     }
