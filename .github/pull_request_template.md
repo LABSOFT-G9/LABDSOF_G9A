@@ -18,6 +18,10 @@ Summary of what is needed for review; relevant scope and decisions.
 - Result and evidence:
 - Limitations / checks not performed and reason:
 
+## Preview (frontend only)
+
+For frontend work: one line saying where the media was taken (commit, mock adapters or local stack), then a **bold caption** per screen or flow with its image or GIF under it, full width, attached in this body: never committed or hosted elsewhere. A changed screen gets a "before" and an "after" caption. A video URL goes alone on its own line under its caption. Demo data and a demo account only. An agent with no browser writes `TODO: media` under each caption, for a person to fill in before review. Delete this section otherwise.
+
 ## Checklist
 
 - [ ] Acceptance criteria verified.
