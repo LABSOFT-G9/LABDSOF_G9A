@@ -267,6 +267,20 @@ keyboard pass each UI story records in its PR.
   `npm run dev` triaging "Entrance hall" as plumbing as Administrator A lists Synthetic Aqua Plumbers then Synthetic
   Plumbing Co., and triaging "Garage" (Building B) as electrical shows the empty-list explanation. Saving a draft does
   not move the mock issue to `in_coordination`: that is Issue applying Dispatch's events (US-07-03, #109).
+- US-07-02 (approval and contractor response) sends `POST /interventions/{id}/approval`, `/proposals` and
+  `/response`, and reads `GET /interventions?assigned=me` and `GET /interventions/{id}` (the contractor's view), as
+  merged in Dispatch (#158, US-07-01). On the issue page the "Intervention request" card now covers the request until
+  its terms are agreed: approval, the contractor's response and the booking are three separate rows, a sent request
+  shows that it awaits an answer, a counterproposal is shown beside the version it answers, and new terms make a new
+  version that needs approval again. From `scheduling_pending` on, the booking card (US-08) takes over. The contractor
+  has a "Requests" area (`/requests`, `/requests/$interventionId`) with the work only (area, category, urgency) and
+  the versions sent to them, never the issue or its report. ASSUMPTION: `/me` does not say who is a contractor (#80),
+  so the menu entry shows for a contractor link (mock personas) and for anyone with no building membership; Dispatch
+  decides what each one sees. In the mock only Synthetic Plumbing Co. has an account, as in the seed, so approving a
+  request to anyone else answers `422 CONTRACTOR_HAS_NO_ACCOUNT`; agreed terms create a `requested` booking that
+  stays requested (no calendar), which the administrator can confirm by hand. To try the whole loop in `npm run dev`:
+  as Administrator A, triage "Entrance hall" as plumbing, save a draft for Synthetic Plumbing Co. and approve it; then
+  sign out, sign in as the Contractor persona and answer it under Requests (the mock keeps its data until a reload).
 - US-10-02 (in-app notifications) reads the Notification service's inbox as merged in #163 (US-10-01):
   `GET /notifications`, `/unread-count`, `POST /notifications/{id}/read` and `/read-all`, under `/api/notifications`.
   - The client writes each notification's text from its `templateKey` and `params`, and shows the service's `title` for

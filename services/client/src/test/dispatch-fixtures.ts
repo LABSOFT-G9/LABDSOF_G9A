@@ -1,4 +1,11 @@
-import type { Booking, EligibleContractor, EligibleContractors, Intervention, Proposal } from "@/contracts/dispatch";
+import type {
+  Assignment,
+  Booking,
+  EligibleContractor,
+  EligibleContractors,
+  Intervention,
+  Proposal,
+} from "@/contracts/dispatch";
 
 /** Synthetic Dispatch answers for tests, in the wire shape (`InterventionResponse`, `BookingResponse`). */
 
@@ -83,6 +90,34 @@ export function intervention(overrides: Partial<Intervention> = {}): Interventio
     cancellation: null,
     createdAt: "2026-11-27T10:00:00Z",
     updatedAt: "2026-11-28T10:00:00Z",
+    ...overrides,
+  };
+}
+
+/** A request as its contractor sees it (`AssignmentResponse`): sent, version 1 awaiting their answer. */
+export function assignment(overrides: Partial<Assignment> = {}): Assignment {
+  const sent: Proposal = {
+    ...PROPOSAL,
+    authorRole: "administrator",
+    proposedCost: null,
+    approvedAt: "2026-11-27T11:00:00Z",
+    response: null,
+  };
+  return {
+    interventionId: "0199f2a2-0000-7000-8000-000000000101",
+    state: "sent",
+    version: 2,
+    contractor: {
+      contractorId: "0199f2a0-0000-7000-8000-000000000401",
+      displayName: "Synthetic Plumbing Co.",
+      synthetic: true,
+    },
+    work: { category: "plumbing", urgency: "high", areaLabel: "Entrance hall" },
+    awaitingResponseTo: 1,
+    agreedProposalVersion: null,
+    proposals: [sent],
+    booking: null,
+    updatedAt: "2026-11-27T11:00:00Z",
     ...overrides,
   };
 }

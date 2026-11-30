@@ -55,7 +55,13 @@ export function createContainer(
   const lookupIssue: IssueLookup = async (issueId) => {
     try {
       const issue = await issues.getIssue(issueId);
-      return { buildingId: issue.buildingId, state: issue.state, category: issue.triage?.category ?? null };
+      return {
+        buildingId: issue.buildingId,
+        state: issue.state,
+        category: issue.triage?.category ?? null,
+        urgency: issue.triage?.urgency ?? null,
+        areaLabel: issue.areaLabel,
+      };
     } catch (error) {
       if (isApiError(error, 404)) return null;
       throw error;

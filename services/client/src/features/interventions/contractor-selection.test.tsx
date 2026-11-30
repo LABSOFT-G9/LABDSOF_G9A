@@ -295,10 +295,10 @@ describe("contractor selection (administrator)", () => {
     );
   });
 
-  it("leaves the panel once the request is sent, and before triage", async () => {
+  it("leaves the panel to the booking once the terms are agreed", async () => {
     signInAs("administrator-a");
-    const sent = intervention({ issueId: LIFT, state: "sent", booking: null, proposal: PROPOSAL });
-    const { dispatch } = stubbed({ listInterventions: vi.fn(async () => ({ items: [sent] })) });
+    const agreed = intervention({ issueId: LIFT, state: "scheduling_pending", proposal: PROPOSAL });
+    const { dispatch } = stubbed({ listInterventions: vi.fn(async () => ({ items: [agreed] })) });
     renderApp(`/issues/${LIFT}`, { services: { dispatch } });
     await screen.findByRole("heading", { level: 1, name: "Lift lobby" });
     await waitFor(() => expect(dispatch.listInterventions).toHaveBeenCalled());

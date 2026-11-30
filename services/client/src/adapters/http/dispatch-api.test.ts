@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createHttpClient } from "@/adapters/http/client";
 import { httpDispatchApi } from "@/adapters/http/dispatch-api";
 import { ContractError } from "@/shared/lib/errors";
-import { eligibleContractors, intervention, PROPOSAL, WINDOW } from "@/test/dispatch-fixtures";
+import { assignment, eligibleContractors, intervention, PROPOSAL, WINDOW } from "@/test/dispatch-fixtures";
 
 function setup(body: unknown, status = 200) {
   const fetcher = vi.fn(async () => Response.json(body, { status }));
@@ -22,8 +22,9 @@ describe("httpDispatchApi (US-08 booking)", () => {
     const { api, fetcher } = setup({ items: [wire] });
     const list = await api.listInterventions("i 1");
     expect(lastCall(fetcher).url).toBe("/api/dispatch/interventions?issueId=i+1");
-    expect(list.items[0]).toEqual({ ...intervention(), proposal: PROPOSAL });
-    expect(list.items[0]).not.toHaveProperty("proposals");
+    // The proposals (US-07) are read; the completions (US-09) are not yet.
+    expect(list.items[0]).toEqual({ ...intervention(), proposal, proposals: [proposal] });
+    expect(list.items[0]).not.toHaveProperty("completions");
   });
 
   it("refuses a booking state it does not know, instead of showing a wrong one", async () => {
@@ -101,5 +102,66 @@ describe("httpDispatchApi (US-06 contractor selection)", () => {
     expect(headers.get("Idempotency-Key")).toBe("key-3");
     expect(headers.get("X-BMC-CSRF")).toBeTruthy();
     expect(JSON.parse(init.body as string)).toEqual({ contractorId: "c2" });
+  });
+});
+
+describe("httpDispatchApi (US-07 approval and response)", () => {
+  it("approves the named version with If-Match, the caller's key and the CSRF header", async () => {
+    const answer = { interventionId: "v/1", state: "sent", version: 3, approvedProposalVersion: 2 };
+    const { api, fetcher } = setup(answer);
+    await expect(api.approveProposal("v/1", 2, 2, "key-4")).resolves.toEqual(answer);
+    const { url, init, headers } = lastCall(fetcher);
+    expect(url).toBe("/api/dispatch/interventions/v%2F1/approval");
+    expect(init.method).toBe("POST");
+    expect(headers.get("If-Match")).toBe('"2"');
+    expect(headers.get("Idempotency-Key")).toBe("key-4");
+    expect(headers.get("X-BMC-CSRF")).toBeTruthy();
+    expect(JSON.parse(init.body as string)).toEqual({ proposalVersion: 2 });
+  });
+
+  it("sends new terms with If-Match", async () => {
+    const answer = { interventionId: "v1", state: "awaiting_approval", version: 4, proposalVersion: 2 };
+    const { api, fetcher } = setup(answer);
+    const terms = { scopeExtract: "Replace the leaking valve.", window: WINDOW, terms: "Fixed price." };
+    await expect(api.changeTerms("v1", 3, terms, "key-5")).resolves.toEqual(answer);
+    const { url, init, headers } = lastCall(fetcher);
+    expect(url).toBe("/api/dispatch/interventions/v1/proposals");
+    expect(headers.get("If-Match")).toBe('"3"');
+    expect(JSON.parse(init.body as string)).toEqual(terms);
+  });
+
+  it("lists the caller's requests with assigned=me, and reads one", async () => {
+    const { api, fetcher } = setup({ items: [assignment()] });
+    await expect(api.listAssignments()).resolves.toEqual({ items: [assignment()] });
+    expect(lastCall(fetcher).url).toBe("/api/dispatch/interventions?assigned=me");
+
+    const single = setup(assignment());
+    await expect(single.api.getAssignment("v/1")).resolves.toEqual(assignment());
+    expect(lastCall(single.fetcher).url).toBe("/api/dispatch/interventions/v%2F1");
+  });
+
+  it("refuses a request that carries no work, instead of showing it without context", async () => {
+    const withoutWork: Partial<ReturnType<typeof assignment>> = assignment();
+    delete withoutWork.work;
+    const { api } = setup(withoutWork);
+    await expect(api.getAssignment("v1")).rejects.toBeInstanceOf(ContractError);
+  });
+
+  it("sends the contractor's answer with only the fields of its decision", async () => {
+    const answer = { interventionId: "v1", state: "awaiting_approval", version: 3, proposalVersion: 2 };
+    const { api, fetcher } = setup(answer);
+    const response = {
+      proposalVersion: 1,
+      decision: "counterpropose" as const,
+      window: WINDOW,
+      terms: "Next week instead.",
+      proposedCost: { amount: "120.00", currency: "EUR" },
+    };
+    await expect(api.respond("v1", 2, response, "key-6")).resolves.toEqual(answer);
+    const { url, init, headers } = lastCall(fetcher);
+    expect(url).toBe("/api/dispatch/interventions/v1/response");
+    expect(headers.get("If-Match")).toBe('"2"');
+    expect(headers.get("Idempotency-Key")).toBe("key-6");
+    expect(JSON.parse(init.body as string)).toEqual(response);
   });
 });

@@ -21,6 +21,8 @@ import { Route as AppIssuesIssueIdRouteImport } from './routes/_app/issues.$issu
 import { Route as AppReportsIndexRouteImport } from './routes/_app/reports.index'
 import { Route as AppReportsReportIdRouteImport } from './routes/_app/reports.$reportId'
 import { Route as AppReportsNewRouteImport } from './routes/_app/reports.new'
+import { Route as AppRequestsIndexRouteImport } from './routes/_app/requests.index'
+import { Route as AppRequestsInterventionIdRouteImport } from './routes/_app/requests.$interventionId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -81,6 +83,17 @@ const AppReportsNewRoute = AppReportsNewRouteImport.update({
   path: '/reports/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppRequestsIndexRoute = AppRequestsIndexRouteImport.update({
+  id: '/requests/',
+  path: '/requests/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRequestsInterventionIdRoute =
+  AppRequestsInterventionIdRouteImport.update({
+    id: '/requests/$interventionId',
+    path: '/requests/$interventionId',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -92,8 +105,10 @@ export interface FileRoutesByFullPath {
   '/issues/$issueId': typeof AppIssuesIssueIdRoute
   '/reports/$reportId': typeof AppReportsReportIdRoute
   '/reports/new': typeof AppReportsNewRoute
+  '/requests/$interventionId': typeof AppRequestsInterventionIdRoute
   '/issues/': typeof AppIssuesIndexRoute
   '/reports/': typeof AppReportsIndexRoute
+  '/requests/': typeof AppRequestsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -105,8 +120,10 @@ export interface FileRoutesByTo {
   '/issues/$issueId': typeof AppIssuesIssueIdRoute
   '/reports/$reportId': typeof AppReportsReportIdRoute
   '/reports/new': typeof AppReportsNewRoute
+  '/requests/$interventionId': typeof AppRequestsInterventionIdRoute
   '/issues': typeof AppIssuesIndexRoute
   '/reports': typeof AppReportsIndexRoute
+  '/requests': typeof AppRequestsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -120,8 +137,10 @@ export interface FileRoutesById {
   '/_app/issues/$issueId': typeof AppIssuesIssueIdRoute
   '/_app/reports/$reportId': typeof AppReportsReportIdRoute
   '/_app/reports/new': typeof AppReportsNewRoute
+  '/_app/requests/$interventionId': typeof AppRequestsInterventionIdRoute
   '/_app/issues/': typeof AppIssuesIndexRoute
   '/_app/reports/': typeof AppReportsIndexRoute
+  '/_app/requests/': typeof AppRequestsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -135,8 +154,10 @@ export interface FileRouteTypes {
     | '/issues/$issueId'
     | '/reports/$reportId'
     | '/reports/new'
+    | '/requests/$interventionId'
     | '/issues/'
     | '/reports/'
+    | '/requests/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -148,8 +169,10 @@ export interface FileRouteTypes {
     | '/issues/$issueId'
     | '/reports/$reportId'
     | '/reports/new'
+    | '/requests/$interventionId'
     | '/issues'
     | '/reports'
+    | '/requests'
   id:
     | '__root__'
     | '/'
@@ -162,8 +185,10 @@ export interface FileRouteTypes {
     | '/_app/issues/$issueId'
     | '/_app/reports/$reportId'
     | '/_app/reports/new'
+    | '/_app/requests/$interventionId'
     | '/_app/issues/'
     | '/_app/reports/'
+    | '/_app/requests/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -258,6 +283,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppReportsNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/requests/': {
+      id: '/_app/requests/'
+      path: '/requests'
+      fullPath: '/requests/'
+      preLoaderRoute: typeof AppRequestsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/requests/$interventionId': {
+      id: '/_app/requests/$interventionId'
+      path: '/requests/$interventionId'
+      fullPath: '/requests/$interventionId'
+      preLoaderRoute: typeof AppRequestsInterventionIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -269,8 +308,10 @@ interface AppRouteChildren {
   AppIssuesIssueIdRoute: typeof AppIssuesIssueIdRoute
   AppReportsReportIdRoute: typeof AppReportsReportIdRoute
   AppReportsNewRoute: typeof AppReportsNewRoute
+  AppRequestsInterventionIdRoute: typeof AppRequestsInterventionIdRoute
   AppIssuesIndexRoute: typeof AppIssuesIndexRoute
   AppReportsIndexRoute: typeof AppReportsIndexRoute
+  AppRequestsIndexRoute: typeof AppRequestsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -281,8 +322,10 @@ const AppRouteChildren: AppRouteChildren = {
   AppIssuesIssueIdRoute: AppIssuesIssueIdRoute,
   AppReportsReportIdRoute: AppReportsReportIdRoute,
   AppReportsNewRoute: AppReportsNewRoute,
+  AppRequestsInterventionIdRoute: AppRequestsInterventionIdRoute,
   AppIssuesIndexRoute: AppIssuesIndexRoute,
   AppReportsIndexRoute: AppReportsIndexRoute,
+  AppRequestsIndexRoute: AppRequestsIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

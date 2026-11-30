@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, CircleHelp, Info, RefreshCw, TriangleAlert, UserRoundPen } from "lucide-react";
+import { CircleHelp, Info, RefreshCw, TriangleAlert, UserRoundPen } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useServices } from "@/app/context";
 import {
@@ -8,31 +8,30 @@ import {
   type EligibleContractors,
   type Intervention,
   SCOPE_MAX,
-  SCOPE_MIN,
   TERMS_MAX,
-  TERMS_MIN,
-  textViolation,
 } from "@/contracts/dispatch";
-import { codePointLength, FieldViolationsSchema, type Issue, type IssueCategory } from "@/contracts/issue";
+import { codePointLength, FieldViolationsSchema } from "@/contracts/issue";
 import {
-  activeIntervention,
   createInterventionMutation,
   eligibleContractorsQuery,
   interventionKeys,
-  issueInterventionsQuery,
   replaceContractorMutation,
 } from "@/features/interventions/api";
-import { fromLocalInput } from "@/features/interventions/window-input";
+import {
+  categoryText,
+  interventionStateText,
+  issueStateText,
+  serverFieldErrors,
+  validateTerms,
+} from "@/features/interventions/form-helpers";
 import { ErrorState } from "@/shared/components/error-state";
 import { SubmitButton } from "@/shared/components/submit-button";
 import { t } from "@/shared/i18n";
 import { isApiError } from "@/shared/lib/errors";
-import { formatDateTime, timeAgo } from "@/shared/lib/format";
 import { randomId } from "@/shared/lib/id";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { Card, CardContent, CardHeader } from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Separator } from "@/shared/ui/separator";
@@ -42,37 +41,12 @@ import { Textarea } from "@/shared/ui/textarea";
 /*
  * US-06-02: the administrator's view of the contractors Dispatch finds eligible for a triaged issue, with the criteria
  * used and what the catalogue does not know, and the draft request form. Saving a draft sends nothing (US-07 sends it
- * once approved). While the draft awaits approval, its contractor can be replaced, against the version on screen.
+ * once approved). Until the request is first sent, its contractor can be replaced, against the version on screen.
  */
-
-const categoryText = (category: string) => t.issues.categories[category as IssueCategory] ?? category;
-const issueStateText = (state: string) => t.issues.states[state as keyof typeof t.issues.states] ?? state;
-const interventionStateText = (state: string) =>
-  t.booking.interventionStates[state as keyof typeof t.booking.interventionStates] ?? state;
 
 function matchedText(code: string): string {
   if (code.startsWith("specialisation:")) return t.dispatch.matchedSpecialisation(categoryText(code.slice(15)));
   return t.dispatch.matched[code] ?? code;
-}
-
-const windowText = ({ start, end }: { start: string; end: string }) =>
-  `${formatDateTime(start)} – ${formatDateTime(end)}`;
-
-/** Field errors as Dispatch reports them (`400`, `errors: [{field, reason}]`), in the form's names. */
-function serverFieldErrors<F extends string>(
-  error: unknown,
-  fields: Readonly<Record<string, F>>,
-  message: (field: F, reason: string) => string,
-): Partial<Record<F, string>> | null {
-  if (!isApiError(error, 400)) return null;
-  const violations = FieldViolationsSchema.safeParse(error.extensions["errors"]);
-  if (!violations.success) return null;
-  const errors: Partial<Record<F, string>> = {};
-  for (const { field, reason } of violations.data) {
-    const mine = fields[field];
-    if (mine) errors[mine] ??= message(mine, reason);
-  }
-  return Object.keys(errors).length > 0 ? errors : null;
 }
 
 const isNotEligible = (error: unknown) =>
@@ -264,21 +238,10 @@ const draftMessage = (field: DraftField, reason: string) =>
 
 /** The same checks as Dispatch's `InterventionDrafting.validate`, so most mistakes are explained before sending. */
 function validateDraft(values: DraftValues, now: Date) {
-  const errors: DraftErrors = {};
+  const { errors: termErrors, window } = validateTerms(values, now);
+  const errors: DraftErrors = { ...termErrors };
   if (!values.contractorId) errors.contractor = draftMessage("contractor", "required");
-  const scope = textViolation(values.scope, SCOPE_MIN, SCOPE_MAX);
-  if (scope) errors.scope = draftMessage("scope", scope);
-  const start = fromLocalInput(values.start);
-  const end = fromLocalInput(values.end);
-  if (!values.start) errors.start = draftMessage("start", "required");
-  else if (!start) errors.start = draftMessage("start", "invalid_format");
-  else if (Date.parse(start) <= now.getTime()) errors.start = draftMessage("start", "not_in_future");
-  if (!values.end) errors.end = draftMessage("end", "required");
-  else if (!end) errors.end = draftMessage("end", "invalid_format");
-  else if (start && Date.parse(end) <= Date.parse(start)) errors.end = draftMessage("end", "not_after_start");
-  const terms = textViolation(values.terms, TERMS_MIN, TERMS_MAX);
-  if (terms) errors.terms = draftMessage("terms", terms);
-  return { errors, window: start && end ? { start, end } : null };
+  return { errors, window };
 }
 
 /** A new draft request: choose a contractor, describe the work, propose a window and terms. */
@@ -478,7 +441,7 @@ function DraftRequestForm({
 }
 
 /** No active intervention yet: the criteria, then the contractors to choose from, or why there are none. */
-function NewDraft({ issueId, onSaved }: { issueId: string; onSaved: () => void }) {
+export function NewDraft({ issueId, onSaved }: { issueId: string; onSaved: () => void }) {
   return (
     <WithEligibleContractors issueId={issueId}>
       {({ criteria, items }) => (
@@ -635,130 +598,51 @@ function ReplaceContractor({
   );
 }
 
-/** The saved draft, waiting for approval: contractor, work, window and terms; the contractor can still be changed. */
-function DraftSummary({ intervention, onChanged }: { intervention: Intervention; onChanged: () => void }) {
-  const { clock } = useServices();
+/**
+ * "Change contractor" while the draft was never sent: the eligible contractors, and the choice saved against the
+ * version on screen. Closing it puts focus back on the button that opened it.
+ */
+export function ChangeContractor({ intervention, onChanged }: { intervention: Intervention; onChanged: () => void }) {
   const [changing, setChanging] = useState(false);
   const changeButton = useRef<HTMLButtonElement>(null);
-  const proposal = intervention.proposal;
-
   const wasChanging = useRef(false);
-  // Closing the list puts focus back where the administrator was: on the button that opened it.
   useEffect(() => {
     if (wasChanging.current && !changing) changeButton.current?.focus();
     wasChanging.current = changing;
   }, [changing]);
   const close = () => setChanging(false);
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-semibold">{t.dispatch.draftTitle}</h3>
-        <Badge variant="outline">{interventionStateText(intervention.state)}</Badge>
-      </div>
-      <p className="text-muted-foreground text-sm">{t.dispatch.draftHint}</p>
-      <dl className="grid gap-3 text-sm sm:grid-cols-[auto_1fr] sm:gap-x-6">
-        <dt className="text-muted-foreground">{t.dispatch.contractorLabel}</dt>
-        <dd className="flex flex-wrap items-center gap-2">
-          {intervention.contractor.displayName}
-          {intervention.contractor.synthetic ? <Badge variant="outline">{t.dispatch.synthetic}</Badge> : null}
-        </dd>
-        {proposal ? (
-          <>
-            <dt className="text-muted-foreground">{t.dispatch.scopeLabel}</dt>
-            <dd className="break-words whitespace-pre-wrap">{proposal.scopeExtract}</dd>
-            <dt className="text-muted-foreground">{t.dispatch.windowLabel}</dt>
-            <dd>{windowText(proposal.window)}</dd>
-            <dt className="text-muted-foreground">{t.dispatch.termsLabel}</dt>
-            <dd className="break-words whitespace-pre-wrap">{proposal.terms}</dd>
-          </>
-        ) : null}
-        <dt className="text-muted-foreground">{t.dispatch.savedAt}</dt>
-        <dd>
-          <time dateTime={intervention.createdAt}>{timeAgo(intervention.createdAt, clock.now())}</time>
-        </dd>
-      </dl>
-
-      {changing ? (
-        <>
-          <Separator />
-          <WithEligibleContractors issueId={intervention.issueId}>
-            {({ criteria, items }) => (
-              <div className="space-y-4">
-                <CriteriaSummary criteria={criteria} />
-                {items.length === 0 ? (
-                  <NoEligibleContractor criteria={criteria} />
-                ) : (
-                  <ReplaceContractor
-                    intervention={intervention}
-                    contractors={items}
-                    onDone={() => {
-                      onChanged();
-                      close();
-                    }}
-                    onCancel={close}
-                  />
-                )}
-              </div>
-            )}
-          </WithEligibleContractors>
-        </>
-      ) : (
-        <Button ref={changeButton} type="button" variant="outline" size="sm" onClick={() => setChanging(true)}>
-          <UserRoundPen aria-hidden />
-          {t.dispatch.changeContractor}
-        </Button>
-      )}
-    </div>
-  );
-}
-
-/**
- * US-06: the intervention request of a triaged issue, for the building's administrators. With no intervention going
- * yet, the eligible contractors and the draft form; with a draft awaiting approval, the draft and its contractor.
- * Shown only in those two cases: once a request is sent, the approval (US-07) and booking (US-08) panels take over.
- */
-export function InterventionRequestPanel({ issue }: { issue: Issue }) {
-  const { dispatch } = useServices();
-  const interventions = useQuery(issueInterventionsQuery(dispatch, issue.issueId));
-  const [notice, setNotice] = useState<string | null>(null);
-  const active = activeIntervention(interventions.data);
-
-  if (interventions.isPending) {
+  if (!changing) {
     return (
-      <Card>
-        <CardContent>
-          <div role="status" className="space-y-2">
-            <span className="sr-only">{t.common.loading}</span>
-            <Skeleton className="h-6 w-1/3" />
-            <Skeleton className="h-16 w-full" />
-          </div>
-        </CardContent>
-      </Card>
+      <Button ref={changeButton} type="button" variant="outline" size="sm" onClick={() => setChanging(true)}>
+        <UserRoundPen aria-hidden />
+        {t.dispatch.changeContractor}
+      </Button>
     );
   }
-  if (active && active.state !== "awaiting_approval") return null;
-
   return (
-    <Card>
-      <CardHeader>
-        <h2 className="text-base font-semibold">{t.dispatch.title}</h2>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {notice ? (
-          <p role="status" className="flex items-center gap-2 text-sm">
-            <CircleCheck className="size-4" aria-hidden />
-            {notice}
-          </p>
-        ) : null}
-        {interventions.isError ? (
-          <ErrorState error={interventions.error} onRetry={() => void interventions.refetch()} />
-        ) : active ? (
-          <DraftSummary intervention={active} onChanged={() => setNotice(t.dispatch.contractorChanged)} />
-        ) : (
-          <NewDraft issueId={issue.issueId} onSaved={() => setNotice(t.dispatch.saved)} />
+    <div className="w-full space-y-4">
+      <Separator />
+      <WithEligibleContractors issueId={intervention.issueId}>
+        {({ criteria, items }) => (
+          <div className="space-y-4">
+            <CriteriaSummary criteria={criteria} />
+            {items.length === 0 ? (
+              <NoEligibleContractor criteria={criteria} />
+            ) : (
+              <ReplaceContractor
+                intervention={intervention}
+                contractors={items}
+                onDone={() => {
+                  onChanged();
+                  close();
+                }}
+                onCancel={close}
+              />
+            )}
+          </div>
         )}
-      </CardContent>
-    </Card>
+      </WithEligibleContractors>
+    </div>
   );
 }

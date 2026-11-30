@@ -1,5 +1,7 @@
 import { mutationOptions, type QueryClient, queryOptions } from "@tanstack/react-query";
 import {
+  type ChangeTerms,
+  type ContractorResponse,
   type DraftIntervention,
   type Intervention,
   type InterventionList,
@@ -125,5 +127,85 @@ export const manualConfirmationMutation = (
         queryClient.invalidateQueries({ queryKey: interventionKeys.forIssue(issueId) }),
         queryClient.invalidateQueries({ queryKey: issueKeys.all }),
       ]);
+    },
+  });
+
+export interface ApproveVariables {
+  readonly version: number;
+  readonly proposalVersion: number;
+  readonly idempotencyKey: string;
+}
+
+/**
+ * Approving sends the request (US-07), or agrees the terms of a counterproposal; Issue then moves the issue (US-07-03),
+ * so the issue is refetched too.
+ */
+export const approveProposalMutation = (
+  dispatch: DispatchApi,
+  queryClient: QueryClient,
+  issueId: string,
+  interventionId: string,
+) =>
+  mutationOptions({
+    mutationFn: ({ version, proposalVersion, idempotencyKey }: ApproveVariables) =>
+      dispatch.approveProposal(interventionId, version, proposalVersion, idempotencyKey),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: interventionKeys.forIssue(issueId) }),
+        queryClient.invalidateQueries({ queryKey: issueKeys.all }),
+      ]);
+    },
+  });
+
+export interface ChangeTermsVariables {
+  readonly version: number;
+  readonly terms: ChangeTerms;
+  readonly idempotencyKey: string;
+}
+
+export const changeTermsMutation = (
+  dispatch: DispatchApi,
+  queryClient: QueryClient,
+  issueId: string,
+  interventionId: string,
+) =>
+  mutationOptions({
+    mutationFn: ({ version, terms, idempotencyKey }: ChangeTermsVariables) =>
+      dispatch.changeTerms(interventionId, version, terms, idempotencyKey),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: interventionKeys.forIssue(issueId) });
+    },
+  });
+
+/** Key factory of the contractor's requests: every key starts with "assignments", so one invalidation reaches them. */
+export const assignmentKeys = {
+  all: ["assignments"] as const,
+  list: () => [...assignmentKeys.all, "list"] as const,
+  detail: (interventionId: string) => [...assignmentKeys.all, "detail", interventionId] as const,
+};
+
+/** The requests sent to the signed-in contractor, last changed first (US-07). */
+export const assignmentsQuery = (dispatch: DispatchApi) =>
+  queryOptions({ queryKey: assignmentKeys.list(), queryFn: ({ signal }) => dispatch.listAssignments(signal) });
+
+/** One request as its contractor sees it. `404` (not theirs, or not sent) becomes the not-found page. */
+export const assignmentQuery = (dispatch: DispatchApi, interventionId: string) =>
+  queryOptions({
+    queryKey: assignmentKeys.detail(interventionId),
+    queryFn: ({ signal }) => dispatch.getAssignment(interventionId, signal),
+  });
+
+export interface RespondVariables {
+  readonly version: number;
+  readonly response: ContractorResponse;
+  readonly idempotencyKey: string;
+}
+
+export const respondMutation = (dispatch: DispatchApi, queryClient: QueryClient, interventionId: string) =>
+  mutationOptions({
+    mutationFn: ({ version, response, idempotencyKey }: RespondVariables) =>
+      dispatch.respond(interventionId, version, response, idempotencyKey),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: assignmentKeys.all });
     },
   });
