@@ -26,7 +26,7 @@ all() {
   exit 0
 }
 
-if ! changed="$(git diff --name-only "$base...$head" 2>/dev/null)"; then
+if ! changed="$(git diff --no-renames --name-only "$base...$head" 2>/dev/null)"; then
   all "the diff between $base and $head could not be computed: everything runs"
 fi
 
