@@ -20,6 +20,8 @@ The reviewer verifies the acceptance criteria.
 
 Test affected rules, persistence/contracts and critical journeys, including permissions and failures. Run relevant build, static analysis and dependency checks.
 
+Every new or changed use case has unit tests at the application layer, with in-memory fakes of its output ports ([ADR-009](../adr/ADR-009-service-internal-architecture.md)): the order of its checks, what it writes, and that a failure writes nothing. Integration tests against real containers come on top of these, not instead of them.
+
 Build/run changed components, including containers when affected. Update APIs, logs/metrics, architecture, configuration and migration/recovery instructions where needed.
 
 ### AI
