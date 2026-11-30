@@ -4,7 +4,9 @@
 #   scripts/ci-changed-services.sh <base-sha> <head-sha> [services.json]
 #
 # Prints GitHub Actions outputs, one per line:
-#   list=<JSON array>   the entries of .github/services.json whose folder changed
+#   list=<JSON array>   the entries of .github/services.json whose folder, or a
+#                       folder listed in their `also` (shared code they build
+#                       with, such as platform/), changed
 #   platform=true|false whether the messaging starter (platform/) must be tested
 #   sign_in=true|false  whether the sign-in end-to-end test must run
 #   reason=<text>       why, for the job log
@@ -36,10 +38,12 @@ if grep -qE "$shared" <<<"$changed"; then
   all "the pipeline or the shared build changed: everything runs"
 fi
 
-# A service is selected when a file under its folder changed.
+# A service is selected when a file under its folder, or under a folder it
+# builds with (`also`), changed.
 list="$(jq -c --arg changed "$changed" '
   ($changed | split("\n") | map(select(. != ""))) as $files
-  | map(select(.dir as $dir | any($files[]; startswith($dir + "/"))))
+  | map(select(([.dir + "/"] + (.also // [])) as $prefixes
+      | any($files[]; . as $file | any($prefixes[]; . as $prefix | $file | startswith($prefix)))))
 ' "$services_file")"
 
 platform=false
@@ -47,10 +51,10 @@ if grep -qE '^platform/' <<<"$changed"; then
   platform=true
 fi
 
-# What the sign-in test starts (Traefik, Keycloak, MySQL, Mailpit, Issue, the
-# client) and the files it is built from.
+# What the sign-in test starts (Traefik, Keycloak, MySQL, Mailpit, RabbitMQ,
+# Issue, the client) and the files it is built from.
 sign_in=false
-if grep -qE '^(services/(issue|client)/|infra/|local/|compose(\.local)?\.yaml$|\.env\.example$|scripts/e2e-signin\.sh$)' <<<"$changed"; then
+if grep -qE '^(services/(issue|client)/|platform/|infra/|local/|compose(\.local)?\.yaml$|\.env\.example$|scripts/e2e-signin\.sh$)' <<<"$changed"; then
   sign_in=true
 fi
 

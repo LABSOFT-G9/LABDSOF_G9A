@@ -56,6 +56,14 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
+    <!-- RabbitMQ through the shared messaging starter (platform/, ADR-003): the
+         outbox publisher and the idempotent consumer. Install it once before
+         building here: mvn -f ../../platform/bmc-messaging-spring-boot-starter/pom.xml install -DskipTests -->
+    <dependency>
+      <groupId>pt.isep.bmc</groupId>
+      <artifactId>bmc-messaging-spring-boot-starter</artifactId>
+      <version>0.0.1-SNAPSHOT</version>
+    </dependency>
 
     <!-- Tests -->
     <dependency>
@@ -81,6 +89,11 @@
     <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>testcontainers-mysql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-rabbitmq</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
