@@ -10,7 +10,11 @@ Mirrored for every agent harness: canonical `.agents/skills/labdsof-workflow/SKI
 ## Project snapshot
 
 - **BMC — Building Maintenance Coordinator**: platform to coordinate condominium faults (report → triage → intervention → closure), with AI-assisted triage.
-- Repo: `github.com/Phenriquerafael/LABDSOF_G9A`, default branch `main`. Stage: **Sprint 1 — discovery/validation/design**. There is **no application code, tests, CI or deployment yet**; the walking skeleton is excluded from Sprint 1 by DEC-11.
+- Repo: `github.com/LABSOFT-G9/LABDSOF_G9A` (moved from `Phenriquerafael/LABDSOF_G9A`, which redirects), default branch `main`. The board stays Pedro's personal project 9.
+- Stage: **Sprint B — implementation** (milestone, 1 Nov–5 Dec 2026). Sprint 1 was discovery and design, with no code (DEC-11).
+  - Code: the services in `services/` (`issue`, `dispatch`, `notification` and `calendar-sim` in Java/Spring Boot; `ai-triage` in Python; `client` in React), listed in `.github/services.json`; the shared messaging starter in `platform/`; event contracts in `contracts/` (Protobuf and AsyncAPI); Keycloak's realm in `infra/keycloak/`.
+  - Local stack: `compose.yaml` + `compose.local.yaml`, with `.env` from `.env.example`. It has no RabbitMQ yet, so services do not receive each other's events.
+  - CI/CD: every PR runs `.github/workflows/pr.yml`, and `ci-required` must pass to merge. Each merge to `main` runs `dev.yml`, which builds, signs and deploys the images to dev. `prod.yml` (release by `v*` tag) exists, but production is not provisioned yet (US-17-02, #84).
 - Team (P1–P5): Pedro (PM, frontend/UX), Ricardo (Tech Lead, issue backend), Afonso (BA/PO, intervention backend), Sandro (AI), Martim (DevOps/QA/security).
 - Authors **never approve their own changes**. At least one other member reviews.
 
@@ -24,7 +28,9 @@ Mirrored for every agent harness: canonical `.agents/skills/labdsof-workflow/SKI
 | Ready/Done gates | `documents/governance/definition-of-ready.md`, `definition-of-done.md` |
 | Roles, working agreement | `documents/governance/team-working-agreement.md` |
 | Decisions DEC-XX, feedback FB-XX, limitations LIM-XX | `documents/planning/decisions-and-feedback.md` |
-| Sprint phases/deliverables | `documents/planning/sprint-1-plan.md` |
+| Sprint phases/deliverables | `documents/planning/sprint-1-plan.md`, `documents/planning/sprint-b-backlog.md` |
+| A service's API, rules and local run | `services/<name>/README.md`; event contracts: `contracts/README.md` |
+| CI/CD, environments, pipeline settings | `documents/devops/CICD.md`, `documents/devops/pipeline-settings-checklist.md` |
 | Board, metrics collector, charts | `documents/planning/project-monitoring.md` |
 | Product backlog (epics, stories, MoSCoW) | `documents/05-product-backlog.md` |
 | Issue drafts + ownership + publishing steps | `documents/backlog/README.md` (+ `epics/`, `tasks/`) |
@@ -40,9 +46,46 @@ Mirrored for every agent harness: canonical `.agents/skills/labdsof-workflow/SKI
 
 ## Pull requests and reviews
 
-- Follow the PR template: Problem and outcome / Traceability / Change / Verification / Checklist / Deployment and recovery.
+- Follow the PR template: Problem and outcome / Traceability / Change / Verification / Preview (frontend only) / Checklist / Deployment and recovery.
 - `Closes #N` **only** when a real GitHub issue exists and the PR completes it; otherwise reference with `Refs #N`. Also cite the local backlog ID.
 - Request review from another member; resolve comments before merge. Squash merges preferred, preserving item reference and authorship. Delete merged branches when safe.
+- **Merging to `main`** (branch ruleset): `ci-required` passes, at least one approval by someone other than the last pusher, and every review thread resolved. A new push dismisses earlier approvals. A branch that carries someone else's commits (a merge of another PR, say) needs an approval from someone outside them too (#148). No force-push or deletion of `main`.
+- **Frontend work shows media.** Any issue or PR with frontend work (`frontend` label, or changes to UI screens or components) shows screenshots, GIFs or short videos of the work in its "Preview (frontend only)" section. An issue shows the mockup or current state; a PR shows the result.
+  - **A caption per screen or flow.** One opening line says where the media was taken: the commit, and mock adapters or the local stack. Then each screen or flow gets a bold caption with its media under it, full width (`![alt text](url)`); a table squeezes tall screens until they cannot be read. A flow's GIF goes first. Several images of one step share a caption. A changed screen gets two captions, "before" and "after".
+  - **Worth adding when it helps:** a GIF of the main flow, one screen at phone width (390 px), and one in the dark theme.
+  - **Upload, never commit.** Attach the media in the GitHub issue or PR body: never committed or hosted elsewhere, gists included. The repository is public, and an uploaded file stays reachable from its URL even after it is removed from the body.
+  - **Demo data and a demo account only.** No real participant data, and no real person's name or email in the signed-in header, which is the easiest leak in a screenshot.
+  - **A video's URL alone on its own line.** GitHub shows the player for an `.mp4` only then, so put it under its caption with a blank line between them, never in `![]()`.
+  - **Taking the media.** A screenshot taller than the browser window gets the app's sticky top bar stamped over it: use a window tall enough that nothing scrolls. Mock adapters (`npm run dev` in `services/client`, demo personas) are the easiest way. The local stack has no RabbitMQ yet, so Dispatch does not hear of issues from Issue: a flow across the two needs Dispatch's projection filled by hand on a local database, and the opening line says so.
+  - **Agents upload only through the person's own browser.** GitHub has no API for these uploads. With a browser tool connected (for example Claude in Chrome) and the person signed in to GitHub, an agent may attach the files in the body's own editor:
+    - It first opens every file and checks for real names, emails, addresses or secrets.
+    - It uploads only once the person has agreed which file goes under which caption: an upload is public at its URL as soon as it finishes, even if the edit is never saved.
+    - It shows the final section and saves only after the person's OK, then reloads and confirms that every image renders.
+    - It stops when GitHub asks for sign-in or 2FA, or the editor or the tab behaves unexpectedly.
+
+    Without a browser, the agent writes `TODO: media` under each caption, saves its screenshots outside the repository and says where, and says that a person must add the media before review. It never invents an attachment link.
+
+  Example:
+
+  ```markdown
+  Screenshots of this PR's screens, for the record. Taken on `56eb958` with mock adapters. Synthetic data only.
+
+  **Flow: open an issue with a suggestion, fill it in, add a reason**
+  ![Triage from the suggestion](https://github.com/user-attachments/assets/...)
+
+  **Report form, before**
+  ![Report form before the change](https://github.com/user-attachments/assets/...)
+
+  **Report form, after**
+  ![Report form after the change](https://github.com/user-attachments/assets/...)
+
+  **Issue list, phone width (390 px)**
+  ![Issue list on a phone](https://github.com/user-attachments/assets/...)
+
+  **Triage flow (video)**
+
+  https://github.com/user-attachments/assets/...
+  ```
 - Documentation-only PRs: review content, sources and links; **do not claim code tests were run**. Never mark external configuration as active without evidence.
 - Recover merged mistakes by a revert PR (not by rewriting history).
 
@@ -51,7 +94,7 @@ Mirrored for every agent harness: canonical `.agents/skills/labdsof-workflow/SKI
 - Hierarchy: **epic (`EP-XX`) → parent task (`DISC-0x`, `EN-01`, `AI-01`) → delivery task (`DISC-02-01`)**. AI-01 is a direct task under EP-02. Use native GitHub sub-issues in both directions. IDs are stable local identifiers kept in titles: `[DISC-02-01] Verify competitor and alternative sources`.
 - Status flow: Backlog → Refinement → Ready → In progress → In review → Done. `Blocked` is a flag with reason/dependency/next action. DoR gates Ready; DoD gates Done. Do not select items that fail the DoR as commitments.
 - Drafts live in `documents/backlog/{epics,tasks}/` with a publication field. Publishing steps (README §"Publishing to GitHub"): confirm scope/owner/reviewer/estimate with the team → create epic issues first, then parent tasks, then delivery tasks → convert relative links to repo/commit permalinks → add two-way parent/child links → record the issue URL and mark Published. After publication, GitHub Issues/Projects own live status.
-- Never assume which drafts are already published: query GitHub (`gh issue list --repo Phenriquerafael/LABDSOF_G9A --state all --limit 200`) and match the `[ID]` in titles before creating an issue, to avoid duplicates. Board: personal project 9, `https://github.com/users/Phenriquerafael/projects/9`.
+- Never assume which drafts are already published: query GitHub (`gh issue list --repo LABSOFT-G9/LABDSOF_G9A --state all --limit 200`) and match the `[ID]` in titles before creating an issue, to avoid duplicates. Board: personal project 9, `https://github.com/users/Phenriquerafael/projects/9`.
 - Labels on GitHub: `Epic`, `Story`, `Task`, `Sub-Task`, `product`, `backend`, `ai`, `devops`, `security`, `frontend`, `documentation`, `bug`, `blocked`, `needs:decision`. Milestones: `Sprint A` (due 2026-11-01), `Sprint B` (2026-12-06), `Sprint C` (2027-01-03); windows: A = 10–31 Oct 2026, B = 1 Nov–5 Dec 2026, C = 6 Dec–3 Jan 2027. The `type:*`/`area:*`/`priority:*` scheme in `issue-management.md` is proposed, not fully applied remotely — check actual labels before creating issues.
 - Issue reality rules: docs status ≠ execution; leave acceptance boxes unchecked until evidence is reviewed; attach existing commits/PRs as evidence instead of fabricating prior planning.
 
@@ -64,16 +107,29 @@ Mirrored for every agent harness: canonical `.agents/skills/labdsof-workflow/SKI
 ## Useful commands
 
 ```bash
-gh issue list --repo Phenriquerafael/LABDSOF_G9A --state all --limit 200   # live list of published issues
-gh issue create --repo Phenriquerafael/LABDSOF_G9A --title "[DISC-02-03] ..." --body-file draft.md --label Task --milestone "Sprint A"
-gh pr create --repo Phenriquerafael/LABDSOF_G9A --title "DISC-02-01: ..."   # PR template auto-fills body
+gh issue list --repo LABSOFT-G9/LABDSOF_G9A --state all --limit 200   # live list of published issues
+gh issue create --repo LABSOFT-G9/LABDSOF_G9A --title "[DISC-02-03] ..." --body-file draft.md --label Task --milestone "Sprint A"
+gh pr create --repo LABSOFT-G9/LABDSOF_G9A --title "DISC-02-01: ..."   # PR template auto-fills body
 gh pr review <n> --comment|--approve|--request-changes   # never on your own PR
 # Link a sub-issue (child's numeric database id):
-gh api repos/Phenriquerafael/LABDSOF_G9A/issues/<child> --jq .id
-gh api repos/Phenriquerafael/LABDSOF_G9A/issues/<parent>/sub_issues -f sub_issue_id=<id>
+gh api repos/LABSOFT-G9/LABDSOF_G9A/issues/<child> --jq .id
+gh api repos/LABSOFT-G9/LABDSOF_G9A/issues/<parent>/sub_issues -f sub_issue_id=<id>
+gh pr checks <n>                              # ci-required and the per-service jobs of a PR
 ```
 
-If `gh issue view`, `gh pr view` or `gh pr edit` fails with `GraphQL: Projects (classic) is being deprecated … (repository.issue.projectCards)` (seen with some `gh` versions), update `gh` or fall back to REST: `gh api repos/Phenriquerafael/LABDSOF_G9A/issues/<n>`, `gh api -X PATCH repos/Phenriquerafael/LABDSOF_G9A/pulls/<n> -F body=@body.md`.
+Reading the board (project 9) needs a token with the `read:project` scope: `gh auth refresh -s read:project`.
+
+Code checks, the same ones CI runs (`.github/actions/build-test/action.yml`), from the service's folder:
+
+```bash
+npm ci && npm run verify          # services/client: types, lint, format, Vitest, build
+mvn --batch-mode verify           # Java services: unit, ArchUnit and integration tests (Testcontainers needs Docker)
+pip install -r requirements.txt -r requirements-dev.txt pytest && python -m pytest   # services/ai-triage
+scripts/check-contracts.sh        # from the repo root: proto and AsyncAPI agree
+docker compose -f compose.yaml -f compose.local.yaml up --build   # local stack, after copying .env.example to .env
+```
+
+If `gh issue view`, `gh pr view` or `gh pr edit` fails with `GraphQL: Projects (classic) is being deprecated … (repository.issue.projectCards)` (seen with some `gh` versions), update `gh` or fall back to REST: `gh api repos/LABSOFT-G9/LABDSOF_G9A/issues/<n>`, `gh api -X PATCH repos/LABSOFT-G9/LABDSOF_G9A/pulls/<n> -F body=@body.md`.
 
 ## Automation and pitfalls
 

@@ -14,12 +14,15 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
+import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppIssuesIndexRouteImport } from './routes/_app/issues.index'
 import { Route as AppIssuesIssueIdRouteImport } from './routes/_app/issues.$issueId'
 import { Route as AppReportsIndexRouteImport } from './routes/_app/reports.index'
 import { Route as AppReportsReportIdRouteImport } from './routes/_app/reports.$reportId'
 import { Route as AppReportsNewRouteImport } from './routes/_app/reports.new'
+import { Route as AppRequestsIndexRouteImport } from './routes/_app/requests.index'
+import { Route as AppRequestsInterventionIdRouteImport } from './routes/_app/requests.$interventionId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -43,6 +46,11 @@ const AppAdminRoute = AppAdminRouteImport.update({
 const AppDashboardRoute = AppDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppNotificationsRoute = AppNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
@@ -75,30 +83,47 @@ const AppReportsNewRoute = AppReportsNewRouteImport.update({
   path: '/reports/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppRequestsIndexRoute = AppRequestsIndexRouteImport.update({
+  id: '/requests/',
+  path: '/requests/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRequestsInterventionIdRoute =
+  AppRequestsInterventionIdRouteImport.update({
+    id: '/requests/$interventionId',
+    path: '/requests/$interventionId',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/admin': typeof AppAdminRoute
   '/dashboard': typeof AppDashboardRoute
+  '/notifications': typeof AppNotificationsRoute
   '/settings': typeof AppSettingsRoute
   '/issues/$issueId': typeof AppIssuesIssueIdRoute
   '/reports/$reportId': typeof AppReportsReportIdRoute
   '/reports/new': typeof AppReportsNewRoute
+  '/requests/$interventionId': typeof AppRequestsInterventionIdRoute
   '/issues/': typeof AppIssuesIndexRoute
   '/reports/': typeof AppReportsIndexRoute
+  '/requests/': typeof AppRequestsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/admin': typeof AppAdminRoute
   '/dashboard': typeof AppDashboardRoute
+  '/notifications': typeof AppNotificationsRoute
   '/settings': typeof AppSettingsRoute
   '/issues/$issueId': typeof AppIssuesIssueIdRoute
   '/reports/$reportId': typeof AppReportsReportIdRoute
   '/reports/new': typeof AppReportsNewRoute
+  '/requests/$interventionId': typeof AppRequestsInterventionIdRoute
   '/issues': typeof AppIssuesIndexRoute
   '/reports': typeof AppReportsIndexRoute
+  '/requests': typeof AppRequestsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -107,12 +132,15 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_app/admin': typeof AppAdminRoute
   '/_app/dashboard': typeof AppDashboardRoute
+  '/_app/notifications': typeof AppNotificationsRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/issues/$issueId': typeof AppIssuesIssueIdRoute
   '/_app/reports/$reportId': typeof AppReportsReportIdRoute
   '/_app/reports/new': typeof AppReportsNewRoute
+  '/_app/requests/$interventionId': typeof AppRequestsInterventionIdRoute
   '/_app/issues/': typeof AppIssuesIndexRoute
   '/_app/reports/': typeof AppReportsIndexRoute
+  '/_app/requests/': typeof AppRequestsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -121,24 +149,30 @@ export interface FileRouteTypes {
     | '/login'
     | '/admin'
     | '/dashboard'
+    | '/notifications'
     | '/settings'
     | '/issues/$issueId'
     | '/reports/$reportId'
     | '/reports/new'
+    | '/requests/$interventionId'
     | '/issues/'
     | '/reports/'
+    | '/requests/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/login'
     | '/admin'
     | '/dashboard'
+    | '/notifications'
     | '/settings'
     | '/issues/$issueId'
     | '/reports/$reportId'
     | '/reports/new'
+    | '/requests/$interventionId'
     | '/issues'
     | '/reports'
+    | '/requests'
   id:
     | '__root__'
     | '/'
@@ -146,12 +180,15 @@ export interface FileRouteTypes {
     | '/login'
     | '/_app/admin'
     | '/_app/dashboard'
+    | '/_app/notifications'
     | '/_app/settings'
     | '/_app/issues/$issueId'
     | '/_app/reports/$reportId'
     | '/_app/reports/new'
+    | '/_app/requests/$interventionId'
     | '/_app/issues/'
     | '/_app/reports/'
+    | '/_app/requests/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -197,6 +234,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDashboardRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/notifications': {
+      id: '/_app/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AppNotificationsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings': {
       id: '/_app/settings'
       path: '/settings'
@@ -239,29 +283,49 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppReportsNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/requests/': {
+      id: '/_app/requests/'
+      path: '/requests'
+      fullPath: '/requests/'
+      preLoaderRoute: typeof AppRequestsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/requests/$interventionId': {
+      id: '/_app/requests/$interventionId'
+      path: '/requests/$interventionId'
+      fullPath: '/requests/$interventionId'
+      preLoaderRoute: typeof AppRequestsInterventionIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
   AppAdminRoute: typeof AppAdminRoute
   AppDashboardRoute: typeof AppDashboardRoute
+  AppNotificationsRoute: typeof AppNotificationsRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIssuesIssueIdRoute: typeof AppIssuesIssueIdRoute
   AppReportsReportIdRoute: typeof AppReportsReportIdRoute
   AppReportsNewRoute: typeof AppReportsNewRoute
+  AppRequestsInterventionIdRoute: typeof AppRequestsInterventionIdRoute
   AppIssuesIndexRoute: typeof AppIssuesIndexRoute
   AppReportsIndexRoute: typeof AppReportsIndexRoute
+  AppRequestsIndexRoute: typeof AppRequestsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppAdminRoute: AppAdminRoute,
   AppDashboardRoute: AppDashboardRoute,
+  AppNotificationsRoute: AppNotificationsRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIssuesIssueIdRoute: AppIssuesIssueIdRoute,
   AppReportsReportIdRoute: AppReportsReportIdRoute,
   AppReportsNewRoute: AppReportsNewRoute,
+  AppRequestsInterventionIdRoute: AppRequestsInterventionIdRoute,
   AppIssuesIndexRoute: AppIssuesIndexRoute,
   AppReportsIndexRoute: AppReportsIndexRoute,
+  AppRequestsIndexRoute: AppRequestsIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

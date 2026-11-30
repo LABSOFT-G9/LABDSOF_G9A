@@ -9,14 +9,18 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
+import pt.isep.bmc.dispatch.application.port.out.BookingRepository;
+import pt.isep.bmc.dispatch.application.port.out.CompletionReportRepository;
 import pt.isep.bmc.dispatch.application.port.out.ContractorCatalogue;
 import pt.isep.bmc.dispatch.application.port.out.DuplicateIdempotencyKeyException;
 import pt.isep.bmc.dispatch.application.port.out.DuplicateProjectionRowException;
+import pt.isep.bmc.dispatch.application.port.out.EventOutbox;
 import pt.isep.bmc.dispatch.application.port.out.IdGenerator;
 import pt.isep.bmc.dispatch.application.port.out.IdempotencyRecord;
 import pt.isep.bmc.dispatch.application.port.out.IdempotencyScope;
@@ -24,10 +28,16 @@ import pt.isep.bmc.dispatch.application.port.out.IdempotencyStore;
 import pt.isep.bmc.dispatch.application.port.out.InterventionRepository;
 import pt.isep.bmc.dispatch.application.port.out.IssueProjectionRepository;
 import pt.isep.bmc.dispatch.application.port.out.MembershipProjectionRepository;
+import pt.isep.bmc.dispatch.application.port.out.OutboxEvent;
 import pt.isep.bmc.dispatch.application.port.out.TransactionConflictException;
 import pt.isep.bmc.dispatch.application.port.out.TransactionRunner;
+import pt.isep.bmc.dispatch.domain.booking.Booking;
+import pt.isep.bmc.dispatch.domain.booking.BookingAction;
+import pt.isep.bmc.dispatch.domain.booking.BookingId;
 import pt.isep.bmc.dispatch.domain.contractor.Contractor;
 import pt.isep.bmc.dispatch.domain.contractor.ContractorId;
+import pt.isep.bmc.dispatch.domain.intervention.CompletionReport;
+import pt.isep.bmc.dispatch.domain.intervention.ContractorResponse;
 import pt.isep.bmc.dispatch.domain.intervention.Intervention;
 import pt.isep.bmc.dispatch.domain.intervention.InterventionId;
 import pt.isep.bmc.dispatch.domain.intervention.ProposalVersion;
@@ -45,13 +55,20 @@ import pt.isep.bmc.dispatch.domain.shared.UserId;
  * cover them against MySQL.
  */
 public final class InMemoryPorts implements TransactionRunner, IssueProjectionRepository,
-        MembershipProjectionRepository, ContractorCatalogue, InterventionRepository, IdempotencyStore, IdGenerator {
+        MembershipProjectionRepository, ContractorCatalogue, InterventionRepository, EventOutbox, IdempotencyStore,
+        IdGenerator, BookingRepository, CompletionReportRepository {
 
     public final Map<IssueId, ProjectedIssue> issues = new HashMap<>();
     public final Map<MembershipId, ProjectedMembership> memberships = new HashMap<>();
     public final Map<ContractorId, Contractor> contractors = new HashMap<>();
     public final Map<InterventionId, Intervention> interventions = new HashMap<>();
     public final List<ProposalVersion> proposals = new ArrayList<>();
+    public final List<ContractorResponse> responses = new ArrayList<>();
+    public final List<OutboxEvent> outbox = new ArrayList<>();
+    public final Map<BookingId, Booking> bookings = new LinkedHashMap<>();
+    public final List<String> calls = new ArrayList<>();
+    public final Map<ContractorId, String> calendarRefs = new HashMap<>();
+    public final List<CompletionReport> completions = new ArrayList<>();
     public final Map<IdempotencyScope, IdempotencyRecord> keys = new HashMap<>();
     /** When set, the next record() acts as if a concurrent transaction committed this record first. */
     public Runnable beforeNextRecord;
@@ -122,6 +139,13 @@ public final class InMemoryPorts implements TransactionRunner, IssueProjectionRe
     }
 
     @Override
+    public Map<IssueId, ProjectedIssue> findAll(java.util.Collection<IssueId> ids) {
+        Map<IssueId, ProjectedIssue> found = new HashMap<>();
+        ids.forEach(id -> find(id).ifPresent(issue -> found.put(id, issue)));
+        return found;
+    }
+
+    @Override
     public Optional<ProjectedIssue> findForUpdate(IssueId id) {
         return find(id);
     }
@@ -178,13 +202,92 @@ public final class InMemoryPorts implements TransactionRunner, IssueProjectionRe
         return contractors.values().stream().filter(c -> c.coverage().contains(building)).toList();
     }
 
+    @Override
+    public Optional<String> findCalendarRef(ContractorId id) {
+        return Optional.ofNullable(calendarRefs.get(id));
+    }
+
+    // Completion reports
+
+    @Override
+    public void add(CompletionReport report) {
+        completions.add(report);
+        journal(() -> completions.remove(report));
+    }
+
+    @Override
+    public Optional<CompletionReport> findLatest(InterventionId interventionId) {
+        return completions.stream().filter(r -> r.interventionId().equals(interventionId))
+                .max(Comparator.comparingInt(CompletionReport::number));
+    }
+
+    @Override
+    public void recordRework(CompletionReport report) {
+        CompletionReport previous = completions.stream()
+                .filter(r -> r.interventionId().equals(report.interventionId()) && r.number() == report.number())
+                .findFirst().orElseThrow();
+        if (previous.rework().isPresent()) {
+            throw new IllegalStateException("a report is sent back once");
+        }
+        int index = completions.indexOf(previous);
+        completions.set(index, report);
+        journal(() -> completions.set(completions.indexOf(report), previous));
+    }
+
+    // Bookings
+
+    @Override
+    public void add(Booking booking) {
+        if (bookings.values().stream().anyMatch(b -> b.isActive() && booking.isActive()
+                && b.interventionId().equals(booking.interventionId()))) {
+            throw new IllegalStateException("an intervention has one active booking");
+        }
+        put(bookings, booking.id(), booking);
+    }
+
+    @Override
+    public Optional<Booking> find(BookingId id) {
+        return Optional.ofNullable(bookings.get(id));
+    }
+
+    @Override
+    public Optional<Booking> findForUpdate(BookingId id) {
+        return find(id);
+    }
+
+    @Override
+    public Optional<Booking> findLatestForUpdate(InterventionId interventionId) {
+        return bookings.values().stream().filter(b -> b.interventionId().equals(interventionId))
+                .reduce((first, second) -> second);
+    }
+
+    @Override
+    public void update(Booking booking) {
+        Booking previous = bookings.get(booking.id());
+        if (previous == null || previous.version() != booking.version() - 1) {
+            throw new IllegalStateException("booking changed since it was read");
+        }
+        put(bookings, booking.id(), booking);
+    }
+
+    @Override
+    public Optional<Booking> lockNextDue(Instant now) {
+        return bookings.values().stream()
+                .filter(b -> b.nextAttemptAt().filter(due -> !due.isAfter(now)).isPresent())
+                .min(Comparator.comparing((Booking b) -> b.nextAttemptAt().orElseThrow()));
+    }
+
+    @Override
+    public void logCall(BookingId id, BookingAction action, String outcome, Instant at) {
+        calls.add(action.value() + ":" + outcome);
+    }
+
     // Interventions
 
     @Override
     public void add(Intervention intervention, ProposalVersion firstProposal) {
         put(interventions, intervention.id(), intervention);
-        proposals.add(firstProposal);
-        journal(() -> proposals.remove(firstProposal));
+        addProposal(firstProposal);
     }
 
     @Override
@@ -211,6 +314,61 @@ public final class InMemoryPorts implements TransactionRunner, IssueProjectionRe
             throw new IllegalStateException("intervention to update does not exist");
         }
         put(interventions, intervention.id(), intervention);
+    }
+
+    @Override
+    public Optional<ProposalVersion> findProposal(InterventionId id, int number) {
+        return proposals.stream().filter(p -> p.interventionId().equals(id) && p.number() == number).findFirst();
+    }
+
+    @Override
+    public Optional<ProposalVersion> findProposalForUpdate(InterventionId id, int number) {
+        return findProposal(id, number);
+    }
+
+    @Override
+    public Optional<ProposalVersion> findProposalCreatedAt(InterventionId id, long interventionVersion) {
+        return proposals.stream()
+                .filter(p -> p.interventionId().equals(id) && p.interventionVersion() == interventionVersion)
+                .findFirst();
+    }
+
+    @Override
+    public void addProposal(ProposalVersion proposal) {
+        if (findProposal(proposal.interventionId(), proposal.number()).isPresent()) {
+            throw new IllegalStateException("proposal version already exists");
+        }
+        proposals.add(proposal);
+        journal(() -> proposals.remove(proposal));
+    }
+
+    @Override
+    public void recordApproval(ProposalVersion approved) {
+        ProposalVersion previous = findProposal(approved.interventionId(), approved.number()).orElseThrow();
+        if (previous.approval().isPresent()) {
+            throw new IllegalStateException("proposal version already approved");
+        }
+        int index = proposals.indexOf(previous);
+        proposals.set(index, approved);
+        journal(() -> proposals.set(proposals.indexOf(approved), previous));
+    }
+
+    @Override
+    public void addResponse(ContractorResponse response) {
+        if (responses.stream().anyMatch(r -> r.interventionId().equals(response.interventionId())
+                && r.proposalVersion() == response.proposalVersion())) {
+            throw new IllegalStateException("version already answered");
+        }
+        responses.add(response);
+        journal(() -> responses.remove(response));
+    }
+
+    // Outbox
+
+    @Override
+    public void append(OutboxEvent event) {
+        outbox.add(event);
+        journal(() -> outbox.remove(event));
     }
 
     // Idempotency keys
