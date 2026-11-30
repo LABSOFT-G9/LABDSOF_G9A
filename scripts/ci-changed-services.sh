@@ -6,7 +6,8 @@
 # Prints GitHub Actions outputs, one per line:
 #   list=<JSON array>   the entries of .github/services.json whose folder, or a
 #                       folder listed in their `also` (shared code they build
-#                       with, such as platform/), changed
+#                       or test with, such as platform/ and infra/rabbitmq/),
+#                       changed
 #   platform=true|false whether the messaging starter (platform/) must be tested
 #   sign_in=true|false  whether the sign-in end-to-end test must run
 #   reason=<text>       why, for the job log
@@ -39,7 +40,7 @@ if grep -qE "$shared" <<<"$changed"; then
 fi
 
 # A service is selected when a file under its folder, or under a folder it
-# builds with (`also`), changed.
+# builds or tests with (`also`), changed.
 list="$(jq -c --arg changed "$changed" '
   ($changed | split("\n") | map(select(. != ""))) as $files
   | map(select(([.dir + "/"] + (.also // [])) as $prefixes
