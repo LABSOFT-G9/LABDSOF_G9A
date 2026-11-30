@@ -157,7 +157,7 @@ test('a verdict or comment whose membership is unknown is reported, not binding'
   const base = { checks: { state: 'passing', failed: [] }, requestedReviewers: [], unanswered: [] };
   assert.deepEqual(waitingOn({ ...base, lastMine: '',
     reviews: [{ user: 'someone', state: 'CHANGES_REQUESTED', commit: 'abc1234', at: '2026-11-30T10:00:00Z', outsider: null }] }),
-  ['review']);
+  ['check: someone (changes requested, membership unknown)']);
   assert.deepEqual(waitingOn({ ...base, reviews: [{ user: 'someone', state: 'APPROVED', outsider: null }] }), ['review']);
   assert.deepEqual(waitingOn({ ...base, unanswered: [{ kind: 'comment', outsider: null }] }), ['review']);
   assert.deepEqual(latestReviews([{ user: user('x'), state: 'APPROVED', author_association: 'CONTRIBUTOR', commit_id: 'a', submitted_at: 'z' }], false)[0].outsider, null);

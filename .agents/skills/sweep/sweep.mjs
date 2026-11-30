@@ -274,6 +274,9 @@ export function waitingOn(pr) {
       you.push(`you: re-request ${r.user} (approval dismissed)`);
     }
   }
+  for (const r of pr.reviews || []) {
+    if (r.outsider === null && r.state === 'CHANGES_REQUESTED') others.push(`check: ${r.user} (changes requested, membership unknown)`);
+  }
   if (you.length) return you;
   if (pr.checks?.state === 'pending') others.push('CI');
   const named = new Set(others.map((o) => o.split(' ')[1]));
