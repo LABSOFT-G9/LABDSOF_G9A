@@ -34,7 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
  * design 4.4). Routing key {@code issue.<eventType>}.
  *
  * <p>The publisher that sends pending rows to {@code bmc.events} with publisher
- * confirms belongs to the shared messaging starter of EN-02-02 (#78). The
+ * confirms is the shared messaging starter's (EN-02-02, #78). The
  * {@code data} layout follows technical design 4.4 and will be aligned with the
  * {@code .proto} schemas when {@code contracts/proto} exists. Payloads are never
  * logged: {@code TriageRequested} carries report text.

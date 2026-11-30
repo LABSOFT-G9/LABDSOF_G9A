@@ -17,7 +17,7 @@ import pt.isep.bmc.dispatch.support.TestTokens;
 /**
  * BMC_SEED_SYNTHETIC=true loads the synthetic catalogue and the temporary
  * projection stand-in through Flyway, on a fresh database: the local stack
- * answers US-06 before RabbitMQ is wired.
+ * answers US-06 even before Issue's events have arrived.
  */
 class SyntheticSeedIT {
 
