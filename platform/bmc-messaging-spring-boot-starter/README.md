@@ -2,7 +2,7 @@
 
 Shared messaging code of the BMC Spring services ([ADR-003](../../documents/adr/ADR-003-asynchronous-messaging-rabbitmq.md), [technical design 5](../../documents/07-technical-design.md#5-asynchronous-workflow-and-consistency)): the outbox publisher, the idempotent consumer and the CloudEvents envelope. It holds no domain types. The payload schemas are in [`contracts/proto`](../../contracts).
 
-No service depends on it yet. Wiring it into Issue, and RabbitMQ in the stack, are the next part of EN-02-02 (#78).
+Issue, Dispatch and Notification use it (EN-02-02, #78): each has its two tables, its `EventHandler` beans and its settings, and connects to the stack's RabbitMQ (`infra/rabbitmq`) as its own broker user. Each service's `MessagingIT` runs against that image.
 
 ## What it does
 
@@ -116,7 +116,7 @@ Observed with RabbitMQ 4.4.1 and MySQL 8.4 in `mvn verify`; these are spike resu
 
 ## Limits
 
-- **Broker permissions are not tested.** The tests use the broker's administrator. Whether a service user without configure permission can consume from a deployment-declared queue is still to check (ADR-003, "Verification").
+- **Broker permissions are tested in the services, not here.** These tests use the broker's administrator. The services' `MessagingIT` connect as their own users from `infra/rabbitmq`, without configure permission, and consume from the queues the definitions declare; a publish under another producer's prefix is refused (ADR-003, "Verification").
 - **Replay keeps the routing key.** The consumer compares the envelope's `source.type` with the routing key of the delivery. A replay from a dead-letter queue must publish with the original routing key, or the message is rejected again.
 - **Order is per instance.** Rows are locked with `FOR UPDATE SKIP LOCKED`, so two instances never send the same row together, but with two instances the order across batches is not kept. That is acceptable because consumers apply events by aggregate version, not by arrival order (technical design 3.3).
 - **Row locks are held while waiting for confirms.** A pass keeps its database transaction, and the locks on its pending rows, open until every confirm of the batch has arrived or one has failed. With a slow broker that is up to `outbox.batch-size` times `outbox.confirm-timeout`. Only pending outbox rows are locked, so the service's own writes are not blocked, but do not combine a large batch with a long timeout.
