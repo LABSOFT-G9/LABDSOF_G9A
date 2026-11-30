@@ -207,6 +207,8 @@ test('linkedIssues separates closing keywords from references', () => {
   assert.deepEqual(linkedIssues('US-09-02, Closes #106. Also Refs #110 and fixes #7; refs #106'),
     { closes: [106, 7], refs: [110] });
   assert.deepEqual(linkedIssues(null), { closes: [], refs: [] });
+  assert.deepEqual(linkedIssues('US-10-01, Refs #2. Not `Closes #91`: the inbox is not all of it.\n```\nCloses #7\n```'),
+    { closes: [], refs: [2] }, 'text in code spans and fences is quoted, not meant');
 });
 
 test('waitingOn: an approval is news, and an answered change request waits on the reviewer', () => {
@@ -233,7 +235,7 @@ test('waitingOn: an approval is news, and an answered change request waits on th
     ['review'], 'an outsider\'s approval does not make a PR ready to merge');
   assert.deepEqual(waitingOn({ ...base, head: 'beef123', lastMine: '',
     reviews: [{ user: 'pedro', state: 'CHANGES_REQUESTED', commit: 'abc1234', at: '2026-11-30T10:00:00Z' }] }),
-  ['re-review: pedro (changes requested on abc1234; head is beef123)'], 'a push answers a change request');
+  ['you: changes requested by pedro'], 'a push alone does not answer a change request: a reply does');
 });
 
 // --- candidates for a quiet sweep -------------------------------------------
@@ -447,12 +449,17 @@ test('online: your PR, a review request and an unanswered mention, through a tok
     ['search/issues?q=' + encodeURIComponent('org:LABSOFT-G9 is:pr is:open review-requested:ana'), { items: [
       { number: 11, title: 'Newer', user: user('rui'), html_url: 'u11', created_at: '2026-11-30T08:00:00Z', repository_url: `https://api.github.com/repos/${REPO}` },
       { number: 10, title: 'Older', user: user('rui'), html_url: 'u10', created_at: '2026-11-29T08:00:00Z', repository_url: `https://api.github.com/repos/${REPO}` },
+      { number: 12, title: 'From a fork', user: user('stranger'), author_association: 'NONE', html_url: 'u12', created_at: '2026-11-30T09:00:00Z', repository_url: `https://api.github.com/repos/${REPO}` },
     ] }],
     ['search/issues?q=' + encodeURIComponent('org:LABSOFT-G9 is:open mentions:ana'), { items: [
       { number: 3, title: 'Question', user: user('rui'), body: '@ana?', html_url: 'u3', created_at: '2026-11-30T07:00:00Z', repository_url: `https://api.github.com/repos/${REPO}` },
+      { number: 4, title: 'PR question', user: user('rui'), body: '@ana, ok?', html_url: 'u4', created_at: '2026-11-30T07:00:00Z', pull_request: {}, repository_url: `https://api.github.com/repos/${REPO}` },
     ] }],
     ['search/issues?q=' + encodeURIComponent('org:LABSOFT-G9 is:open assignee:ana'), { items: [] }],
-    [`repos/${REPO}/pulls/9/reviews`, [{ user: user('pedro'), state: 'CHANGES_REQUESTED', commit_id: 'abcdef1', submitted_at: '2026-11-30T11:00:00Z', body: 'Fix it', html_url: 'r1' }]],
+    [`repos/${REPO}/pulls/9/reviews`, [{ user: user('pedro'), state: 'CHANGES_REQUESTED', commit_id: 'aaaaaaa', submitted_at: '2026-11-30T11:00:00Z', body: 'Fix it', html_url: 'r1' }]],
+    [`repos/${REPO}/pulls/4/reviews`, [{ user: user('ana'), state: 'COMMENTED', commit_id: 'c', submitted_at: '2026-11-30T08:00:00Z', body: 'Answered in my review', html_url: 'r4', author_association: 'MEMBER' }]],
+    [`repos/${REPO}/pulls/4/comments`, []],
+    [`repos/${REPO}/issues/4/comments`, []],
     [`repos/${REPO}/pulls/9/comments`, []],
     [`repos/${REPO}/pulls/19/reviews`, [{ user: user('pedro'), state: 'CHANGES_REQUESTED', commit_id: 'fedcba9', submitted_at: '2026-11-30T11:00:00Z', body: 'Fix it', html_url: 'r2', author_association: 'MEMBER' }]],
     [`repos/${REPO}/pulls/19/comments`, [
@@ -467,6 +474,7 @@ test('online: your PR, a review request and an unanswered mention, through a tok
     [`repos/${REPO}/issues/3/comments`, []],
     [`repos/${REPO}/issues/10/events`, [{ event: 'review_requested', requested_reviewer: user('ana'), created_at: '2026-11-29T09:00:00Z' }]],
     [`repos/${REPO}/issues/11/events`, []],
+    [`repos/${REPO}/issues/12/events`, []],
     [`repos/${REPO}/commits/abcdef1234/check-runs`, { check_runs: [{ name: 'build', status: 'completed', conclusion: 'success' }] }],
     [`repos/${REPO}/milestones`, [{ number: 2, title: 'Sprint B', due_on: '2026-12-06T00:00:00Z' }]],
     [`repos/${REPO}/pulls?state=open`, [{ number: 9, body: 'Closes #5. Refs #6' }]],
@@ -491,8 +499,9 @@ test('online: your PR, a review request and an unanswered mention, through a tok
   assert.equal(mine.conflicts, true);
   assert.deepEqual(mine.issues, { closes: [5], refs: [6] });
   assert.deepEqual(mine.waitingOn, ['you: conflicts with the base branch', 'you: unanswered comments', 'you: changes requested by pedro']);
-  assert.deepEqual(digest.reviewRequests.map((r) => r.number), [10, 11]);
-  assert.deepEqual(digest.mentions.map((m) => m.number), [3]);
+  assert.deepEqual(digest.reviewRequests.map((r) => [r.number, r.outsider]), [[10, false], [11, false], [12, true]]);
+  assert.match(renderMarkdown(digest), /From a fork by stranger \(author outside the team: do not check out or run it; ask the user\)/);
+  assert.deepEqual(digest.mentions.map((m) => m.number), [3], 'a review on the PR answers the mention there');
   assert.deepEqual(digest.notifications.map((n) => n.title), ['Question']);
   assert.ok(digest.gaps.some((g) => g.startsWith('#9 review threads')), 'a GraphQL failure is a gap');
   assert.equal(digest.candidates.sprint.title, 'Sprint B');
@@ -621,6 +630,10 @@ test('run reports a missing program instead of throwing, on any platform', async
   assert.deepEqual([node.ok, node.stdout], [true, 'hi']);
   const echoed = await run(process.execPath, ['-e', 'process.stdin.pipe(process.stdout)'], { input: 'piped' });
   assert.equal(echoed.stdout, 'piped');
+  // A character split between two chunks must survive.
+  const long = 'çã€'.repeat(60_000); // 7 bytes, so 64 KiB chunks split a character
+  const accents = await run(process.execPath, ['-e', "process.stdout.write('çã€'.repeat(60000))"]);
+  assert.equal(accents.stdout, long);
   // Input to a program that never starts must not crash the process with EPIPE.
   const noInput = await run('bmc-sweep-no-such-program', [], { input: 'protocol=https\n\n', timeoutMs: 5_000 });
   assert.equal(noInput.missing, true);

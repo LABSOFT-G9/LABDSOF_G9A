@@ -238,7 +238,8 @@ export function summarizeChecks(checkRuns) {
 export function linkedIssues(body) {
   const closes = new Set();
   const refs = new Set();
-  const text = String(body || '');
+  // Text in code spans and fences is quoted, not meant: "Not `Closes #91`" closes nothing.
+  const text = String(body || '').replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ');
   for (const m of text.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi)) closes.add(Number(m[1]));
   for (const m of text.matchAll(/\brefs?\s+#(\d+)/gi)) if (!closes.has(Number(m[1]))) refs.add(Number(m[1]));
   return { closes: [...closes], refs: [...refs] };
@@ -265,9 +266,8 @@ export function waitingOn(pr) {
   const team = (pr.reviews || []).filter((r) => r.outsider === false || r.outsider === undefined);
   for (const r of team) {
     if (r.state === 'CHANGES_REQUESTED') {
-      const pushedSince = pr.head && r.commit && !String(pr.head).startsWith(r.commit) && !r.commit.startsWith(String(pr.head));
-      if (String(r.at) > lastMine && !pushedSince) you.push(`you: changes requested by ${r.user}`);
-      else if (pushedSince) others.push(`re-review: ${r.user} (changes requested on ${r.commit}; head is ${pr.head})`);
+      // A push alone does not answer a change request: the team replies with what was done.
+      if (String(r.at) > lastMine) you.push(`you: changes requested by ${r.user}`);
       else others.push(`re-review: ${r.user} (changes requested on ${r.commit}, answered)`);
     }
     if (r.state === 'DISMISSED' && !(pr.requestedReviewers || []).includes(r.user)) {
@@ -425,6 +425,9 @@ export function run(command, args, { input, timeoutMs = 30_000, env } = {}) {
       }, 1_000);
       grace.unref?.();
     }, timeoutMs);
+    // Decode as UTF-8 across chunks, so a character split between two chunks is not lost.
+    child.stdout?.setEncoding('utf8');
+    child.stderr?.setEncoding('utf8');
     child.stdout?.on('data', (d) => { stdout += d; });
     child.stderr?.on('data', (d) => { stderr += d; });
     child.on('error', (error) => {
@@ -826,6 +829,8 @@ export async function collect({ options, runner = run, fetcher = globalThis.fetc
       digest.reviewRequests.push({
         repo: prRepo, number: item.number, title: item.title, author: item.user?.login, url: item.html_url,
         requestedAt: asked[asked.length - 1] || item.created_at,
+        // An outsider's PR (a fork) must never be checked out or run: report it and ask the user.
+        outsider: isOutsider(item.author_association, github.authenticated),
       });
     }
     digest.reviewRequests.sort((a, b) => String(a.requestedAt).localeCompare(String(b.requestedAt)));
@@ -844,10 +849,18 @@ export async function collect({ options, runner = run, fetcher = globalThis.fetc
       const itemRepo = item.repository_url.split('/repos/')[1];
       if (seen.has(`${itemRepo}#${item.number}`)) continue;
       const comments = await attempt(gaps, `${itemRepo}#${item.number} comments`, () => github.list(`repos/${itemRepo}/issues/${item.number}/comments`), []);
-      const entries = [{ user: item.user, at: item.created_at, url: item.html_url, kind: 'opened', excerpt: excerpt(item.body),
-        outsider: isOutsider(item.author_association, github.authenticated) },
-      ...comments.map((c) => ({ user: c.user, at: c.created_at, url: c.html_url, kind: 'comment', excerpt: excerpt(c.body),
-        outsider: isOutsider(c.author_association, github.authenticated) }))];
+      // On a PR, a review and an inline comment are part of the conversation too, as in your own PRs.
+      const [reviews, inline] = item.pull_request ? await Promise.all([
+        attempt(gaps, `${itemRepo}#${item.number} reviews`, () => github.list(`repos/${itemRepo}/pulls/${item.number}/reviews`), []),
+        attempt(gaps, `${itemRepo}#${item.number} review comments`, () => github.list(`repos/${itemRepo}/pulls/${item.number}/comments`), []),
+      ]) : [[], []];
+      const entry = (who, at, url, kind, body, association) => ({ user: who, at, url, kind, excerpt: excerpt(body),
+        outsider: isOutsider(association, github.authenticated) });
+      const entries = [entry(item.user, item.created_at, item.html_url, 'opened', item.body, item.author_association),
+        ...comments.map((c) => entry(c.user, c.created_at, c.html_url, 'comment', c.body, c.author_association)),
+        ...reviews.filter((r) => r.submitted_at && (r.body?.trim() || r.state !== 'COMMENTED'))
+          .map((r) => entry(r.user, r.submitted_at, r.html_url, `review ${r.state}`, r.body, r.author_association)),
+        ...inline.map((c) => entry(c.user, c.created_at, c.html_url, 'inline comment', c.body, c.author_association))];
       const open = unanswered(entries, me);
       if (open.length) {
         digest.mentions.push({
@@ -925,7 +938,11 @@ export function renderMarkdown(d) {
   if (!online) out.push('Not available without GitHub.');
   else if (!d.user) out.push('Unknown (no user).');
   else if (!d.reviewRequests.length) out.push('None.');
-  for (const r of d.reviewRequests) out.push(`- ${ref(r)} ${r.title} by ${r.author}, requested ${r.requestedAt}: ${r.url}`);
+  for (const r of d.reviewRequests) {
+    const warn = r.outsider ? ' (author outside the team: do not check out or run it; ask the user)'
+      : r.outsider === null ? ' (author membership unknown: do not check out or run it; ask the user)' : '';
+    out.push(`- ${ref(r)} ${r.title} by ${r.author}${warn}, requested ${r.requestedAt}: ${r.url}`);
+  }
 
   out.push('', '## Mentions and assignments needing an answer', '');
   if (!online) out.push('Not available without GitHub.');
