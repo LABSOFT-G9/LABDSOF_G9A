@@ -11,6 +11,7 @@ import pt.isep.bmc.issue.application.command.DecideTriageService;
 import pt.isep.bmc.issue.application.command.ImpactService;
 import pt.isep.bmc.issue.application.command.ApplyDispatchEventService;
 import pt.isep.bmc.issue.application.command.MembershipAnnouncementService;
+import pt.isep.bmc.issue.application.command.NotificationRequests;
 import pt.isep.bmc.issue.application.command.PublishSummaryService;
 import pt.isep.bmc.issue.application.command.PurgeExpiredIdempotencyKeysService;
 import pt.isep.bmc.issue.application.command.RecordTriageSuggestionService;
@@ -73,10 +74,22 @@ class UseCaseConfig {
             EventOutbox outbox,
             IdempotencyStore idempotency,
             IdGenerator ids,
+            NotificationRequests notifications,
             Clock clock) {
         return new SubmitReportService(
                 transactions, memberships, buildings, issues, reports, criticalSignals, criticalRules,
-                criticalCheckLog, outbox, idempotency, ids, clock);
+                criticalCheckLog, outbox, idempotency, ids, notifications, clock);
+    }
+
+    /** US-10-03: the {@code NotificationRequested} rows an event leads to, in the same transaction. */
+    @Bean
+    NotificationRequests notificationRequests(
+            MembershipRepository memberships,
+            ReportRepository reports,
+            SubscriptionRepository subscriptions,
+            EventOutbox outbox,
+            IdGenerator ids) {
+        return new NotificationRequests(memberships, reports, subscriptions, outbox, ids);
     }
 
     @Bean
@@ -118,9 +131,10 @@ class UseCaseConfig {
             EventOutbox outbox,
             IdempotencyStore idempotency,
             IdGenerator ids,
+            NotificationRequests notifications,
             Clock clock) {
-        return new DecideTriageService(
-                transactions, memberships, buildings, issues, reports, decisions, outbox, idempotency, ids, clock);
+        return new DecideTriageService(transactions, memberships, buildings, issues, reports, decisions, outbox,
+                idempotency, ids, notifications, clock);
     }
 
     /** US-09-02: resolving, cancelling and reopening an issue. */
@@ -151,9 +165,10 @@ class UseCaseConfig {
             DispatchEventLog dispatchEvents,
             EventOutbox outbox,
             IdGenerator ids,
+            NotificationRequests notifications,
             Clock clock) {
         return new ApplyDispatchEventService(transactions, buildings, issues, interventions, dispatchEvents, outbox,
-                ids, clock);
+                ids, notifications, clock);
     }
 
     @Bean
@@ -179,9 +194,10 @@ class UseCaseConfig {
             EventOutbox outbox,
             IdempotencyStore idempotency,
             IdGenerator ids,
+            NotificationRequests notifications,
             Clock clock) {
-        return new PublishSummaryService(
-                transactions, memberships, buildings, issues, reports, summaries, outbox, idempotency, ids, clock);
+        return new PublishSummaryService(transactions, memberships, buildings, issues, reports, summaries, outbox,
+                idempotency, ids, notifications, clock);
     }
 
     @Bean

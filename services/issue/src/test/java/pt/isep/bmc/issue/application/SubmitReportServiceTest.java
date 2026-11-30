@@ -2,6 +2,7 @@ package pt.isep.bmc.issue.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -60,7 +61,8 @@ class SubmitReportServiceTest {
     }
 
     SubmitReportService service(CriticalRules rules) {
-        return new SubmitReportService(ports, ports, ports, ports, ports, ports, rules, ports, ports, ports, ports, clock);
+        return new SubmitReportService(ports, ports, ports, ports, ports, ports, rules, ports, ports, ports, ports,
+                ports.notifications(), clock);
     }
 
     SubmitReportCommand command(String key, Area area, String text) {
@@ -79,8 +81,16 @@ class SubmitReportServiceTest {
         assertThat(ports.issues).singleElement().satisfies(i -> assertThat(i.id()).isEqualTo(receipt.issueId()));
         assertThat(ports.history).hasSize(1);
         assertThat(ports.outbox).extracting(e -> e.event().type())
-                .containsExactly("ReportSubmitted", "TriageRequested");
+                .containsExactly("ReportSubmitted", "NotificationRequested", "TriageRequested");
         assertThat(ports.outbox).allSatisfy(e -> assertThat(e.correlationId()).isEqualTo("c-1"));
+        // US-10-03: the receipt goes to the author, and names the report by ID only.
+        assertThat(ports.notificationRequests()).singleElement().satisfies(request -> {
+            assertThat(request.templateKey()).isEqualTo("report.received");
+            assertThat(request.recipients()).containsExactly(RESIDENT);
+            assertThat(request.params()).containsExactly(entry("reportId", receipt.reportId().toString()));
+            assertThat(request.sourceEventId()).isEqualTo(ports.outbox.get(0).eventId().toString());
+            assertThat(request.issueId()).isEqualTo(receipt.issueId());
+        });
         assertThat(ports.keys).hasSize(1);
     }
 
@@ -104,7 +114,7 @@ class SubmitReportServiceTest {
         assertThat(ports.history).extracting(entry -> entry.sequence()).containsExactly(1, 2, 3);
         // Triage is still requested: an alert is not a decision and does not replace the suggestion.
         assertThat(ports.outbox).extracting(e -> e.event().type())
-                .containsExactly("ReportSubmitted", "TriageRequested");
+                .containsExactly("ReportSubmitted", "NotificationRequested", "TriageRequested");
         assertThat(ports.failedCriticalChecks).isEmpty();
     }
 
@@ -132,7 +142,7 @@ class SubmitReportServiceTest {
         });
         assertThat(ports.criticalSignals).isEmpty();
         assertThat(ports.history).hasSize(1);
-        assertThat(ports.outbox).hasSize(2);
+        assertThat(ports.outbox).hasSize(3);
         // Visible to operators, with the issue and the exception class only.
         assertThat(ports.failedCriticalChecks)
                 .containsExactly(receipt.issueId() + ": java.lang.IllegalArgumentException");
@@ -182,7 +192,7 @@ class SubmitReportServiceTest {
         assertThat(again).isEqualTo(new ReportReceipt(
                 first.reportId(), first.issueId(), first.state(), first.version(), first.submittedAt(), true));
         assertThat(ports.reports).hasSize(1);
-        assertThat(ports.outbox).hasSize(2);
+        assertThat(ports.outbox).hasSize(3);
     }
 
     @Test
@@ -210,7 +220,7 @@ class SubmitReportServiceTest {
         assertThat(loser.reportId()).isEqualTo(winner[0].reportId());
         assertThat(ports.reports).hasSize(1);
         assertThat(ports.issues).hasSize(1);
-        assertThat(ports.outbox).hasSize(2);
+        assertThat(ports.outbox).hasSize(3);
     }
 
     @Test

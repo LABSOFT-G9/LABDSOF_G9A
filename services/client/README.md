@@ -289,11 +289,11 @@ keyboard pass each UI story records in its PR.
     authorises the reader itself, so a link never grants access.
   - The bell asks for the unread count every 30 seconds (`UNREAD_POLL_MS`), because there is no push to the browser.
     If the service cannot be reached, the bell has no count and the rest of the app works as before.
-  - Nothing reaches the inbox yet: RabbitMQ (EN-02-02, #78) and the producers (US-10-03, #110) are not on `main`. Until
-    then it is empty over HTTP; the mock inbox has notifications for Residents A1, Administrators A and B and the
-    contractor.
+  - Nothing reaches the inbox yet: RabbitMQ (EN-02-02, #78) is not on `main`, so Issue's requests (US-10-03, #110) stay
+    in its outbox and Dispatch does not send the contractor ones yet. Until then it is empty over HTTP; the mock inbox
+    has notifications for Residents A1, Administrators A and B and the contractor.
   - The `response` of `intervention.contractor_responded` is read as Dispatch's `accept`, `decline` or
-    `counterpropose`, as the US-10-03 pull request (#177) sends it. Contractor notifications have no link until the
+    `counterpropose`, as Issue sends it (US-10-03). Contractor notifications have no link until the
     contractor's request page (US-07-02, #102) is on `main`. Preferences (`GET`/`PUT /preferences`) are not built.
 - `/me` never carries the contractor link, which belongs to Dispatch (#80), so over HTTP `contractor` is `null`.
 - The edge ignores a return path on sign-in and always lands on `/`; the client keeps it in `sessionStorage` instead

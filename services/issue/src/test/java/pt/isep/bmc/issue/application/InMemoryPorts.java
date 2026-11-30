@@ -27,6 +27,7 @@ import pt.isep.bmc.issue.application.port.out.IdempotencyStore;
 import pt.isep.bmc.issue.application.port.out.ImpactRepository;
 import pt.isep.bmc.issue.application.port.out.InterventionRepository;
 import pt.isep.bmc.issue.application.port.out.IssueRepository;
+import pt.isep.bmc.issue.application.command.NotificationRequests;
 import pt.isep.bmc.issue.application.port.out.MembershipRepository;
 import pt.isep.bmc.issue.application.port.out.OutboxEvent;
 import pt.isep.bmc.issue.application.port.out.ReportRepository;
@@ -50,6 +51,7 @@ import pt.isep.bmc.issue.domain.issue.IssueSummary;
 import pt.isep.bmc.issue.domain.issue.TriageDecision;
 import pt.isep.bmc.issue.domain.issue.TriageSuggestion;
 import pt.isep.bmc.issue.domain.membership.BuildingAccess;
+import pt.isep.bmc.issue.domain.event.NotificationRequested;
 import pt.isep.bmc.issue.domain.membership.Membership;
 import pt.isep.bmc.issue.domain.membership.UserId;
 import pt.isep.bmc.issue.domain.report.Report;
@@ -133,6 +135,25 @@ public final class InMemoryPorts implements TransactionRunner, MembershipReposit
     @Override
     public List<Membership> findByUser(UserId userId) {
         return memberships.stream().filter(m -> m.userId().equals(userId)).toList();
+    }
+
+    @Override
+    public List<Membership> findByBuilding(BuildingId buildingId) {
+        return memberships.stream().filter(m -> m.buildingId().equals(buildingId)).toList();
+    }
+
+    /** The notification requests of US-10-03, written to this outbox. */
+    public NotificationRequests notifications() {
+        return new NotificationRequests(this, this, subscriptionRepository(), this, this);
+    }
+
+    /** The {@code NotificationRequested} rows written so far, in order. */
+    public List<NotificationRequested> notificationRequests() {
+        return outbox.stream()
+                .map(OutboxEvent::event)
+                .filter(NotificationRequested.class::isInstance)
+                .map(NotificationRequested.class::cast)
+                .toList();
     }
 
     @Override
@@ -450,6 +471,12 @@ public final class InMemoryPorts implements TransactionRunner, MembershipReposit
             @Override
             public void remove(IssueId issueId, UserId userId) {
                 removeMark(subscriptions, new Mark(issueId, userId));
+            }
+
+            @Override
+            public List<UserId> findByIssue(IssueId issueId) {
+                return subscriptions.stream().filter(mark -> mark.issueId().equals(issueId)).map(Mark::userId)
+                        .toList();
             }
         };
     }
