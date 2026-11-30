@@ -158,7 +158,7 @@ class IssueClosureIT extends IntegrationTestSupport {
         // The reporter is told (US-10-03); the administrator who closed it is not.
         assertThat(lastEvent(issueId, "NotificationRequested")).containsEntry("templateKey", "issue.resolved")
                 .containsEntry("recipientUserIds", List.of(RESIDENT_A1))
-                .containsEntry("params", Map.of("issueId", issueId, "resolutionKind", "validated"));
+                .containsEntry("params", Map.of("issueId", issueId));
     }
 
     @Test
@@ -211,7 +211,7 @@ class IssueClosureIT extends IntegrationTestSupport {
         assertThat(lastEvent(issueId, "IssueReopened")).isEqualTo(Map.of("issueId", issueId,
                 "reasonCode", "problem_returned"));
         assertThat(lastEvent(issueId, "NotificationRequested")).containsEntry("templateKey", "issue.reopened")
-                .containsEntry("params", Map.of("issueId", issueId, "reasonCode", "problem_returned"));
+                .containsEntry("params", Map.of("issueId", issueId));
     }
 
     @Test

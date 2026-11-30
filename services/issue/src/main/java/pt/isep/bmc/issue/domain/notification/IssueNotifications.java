@@ -119,16 +119,11 @@ public final class IssueNotifications {
                 yield requests(sourceEventId, issue, SUMMARY_PUBLISHED, NORMAL, params,
                         Audience.union(actor, List.of(who.residents(), who.followers())), now);
             }
-            // The reason stays with administrators; the kind and the reason code are codes.
-            case IssueResolved e -> requests(sourceEventId, issue, ISSUE_RESOLVED, NORMAL,
-                    params("issueId", issue.id().toString(), "resolutionKind", e.resolutionKind().value()),
-                    Audience.union(actor, List.of(audience.get().followers())), now);
-            case IssueCancelled e -> requests(sourceEventId, issue, ISSUE_CANCELLED, NORMAL,
-                    params("issueId", issue.id().toString()),
-                    Audience.union(actor, List.of(audience.get().followers())), now);
-            case IssueReopened e -> requests(sourceEventId, issue, ISSUE_REOPENED, NORMAL,
-                    params("issueId", issue.id().toString(), "reasonCode", e.reasonCode().value()),
-                    Audience.union(actor, List.of(audience.get().followers())), now);
+            // Only the issue: residents follow it, and their history shows neither the reason, nor the
+            // resolution kind, nor the reopening code. The catalogue's optional params stay unused.
+            case IssueResolved e -> closure(sourceEventId, issue, ISSUE_RESOLVED, actor, audience, now);
+            case IssueCancelled e -> closure(sourceEventId, issue, ISSUE_CANCELLED, actor, audience, now);
+            case IssueReopened e -> closure(sourceEventId, issue, ISSUE_REOPENED, actor, audience, now);
             default -> List.of();
         };
     }
@@ -182,6 +177,13 @@ public final class IssueNotifications {
             case INTERVENTION_APPROVED, INTERVENTION_TERMS_CHANGED, INTERVENTION_STARTED, REWORK_REQUESTED ->
                     List.of();
         };
+    }
+
+    private static List<NotificationRequested> closure(
+            String sourceEventId, Issue issue, String template, UserId actor, Supplier<Audience> audience,
+            Instant now) {
+        return requests(sourceEventId, issue, template, NORMAL, params("issueId", issue.id().toString()),
+                Audience.union(actor, List.of(audience.get().followers())), now);
     }
 
     private static List<UserId> everyone(Audience audience) {

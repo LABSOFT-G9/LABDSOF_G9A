@@ -197,22 +197,19 @@ class CloseIssueServiceTest {
         assertThat(ports.notificationRequests()).satisfiesExactly(
                 resolved -> {
                     assertThat(resolved.templateKey()).isEqualTo("issue.resolved");
-                    assertThat(resolved.params()).containsExactlyInAnyOrderEntriesOf(Map.of(
-                            "issueId", world.issue.id().toString(), "resolutionKind", "manual"));
                     assertThat(resolved.issueVersion()).isEqualTo(3);
                 },
                 reopened -> {
                     assertThat(reopened.templateKey()).isEqualTo("issue.reopened");
-                    assertThat(reopened.params()).containsEntry("reasonCode", "closed_by_mistake");
                 },
                 cancelled -> {
                     assertThat(cancelled.templateKey()).isEqualTo("issue.cancelled");
-                    assertThat(cancelled.params()).containsOnlyKeys("issueId");
                 });
-        // The reporter and the subscribed administrator; never the one who acted, and never the reason.
+        // The reporter and the subscribed administrator; never the one who acted. Only the issue: residents'
+        // history hides the reason, the kind and the reopening code.
         assertThat(ports.notificationRequests()).allSatisfy(request -> {
             assertThat(request.recipients()).containsExactly(OTHER_ADMIN, REPORTER);
-            assertThat(request.params()).doesNotContainValue(REASON);
+            assertThat(request.params()).isEqualTo(Map.of("issueId", world.issue.id().toString()));
             assertThat(request.priority()).isEqualTo("normal");
         });
         assertThat(ports.notificationRequests()).extracting(request -> request.sourceEventId())
