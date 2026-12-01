@@ -268,7 +268,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -278,6 +278,24 @@ jobs:
           node-version: 18
       - if: runner.os == 'Linux'
         run: scripts/check-skill-mirrors.sh
+      - run: node --test .agents/skills/sweep/sweep.test.mjs
+
+  # macOS runners have stayed unassigned for 15 minutes at a time, so this leg
+  # reports but does not gate: it is not in ci-required's needs.
+  agent-skills-macos:
+    name: Agent skills (macos-latest, not required)
+    needs: services
+    if: needs.services.outputs.skills == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 18
       - run: node --test .agents/skills/sweep/sweep.test.mjs
 
   ci-required:
