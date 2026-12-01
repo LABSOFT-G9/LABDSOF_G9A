@@ -156,9 +156,13 @@ class InboxListenerIT {
                 Stack.EXCHANGE)
                 .redirectErrorStream(true)
                 .start();
-        String confirmed = awaitConfirmed(publisher);
-        assertThat(confirmed).isEqualTo(id);
-        publisher.destroyForcibly();
+        List<String> output = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        try {
+            assertThat(awaitConfirmed(publisher, output)).as("the publisher's output: %s", output).isEqualTo(id);
+        } finally {
+            // Even when the child failed, never leave it holding the row's lock.
+            publisher.destroyForcibly();
+        }
         assertThat(publisher.waitFor(30, TimeUnit.SECONDS)).isTrue();
 
         // The kill rolled the transaction back: the row is pending, unlocked, and goes out again.
@@ -174,12 +178,16 @@ class InboxListenerIT {
         assertThat(Stack.count("effects")).isEqualTo(1);
     }
 
-    /** Reads the child's output until it reports the confirmed event ID. */
-    private static String awaitConfirmed(Process process) throws Exception {
+    /**
+     * Reads the child's output, keeping each line in {@code output}, until it reports the confirmed event ID; {@code null}
+     * when the child ends or 60 s pass first. The caller kills the child.
+     */
+    private static String awaitConfirmed(Process process, List<String> output) throws Exception {
         java.util.concurrent.CompletableFuture<String> line = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
             try (java.io.BufferedReader reader = new java.io.BufferedReader(
                     new java.io.InputStreamReader(process.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
                 for (String l = reader.readLine(); l != null; l = reader.readLine()) {
+                    output.add(l);
                     if (l.startsWith(KilledPublisher.CONFIRMED)) {
                         return l.substring(KilledPublisher.CONFIRMED.length()).trim();
                     }
@@ -191,10 +199,8 @@ class InboxListenerIT {
         });
         try {
             return line.get(60, TimeUnit.SECONDS);
-        } finally {
-            if (!line.isDone()) {
-                process.destroyForcibly();
-            }
+        } catch (java.util.concurrent.TimeoutException noConfirm) {
+            return null;
         }
     }
 
