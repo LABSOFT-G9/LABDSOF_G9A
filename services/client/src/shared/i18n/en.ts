@@ -68,6 +68,18 @@ export const en = {
     },
     previewAction: "Action",
   },
+  building: {
+    floor: (level: number | "roof") =>
+      level === "roof" ? "Roof" : level === 0 ? "Ground floor" : level < 0 ? `Basement ${level}` : `Floor ${level}`,
+    floorsOf: (building: string) => `Floors of ${building}`,
+    here: "Here",
+    hereHint: "Where this is",
+    unknownFloor: "The floor of this area is not known, so nothing is highlighted.",
+    openIssues: (count: number) => (count === 1 ? "1 open issue" : `${count} open issues`),
+    model: "3D model",
+    modelHint: "Drag to turn the building.",
+    assumption: "Floors are read from the area names.",
+  },
   dashboard: {
     greeting: (name: string) => `Hello, ${name}`,
     subtitle: "Your buildings and roles.",
