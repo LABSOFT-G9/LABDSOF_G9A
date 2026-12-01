@@ -3,6 +3,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type ProxyOptions } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { devSignIn } from "./dev/dev-sign-in.ts";
 
 /**
  * The Content-Security-Policy of the deployed app. nginx.conf serves the same string (test/static.test.ts checks
@@ -19,6 +20,10 @@ export default defineConfig(({ mode }) => {
   // `API_PROXY_TARGET` has no VITE_ prefix on purpose: it configures the dev server and never reaches the bundle.
   const env = loadEnv(mode, import.meta.dirname, "");
   const target = env.API_PROXY_TARGET || "http://localhost:80";
+  // Dev sign-in (`npm run dev:stack`): the seeded accounts' shared password, from the stack's own .env at the
+  // repository root (or the client's .env.local). Read by the dev server only; no VITE_ prefix, never bundled.
+  const synthetic = loadEnv(mode, `${import.meta.dirname}/../..`, "BMC_SYNTHETIC_USER_PASSWORD");
+  const password = env.BMC_SYNTHETIC_USER_PASSWORD || synthetic.BMC_SYNTHETIC_USER_PASSWORD;
 
   // Same origin for the browser: the edge's paths are proxied with the path kept, so its session cookie is
   // first-party and there is no CORS (ADR-005).
@@ -39,6 +44,7 @@ export default defineConfig(({ mode }) => {
       }),
       react(),
       tailwindcss(),
+      ...(env.VITE_DEV_SIGN_IN === "true" ? [devSignIn({ target, password })] : []),
       // Installable PWA, online only (ADR-011): the service worker precaches the app shell and static assets and
       // never touches API responses. Updates wait for the user ("prompt"), so a half-filled form is never lost.
       VitePWA({

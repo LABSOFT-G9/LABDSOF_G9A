@@ -1,4 +1,3 @@
-import { useAppConfig } from "@/app/context";
 import { PersonaSwitcher, SignOutButton } from "@/features/auth";
 import type { Session } from "@/ports/auth-session";
 import { t } from "@/shared/i18n";
@@ -21,8 +20,6 @@ const initials = (name: string) =>
     .join("");
 
 export function UserMenu({ session }: { session: Session }) {
-  // Sign-in disabled (design mode): signing out would land straight back on the first persona, so offer switching only.
-  const { authDisabled } = useAppConfig();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -40,8 +37,8 @@ export function UserMenu({ session }: { session: Session }) {
           {session.email ? <span className="text-muted-foreground block truncate text-xs">{session.email}</span> : null}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <PersonaSwitcher />
-        {authDisabled ? null : <SignOutButton />}
+        <PersonaSwitcher currentSub={session.sub} />
+        <SignOutButton />
       </DropdownMenuContent>
     </DropdownMenu>
   );

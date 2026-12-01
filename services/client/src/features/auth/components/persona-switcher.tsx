@@ -13,10 +13,10 @@ import {
 } from "@/shared/ui/dropdown-menu";
 
 /**
- * Mock adapters only: switch to another synthetic persona from the account menu, without the login page. Lands on the
- * dashboard, because the page open now may not exist for the next persona.
+ * Mock adapters, or dev sign-in over the local stack: switch to another synthetic persona from the account menu,
+ * without the login page. Lands on the dashboard, because the page open now may not exist for the next persona.
  */
-export function PersonaSwitcher() {
+export function PersonaSwitcher({ currentSub }: { currentSub: string }) {
   const context = useAppContext();
   const router = useRouter();
   const personas = context.services.devPersonas;
@@ -30,7 +30,7 @@ export function PersonaSwitcher() {
   });
   if (!personas) return null;
   const list = personas.list();
-  const current = personas.currentId() ?? "";
+  const current = list.find((p) => p.sub === currentSub)?.id ?? "";
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger disabled={mutation.isPending}>

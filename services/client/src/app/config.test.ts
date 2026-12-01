@@ -8,7 +8,7 @@ describe("readConfig", () => {
       mockLatencyMs: 300,
       loginUri: "/oidc/login",
       logoutUri: "/logout",
-      authDisabled: false,
+      devSignIn: false,
       dev: false,
     });
   });
@@ -23,9 +23,8 @@ describe("readConfig", () => {
     expect(config).toMatchObject({ adapters: "http", mockLatencyMs: 300, loginUri: "/oidc/start", dev: true });
   });
 
-  it("disables sign-in only over the mock adapters", () => {
-    expect(readConfig({ VITE_AUTH_DISABLED: "true" }).authDisabled).toBe(true);
-    expect(readConfig({ VITE_AUTH_DISABLED: "false", VITE_ADAPTERS: "http" }).authDisabled).toBe(false);
+  it("allows dev sign-in only on the dev server", () => {
+    expect(readConfig({ VITE_ADAPTERS: "http", VITE_DEV_SIGN_IN: "true", DEV: true }).devSignIn).toBe(true);
   });
 
   it.each([
@@ -33,8 +32,8 @@ describe("readConfig", () => {
     { VITE_LOGIN_URI: "https://idp.test/login" },
     { VITE_LOGOUT_URI: "//x" },
     { VITE_LOGIN_URI: "/sign-in" },
-    { VITE_AUTH_DISABLED: "yes" },
-    { VITE_AUTH_DISABLED: "true", VITE_ADAPTERS: "http" },
+    { VITE_DEV_SIGN_IN: "yes", DEV: true },
+    { VITE_DEV_SIGN_IN: "true" },
   ])("fails loudly on %o", (env) => {
     expect(() => readConfig(env)).toThrow(/Invalid client configuration/);
   });

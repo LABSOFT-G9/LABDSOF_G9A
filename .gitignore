@@ -7,5 +7,5 @@ __pycache__/
 .env
 .env.*
 !.env.example
-# Client design mode (npm run dev:design): no secrets, only mock flags
-!services/client/.env.design
+# Client dev sign-in over the local stack (npm run dev:stack): no secrets, only flags
+!services/client/.env.stack

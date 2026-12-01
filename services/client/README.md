@@ -19,7 +19,7 @@ build and tests fail with "Cannot find native binding".
 ```bash
 npm ci               # install (exact versions from package-lock.json)
 npm run dev          # http://localhost:5173, mock adapters, ?mockFail=<status> enabled
-npm run dev:design   # the same, with sign-in disabled: starts as Resident A1, switch persona from the account menu
+npm run dev:stack    # the local stack's real API, with one-click sign-in as a seeded persona (see below)
 npm run verify       # typecheck → lint → format check → tests → build (run before every PR)
 npm test             # tests only (Vitest); npm run test:watch while working
 npm run lint         # ESLint, including the architecture rules
@@ -172,6 +172,22 @@ page. A page without `<PageHeader>` renders `<DocumentTitle>` and an `<h1 tabInd
 5. Navigation entry in `src/features/shell/nav.ts` (with `visible` for role-specific items).
 6. Strings in `src/shared/i18n/en.ts`.
 
+### Sign in as a seeded persona over the local stack
+
+`npm run dev:stack` runs the real API of the local stack (`docker compose -f compose.yaml -f compose.local.yaml up`)
+with the seeded personas on the login page, as with the mocks: one click, no Keycloak form. The account menu switches
+persona.
+
+The dev server signs in for you (`dev/dev-sign-in.ts`): it goes through the edge's `/oidc/login`, fills Keycloak's
+form with the synthetic account (`synthetic.<persona>@bmc.example`) and the shared password, and hands the browser the
+edge's session cookie. Every API call is then a real session with a real token, checked by the services as usual;
+nothing in the backend is switched off.
+
+- The password is `BMC_SYNTHETIC_USER_PASSWORD` from the repository's `.env`, read by the dev server only.
+- Only `synthetic.*@bmc.example` accounts, and only on the dev server (`apply: "serve"`); a build refuses the flag.
+- Sign-out drops the edge cookie through the dev server; the Keycloak session just expires.
+- Over HTTP the contractor area does not show: `/me` carries no contractor link (#80).
+
 ### Switch mock → HTTP
 
 - Everything: `VITE_ADAPTERS=http` in `.env.local` (dev). The Docker image already builds with `http`; pass
@@ -192,14 +208,14 @@ status while the parameter is there. Remove it to recover. Sign-in is not affect
 
 Copy `.env.example` to `.env.local`. `VITE_*` values are compiled into the bundle, so they must never hold secrets.
 
-| Variable               | Default               | Meaning                                                                  |
-| ---------------------- | --------------------- | ------------------------------------------------------------------------ |
-| `VITE_ADAPTERS`        | `mock`                | `mock` or `http`: the adapters the container wires (image: `http`)       |
-| `VITE_MOCK_LATENCY_MS` | `300`                 | simulated latency of mock adapters                                       |
-| `VITE_LOGIN_URI`       | `/oidc/login`         | edge OIDC plugin login path (`LoginUri` in `compose.yaml`)               |
-| `VITE_LOGOUT_URI`      | `/logout`             | edge OIDC plugin logout path                                             |
-| `VITE_AUTH_DISABLED`   | `false`               | `true` skips sign-in (first persona); refused unless adapters are `mock` |
-| `API_PROXY_TARGET`     | `http://localhost:80` | dev/preview server only: where the edge paths are proxied                |
+| Variable               | Default               | Meaning                                                            |
+| ---------------------- | --------------------- | ------------------------------------------------------------------ |
+| `VITE_ADAPTERS`        | `mock`                | `mock` or `http`: the adapters the container wires (image: `http`) |
+| `VITE_MOCK_LATENCY_MS` | `300`                 | simulated latency of mock adapters                                 |
+| `VITE_LOGIN_URI`       | `/oidc/login`         | edge OIDC plugin login path (`LoginUri` in `compose.yaml`)         |
+| `VITE_LOGOUT_URI`      | `/logout`             | edge OIDC plugin logout path                                       |
+| `VITE_DEV_SIGN_IN`     | `false`               | `true`: one-click sign-in as a seeded persona; `npm run dev` only  |
+| `API_PROXY_TARGET`     | `http://localhost:80` | dev/preview server only: where the edge paths are proxied          |
 
 A bad value fails at start-up (`src/app/config.ts`).
 

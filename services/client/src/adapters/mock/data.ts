@@ -29,7 +29,7 @@ export const AREAS: Readonly<Record<string, readonly Area[]>> = {
   ],
 };
 
-interface MockPersona extends Persona {
+interface MockPersona extends Omit<Persona, "sub"> {
   readonly session: Session;
 }
 
