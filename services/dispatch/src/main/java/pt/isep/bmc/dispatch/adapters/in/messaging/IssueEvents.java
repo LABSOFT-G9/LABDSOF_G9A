@@ -18,9 +18,10 @@ import tools.jackson.databind.JsonNode;
  * (technical design 4.4): camelCase names, and absent optional fields left
  * out. Unknown fields are ignored, as the contracts README asks of consumers.
  *
- * <p>The RabbitMQ handlers that call this arrive with the messaging starter
- * (EN-02-02). Until then the integration tests feed synthetic events through
- * it.
+ * <p>Called by {@link IssueEventHandlers} for each event on
+ * {@code dispatch.inbox} (EN-02-02), and by the integration tests with
+ * synthetic events. A field it cannot read is an
+ * {@link IllegalArgumentException} naming the field, never its value.
  */
 public final class IssueEvents {
 

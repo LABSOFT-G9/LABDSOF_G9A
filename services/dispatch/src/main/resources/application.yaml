@@ -26,6 +26,16 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  # RabbitMQ (ADR-003), as the `dispatch` broker user: it may publish only under
+  # `dispatch.` and read only dispatch.inbox (infra/rabbitmq).
+  # Confirms and returns are required by the messaging starter's outbox publisher.
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:dispatch}
+    password: ${RABBITMQ_PASSWORD:}
+    publisher-confirm-type: correlated
+    publisher-returns: true
 
 server:
   port: 8080
@@ -55,6 +65,11 @@ management:
         readiness:
           include: readinessState,db
           additional-path: "management:/readyz"
+  # The broker is not part of readiness: with RabbitMQ down, requests still
+  # succeed and the outbox keeps their events until it is back (ADR-003, item 7).
+  health:
+    rabbit:
+      enabled: false
 
 bmc:
   security:
@@ -73,3 +88,12 @@ bmc:
     worker-interval: PT1S
   idempotency:
     purge-interval: PT1H
+  # The shared messaging starter (platform/, EN-02-02). The publisher sends the
+  # outbox; the consumer reads dispatch.inbox. BMC_MESSAGING_ENABLED=false starts
+  # the service without the broker (tests); the outbox then only grows.
+  messaging:
+    outbox:
+      enabled: ${BMC_MESSAGING_ENABLED:true}
+    inbox:
+      enabled: ${BMC_MESSAGING_ENABLED:true}
+      queue: dispatch.inbox

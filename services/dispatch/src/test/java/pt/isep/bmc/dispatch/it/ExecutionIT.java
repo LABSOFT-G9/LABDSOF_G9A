@@ -17,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * US-09 over HTTP and MySQL: start, completion and rework, and Issue's
- * closure events (synthetic until EN-02-02 wires the consumer).
+ * closure events (synthetic here; MessagingIT goes through the broker).
  */
 class ExecutionIT extends IntegrationTestSupport {
 
