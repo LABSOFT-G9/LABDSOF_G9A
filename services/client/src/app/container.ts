@@ -4,6 +4,7 @@ import { httpDispatchApi } from "@/adapters/http/dispatch-api";
 import { httpIssueApi } from "@/adapters/http/issue-api";
 import { httpNotificationApi } from "@/adapters/http/notification-api";
 import { createMockIdentity, mockAuthSession } from "@/adapters/mock/auth-session";
+import { PERSONAS } from "@/adapters/mock/data";
 import { type IssueLookup, mockDispatchApi } from "@/adapters/mock/dispatch-api";
 import { mockIssueApi } from "@/adapters/mock/issue-api";
 import { mockNotificationApi } from "@/adapters/mock/notification-api";
@@ -39,7 +40,8 @@ export function createContainer(
 
   const http = createHttpClient();
   const runtime = createMockRuntime({ latencyMs: config.mockLatencyMs, allowFailures: config.dev });
-  const identity = createMockIdentity();
+  // Sign-in disabled (design mode): with no persona chosen, the first one is signed in, so the login page never shows.
+  const identity = createMockIdentity(localStorage, config.authDisabled ? (PERSONAS[0]?.id ?? null) : null);
   const mockAuth = mockAuthSession(identity, runtime);
 
   const authIsMocked = modeOf("auth") === "mock";

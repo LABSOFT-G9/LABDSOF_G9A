@@ -52,5 +52,7 @@ export interface Persona {
 /** Present only when the mock adapters are wired: lets the login page offer synthetic personas. */
 export interface DevPersonas {
   list(): readonly Persona[];
+  /** The persona signed in now, or `null`. */
+  currentId(): string | null;
   signInAs(personaId: string): Promise<void>;
 }

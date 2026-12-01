@@ -19,6 +19,7 @@ build and tests fail with "Cannot find native binding".
 ```bash
 npm ci               # install (exact versions from package-lock.json)
 npm run dev          # http://localhost:5173, mock adapters, ?mockFail=<status> enabled
+npm run dev:design   # the same, with sign-in disabled: starts as Resident A1, switch persona from the account menu
 npm run verify       # typecheck → lint → format check → tests → build (run before every PR)
 npm test             # tests only (Vitest); npm run test:watch while working
 npm run lint         # ESLint, including the architecture rules
@@ -191,13 +192,14 @@ status while the parameter is there. Remove it to recover. Sign-in is not affect
 
 Copy `.env.example` to `.env.local`. `VITE_*` values are compiled into the bundle, so they must never hold secrets.
 
-| Variable               | Default               | Meaning                                                            |
-| ---------------------- | --------------------- | ------------------------------------------------------------------ |
-| `VITE_ADAPTERS`        | `mock`                | `mock` or `http`: the adapters the container wires (image: `http`) |
-| `VITE_MOCK_LATENCY_MS` | `300`                 | simulated latency of mock adapters                                 |
-| `VITE_LOGIN_URI`       | `/oidc/login`         | edge OIDC plugin login path (`LoginUri` in `compose.yaml`)         |
-| `VITE_LOGOUT_URI`      | `/logout`             | edge OIDC plugin logout path                                       |
-| `API_PROXY_TARGET`     | `http://localhost:80` | dev/preview server only: where the edge paths are proxied          |
+| Variable               | Default               | Meaning                                                                  |
+| ---------------------- | --------------------- | ------------------------------------------------------------------------ |
+| `VITE_ADAPTERS`        | `mock`                | `mock` or `http`: the adapters the container wires (image: `http`)       |
+| `VITE_MOCK_LATENCY_MS` | `300`                 | simulated latency of mock adapters                                       |
+| `VITE_LOGIN_URI`       | `/oidc/login`         | edge OIDC plugin login path (`LoginUri` in `compose.yaml`)               |
+| `VITE_LOGOUT_URI`      | `/logout`             | edge OIDC plugin logout path                                             |
+| `VITE_AUTH_DISABLED`   | `false`               | `true` skips sign-in (first persona); refused unless adapters are `mock` |
+| `API_PROXY_TARGET`     | `http://localhost:80` | dev/preview server only: where the edge paths are proxied                |
 
 A bad value fails at start-up (`src/app/config.ts`).
 

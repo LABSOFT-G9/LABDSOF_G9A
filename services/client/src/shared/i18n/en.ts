@@ -30,6 +30,7 @@ export const en = {
     unreachable: "BMC could not be reached. Check your connection and try again.",
     busy: "BMC is busy right now. Try again in a moment.",
     accountMenu: "Account menu",
+    switchPersona: "Switch persona",
   },
   common: {
     retry: "Try again",
