@@ -54,7 +54,7 @@ export function BuildingView({ name, variant = "card", className, ...floors }: B
         "relative overflow-hidden rounded-xl",
         hero
           ? "aspect-square w-full"
-          : "from-muted/50 aspect-[4/3] w-full bg-linear-to-b to-transparent sm:aspect-square",
+          : "from-muted/50 aspect-[4/3] w-full bg-linear-to-b to-transparent @lg:aspect-square",
       )}
     >
       <SceneBoundary>
@@ -62,11 +62,6 @@ export function BuildingView({ name, variant = "card", className, ...floors }: B
           <BuildingScene {...floors} autoRotate={hero && !reducedMotion} />
         </Suspense>
       </SceneBoundary>
-      {hero ? null : (
-        <p className="text-muted-foreground pointer-events-none absolute bottom-2 left-3 text-xs">
-          {t.building.modelHint}
-        </p>
-      )}
     </div>
   ) : null;
 
@@ -74,16 +69,24 @@ export function BuildingView({ name, variant = "card", className, ...floors }: B
   if (hero)
     return <div className={className}>{model ?? <FloorList {...floors} className="rounded-xl border p-4" />}</div>;
   return (
-    <div className={cn("grid items-center gap-4", model && "sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]", className)}>
-      {model}
-      <div>
-        <h3 className="text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase">
-          {t.building.floorsOf(name)}
-        </h3>
-        <FloorList {...floors} />
-        {floors.highlight === null ? (
-          <p className="text-muted-foreground mt-2 text-xs">{t.building.unknownFloor}</p>
+    // Two columns only when the container (not the window) is wide enough for the model and the named floors.
+    <div className={cn("@container", className)}>
+      <div className={cn("grid items-center gap-4", model && "@lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]")}>
+        {model ? (
+          <div>
+            {model}
+            <p className="text-muted-foreground mt-1 text-center text-xs">{t.building.modelHint}</p>
+          </div>
         ) : null}
+        <div>
+          <h3 className="text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase">
+            {t.building.floorsOf(name)}
+          </h3>
+          <FloorList {...floors} />
+          {floors.highlight === null ? (
+            <p className="text-muted-foreground mt-2 text-xs">{t.building.unknownFloor}</p>
+          ) : null}
+        </div>
       </div>
     </div>
   );

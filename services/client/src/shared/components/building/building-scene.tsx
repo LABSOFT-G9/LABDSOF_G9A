@@ -105,13 +105,15 @@ function Storey({
   const box = useMemo(() => new BoxGeometry(WIDTH, height, DEPTH), [height]);
   const edges = useMemo(() => new EdgesGeometry(box), [box]);
   const accent = highlighted || heat > 0;
+  // A slab a step off the card colour: light grey on white, mid grey on the dark card (never a black bar).
+  const slab = useMemo(() => tokens.card.clone().lerp(tokens.muted, 0.3), [tokens]);
   const glass = accent ? tokens.primary : tokens.foreground;
   const opacity = highlighted ? 0.55 : heat > 0 ? 0.12 + heat * 0.4 : hovered ? 0.14 : 0.06;
   return (
     <group position={[0, y, 0]}>
       <mesh position={[0, SLAB / 2, 0]}>
         <boxGeometry args={[WIDTH + 0.12, SLAB, DEPTH + 0.12]} />
-        <meshStandardMaterial color={highlighted ? tokens.primary : tokens.card} roughness={0.8} />
+        <meshStandardMaterial color={highlighted ? tokens.primary : slab} roughness={0.8} />
       </mesh>
       <mesh
         position={[0, SLAB + height / 2, 0]}

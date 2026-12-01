@@ -21,13 +21,13 @@ export function FloorList({ floors, highlight = null, counts, onSelectFloor, cla
   const top = [...floors].sort(compareFloors).reverse();
   const max = Math.max(1, ...top.map((level) => counts?.get(level) ?? 0));
   return (
-    <ol className={cn("space-y-1 text-sm", className)}>
+    <ol className={cn("@container space-y-1 text-sm", className)}>
       {top.map((level) => {
         const here = level === highlight;
         const count = counts?.get(level) ?? 0;
         const body = (
           <>
-            <span className="flex min-w-0 items-center gap-2">
+            <span className="flex min-w-[7rem] flex-1 items-center gap-2">
               {here ? (
                 <MapPin className="text-primary size-3.5 shrink-0" aria-hidden />
               ) : (
@@ -37,14 +37,17 @@ export function FloorList({ floors, highlight = null, counts, onSelectFloor, cla
               {here ? <span className="text-primary text-xs font-medium">{t.building.here}</span> : null}
             </span>
             {counts ? (
-              <span className="flex items-center gap-2">
-                <span className="bg-muted relative hidden h-1.5 w-16 overflow-hidden rounded-full sm:block" aria-hidden>
+              <span className="flex shrink-0 items-center gap-2">
+                <span
+                  className="bg-muted relative hidden h-1.5 w-12 overflow-hidden rounded-full @xs:block"
+                  aria-hidden
+                >
                   <span
                     className="bg-primary absolute inset-y-0 left-0 rounded-full"
                     style={{ width: `${(count / max) * 100}%` }}
                   />
                 </span>
-                <span className="tabular text-muted-foreground w-24 text-right text-xs">
+                <span className="tabular text-muted-foreground text-right text-xs whitespace-nowrap">
                   {t.building.openIssues(count)}
                 </span>
               </span>
