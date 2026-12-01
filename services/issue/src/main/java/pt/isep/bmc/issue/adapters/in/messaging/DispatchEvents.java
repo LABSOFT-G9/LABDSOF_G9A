@@ -25,7 +25,7 @@ import tools.jackson.databind.JsonNode;
  * as {@code subject} and its version as {@code aggregateversion}.
  *
  * <p>A message this cannot read is a {@link ValidationException} naming each
- * invalid field and why, never a value. The listener of EN-02-02 (#78) rejects
+ * invalid field and why, never a value. {@link DispatchEventHandler} rejects
  * it to the dead-letter queue without retry: retrying cannot fix it. Fields it
  * does not know are ignored, so Dispatch can add one without breaking Issue.
  */

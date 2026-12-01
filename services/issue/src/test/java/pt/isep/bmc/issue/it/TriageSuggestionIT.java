@@ -32,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
  * it answers the triage request and the issue is still {@code received}, is
  * recorded once per event, and never competes with a person's decision
  * (technical design 3.1, 3.3 and 4.6). The suggestion enters through the use
- * case the queue consumer will call; the consumer itself comes with EN-02-02.
+ * case the queue consumer calls; MessagingIT goes through the broker.
  */
 class TriageSuggestionIT extends IntegrationTestSupport {
 
