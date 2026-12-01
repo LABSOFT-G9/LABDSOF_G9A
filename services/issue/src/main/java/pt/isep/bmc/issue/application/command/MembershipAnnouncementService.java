@@ -19,8 +19,7 @@ import pt.isep.bmc.issue.domain.membership.Membership;
  * All events of one run are written in one transaction.
  *
  * <p>This is not the operator's rebuild of technical design 4.3 step 9, which
- * republishes everything on purpose; that job comes with the outbox publisher
- * (EN-02-02).
+ * republishes everything on purpose; it is not built yet.
  */
 public final class MembershipAnnouncementService implements AnnounceMembershipsUseCase {
 

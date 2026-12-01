@@ -36,7 +36,7 @@ public abstract class IntegrationTestSupport {
     /** Tables emptied before each test, children first. */
     private static final String[] TABLES = {
         "outbox", "completion_reports", "booking_calls", "bookings", "contractor_responses", "proposal_versions", "interventions", "contractor_coverage", "contractor_specialisations", "contractors",
-        "issue_projection", "membership_projection", "idempotency_keys"};
+        "issue_projection", "membership_projection", "idempotency_keys", "processed_events"};
 
     protected static final String SCOPE = "Leak above garage light fitting, level -1. Access via management.";
     protected static final String TERMS = "Inspect and repair; report cost if known.";

@@ -206,7 +206,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker build -t "bmc-ci/${{ matrix.service.name }}:pr" "${{ matrix.service.dir }}"
+      # Issue, Dispatch and Notification are built from the repository root
+      # (`context` in services.json), for the messaging starter in platform/.
+      - env:
+          NAME: ${{ matrix.service.name }}
+          DIR: ${{ matrix.service.dir }}
+          CONTEXT: ${{ matrix.service.context || matrix.service.dir }}
+        run: docker build -t "bmc-ci/${NAME}:pr" -f "${DIR}/Dockerfile" "${CONTEXT}"
 
   # EN-02-04: the Backend-for-Frontend session end to end (ADR-005). Starts the
   # part of the local stack that sign-in needs, with throwaway secrets, and
@@ -228,6 +234,7 @@ jobs:
           sed -E \
             -e "s|^(MYSQL_ROOT_PASSWORD)=.*|\1=$(secret 16)|" \
             -e "s|^([A-Z]+_DB_PASSWORD)=.*|\1=$(secret 16)|" \
+            -e "s|^(RABBITMQ_ADMIN_PASSWORD\|[A-Z_]+_BROKER_PASSWORD)=.*|\1=$(secret 16)|" \
             -e "s|^(KEYCLOAK_ADMIN_PASSWORD)=.*|\1=$(secret 16)|" \
             -e "s|^(BMC_EDGE_CLIENT_SECRET)=.*|\1=$(secret 24)|" \
             -e "s|^(OIDC_PLUGIN_SECRET)=.*|\1=$(secret 16)|" \
@@ -235,10 +242,10 @@ jobs:
             .env.example >.env
           # No value is printed; fail if a placeholder survived.
           ! grep -q 'change-me' .env
-      - name: Start Traefik, Keycloak, MySQL, Mailpit, Issue and the client
+      - name: Start Traefik, Keycloak, MySQL, Mailpit, RabbitMQ, Issue and the client
         run: |
           docker compose -f compose.yaml -f compose.local.yaml up --build --detach \
-            traefik keycloak mysql mailpit issue client
+            traefik keycloak mysql mailpit rabbitmq issue client
       - name: Sign in through the edge
         run: |
           set -a; . ./.env; set +a
@@ -247,7 +254,7 @@ jobs:
         if: failure()
         run: |
           docker compose -f compose.yaml -f compose.local.yaml ps --all
-          docker compose -f compose.yaml -f compose.local.yaml logs --no-color --tail 200 traefik keycloak issue
+          docker compose -f compose.yaml -f compose.local.yaml logs --no-color --tail 200 traefik keycloak rabbitmq issue
 
   # AGENT-06: the three skill folders must stay identical, and the sweep
   # helper (Node, no packages) must pass its tests on every system the team

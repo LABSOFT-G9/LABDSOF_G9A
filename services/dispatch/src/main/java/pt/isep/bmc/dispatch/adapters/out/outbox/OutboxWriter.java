@@ -32,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
  * contracts/proto/bmc/dispatch/v1}.
  *
  * <p>The publisher that sends pending rows to {@code bmc.events} with
- * publisher confirms is the messaging starter's, wired in EN-02-02 (#78).
+ * publisher confirms is the messaging starter's (EN-02-02, #78).
  * Events carry codes and IDs only, never the scope, terms or a contractor's
  * note.
  */
