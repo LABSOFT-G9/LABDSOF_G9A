@@ -21,7 +21,7 @@ import pt.isep.bmc.notification.adapters.in.messaging.NotificationRequestedHandl
 public abstract class IntegrationTestSupport {
 
     /** Tables emptied before each test. */
-    private static final String[] TABLES = {"notifications", "deliveries"};
+    private static final String[] TABLES = {"notifications", "deliveries", "processed_events"};
 
     @Autowired
     protected Environment environment;

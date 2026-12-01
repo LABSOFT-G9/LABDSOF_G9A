@@ -7,7 +7,7 @@ The messages the BMC services exchange through RabbitMQ ([ADR-003](../documents/
 | `proto/` | One Buf module. Each event payload is a Protobuf message; these files are the only source of the payload fields. |
 | `asyncapi/asyncapi.yaml` | AsyncAPI 3 document: the exchange, the queues, who publishes and who consumes, and the CloudEvents envelope. |
 
-No service uses the generated types yet, and the broker is not in the stack yet. Both come with the messaging starter of EN-02-02 (#78).
+The broker is in the stack (`infra/rabbitmq`, EN-02-02, #78), and it declares the exchange, the queues and the bindings of `asyncapi/asyncapi.yaml`. No service uses the generated types yet: Issue, Dispatch and Notification read and write the proto3 JSON mapping themselves.
 
 ## On the wire
 

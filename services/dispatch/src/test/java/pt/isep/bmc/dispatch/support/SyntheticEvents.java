@@ -12,7 +12,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Issue's events as Issue would publish them ({@code data} in the proto3
  * JSON mapping, technical design annex A 1.3), applied through the same
- * mapping and use cases the RabbitMQ handlers will call (EN-02-02).
+ * mapping and use cases the RabbitMQ handlers call (EN-02-02).
  */
 public final class SyntheticEvents {
 

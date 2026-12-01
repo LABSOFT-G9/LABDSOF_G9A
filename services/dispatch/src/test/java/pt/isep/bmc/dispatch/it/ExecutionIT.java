@@ -17,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * US-09 over HTTP and MySQL: start, completion and rework, and Issue's
- * closure events (synthetic until EN-02-02 wires the consumer).
+ * closure events (synthetic here; MessagingIT goes through the broker).
  */
 class ExecutionIT extends IntegrationTestSupport {
 
@@ -46,8 +46,12 @@ class ExecutionIT extends IntegrationTestSupport {
         return body;
     }
 
+    /** The issue's first version after the one these interventions were created from is its closure. */
     private void issueEvent(String type, String issueId) {
-        closures.apply(IssueEvents.closure(type, JSON.readTree("{\"issueId\":\"" + issueId + "\"}"), "c-issue"));
+        long version = jdbc.sql("SELECT MAX(projected_issue_version) FROM interventions WHERE issue_id = :id")
+                .param("id", issueId).query(Long.class).single() + 1;
+        closures.apply(IssueEvents.closure(type, JSON.readTree("{\"issueId\":\"" + issueId + "\"}"), version,
+                "c-issue"));
     }
 
     private Map<String, Object> view(String sub, String interventionId) {
