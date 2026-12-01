@@ -46,6 +46,8 @@ Nothing is stored between sweeps. **A thread needs the user when its latest entr
 
 Work in this order, and re-gather after each push.
 
+**What goes out on its own, and what waits for a yes.** Fixes, pushes and replies on the user's own PRs, and completion records on the user's own issues, go out during the sweep. Anything posted on someone else's PR or issue (a review verdict, a review comment, an answer to a mention) is **drafted, shown to the user, and posted only after they say yes**: a review is a person's sign-off, so a person decides it.
+
 1. **Your PRs: review points.** Fix every Required point. Fix Optional points that are small and inside the PR; record the others under "Still open" in the PR body (format below). When a reviewer offers options ("pick one", "(a) or (b)"), choose and explain the choice in the reply, as long as it stays inside the PR's scope. **Stop and ask the user** when the choice would change product behaviour beyond what the reviewer described, widen the PR, or touch another person's service.
 2. **Your PRs: conflicts and merges.** When something landed on the base branch, merge it into each of the user's PRs that now conflicts (never rebase a shared branch), resolve the conflicts, and run the checks. Fix collisions with what merged (for example a duplicate migration number, or an event type that now has no queue), and do any work a PR promised to do "after X merges".
 3. **Your PRs: failing CI.** Read the failing job's log first.
@@ -58,7 +60,8 @@ Work in this order, and re-gather after each push.
    - Check every claim in the PR body against the code. Every finding is reproduced or cited at `file:line`.
    - Verdict: **request changes** if anything is Required; otherwise **approve**. On a PR the user authored, only comment: authors never approve their own changes.
    - Say what was run and what was not.
-5. **Mentions and assigned issues.** Answer what is asked, with evidence; if the answer needs a decision only the user can make, ask the user.
+   - **Draft, then ask.** Show the full review (verdict and table) and ask "Post this review on #N?"; post it only after the user says yes, editing it first if they ask.
+5. **Mentions and assigned issues.** Draft the answer to what is asked, with evidence. On the user's own PRs, post it; anywhere else, show the draft and post it after the user says yes. If the answer needs a decision only the user can make, ask the user.
 6. **After a merge of the user's PR.** For an issue it closes, post a completion record: each acceptance criterion, then the evidence (tests, commits). For an issue it only referenced (`Refs #N`) when the PR delivering its last part merges, post the same record; close the issue only if the user owns it and every criterion has evidence, otherwise ask its reviewer to close it.
 
 ### Before every push
@@ -85,6 +88,7 @@ Replies to a review use `# | Point | Done`. No "Generated with" footer in commen
 - Merge a PR, force-push, or rewrite published history.
 - Push to another person's branch.
 - Approve the user's own PR.
+- Post a review, or a reply on someone else's PR or issue, before the user has said yes to that draft.
 - Change infrastructure, deployments or remote settings (rulesets, secrets, the project board's fields and options). Setting an item's Status on the board, when the user said yes to starting it, is fine.
 - Create a backlog issue without the user's OK. Record the follow-up under "Still open" in the PR instead.
 
@@ -134,4 +138,4 @@ One line per thing that happened and what the sweep did about it, then the user'
 |---|---|
 | #181 (RabbitMQ) | Martim to review again |
 
-Add what the sweep could not see, what it left for the user to decide, and follow-ups that wait for a merge. When nothing changed, say so in one sentence and show the table.
+Then the drafts waiting for a yes, each in full with where it would be posted. Add what the sweep could not see, what it left for the user to decide, and follow-ups that wait for a merge. When nothing changed, say so in one sentence and show the table.
