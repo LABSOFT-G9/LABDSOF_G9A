@@ -66,7 +66,7 @@ class IssueEventHandlersTest {
     }
 
     @Test
-    void aClosureCarriesTheEventsCorrelationId() {
+    void aClosureCarriesTheIssuesVersionAndTheEventsCorrelationId() {
         List<IssueClosure> applied = new ArrayList<>();
         IssueEventHandlers.closure(IssueEvents.ISSUE_RESOLVED, closure -> {
             applied.add(closure);
@@ -75,6 +75,7 @@ class IssueEventHandlersTest {
 
         assertThat(applied).singleElement().satisfies(closure -> {
             assertThat(closure.kind()).isEqualTo(IssueClosure.Kind.RESOLVED);
+            assertThat(closure.issueVersion()).as("the envelope's aggregateversion").isEqualTo(3);
             assertThat(closure.correlationId()).isEqualTo("corr-issue-1");
         });
     }
