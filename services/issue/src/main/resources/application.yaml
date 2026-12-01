@@ -26,6 +26,16 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  # RabbitMQ (ADR-003), as the `issue` broker user: it may publish only under
+  # `issue.` and read only issue.inbox (infra/rabbitmq). Confirms and returns
+  # are required by the messaging starter's outbox publisher.
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:issue}
+    password: ${RABBITMQ_PASSWORD:}
+    publisher-confirm-type: correlated
+    publisher-returns: true
 
 server:
   port: 8080
@@ -55,6 +65,11 @@ management:
         readiness:
           include: readinessState,db
           additional-path: "management:/readyz"
+  # The broker is not part of readiness: with RabbitMQ down, requests still
+  # succeed and the outbox keeps their events until it is back (ADR-003, item 7).
+  health:
+    rabbit:
+      enabled: false
 
 bmc:
   security:
@@ -67,3 +82,17 @@ bmc:
   seed-synthetic: ${BMC_SEED_SYNTHETIC:false}
   idempotency:
     purge-interval: PT1H
+  # The shared messaging starter (platform/, EN-02-02). The publisher sends the
+  # outbox; the consumer reads issue.inbox. BMC_MESSAGING_ENABLED=false starts
+  # the service without the broker (tests); the outbox then only grows.
+  messaging:
+    outbox:
+      enabled: ${BMC_MESSAGING_ENABLED:true}
+      # Written for the record, but no queue is bound to them (ADR-001, open
+      # item): sending them would be returned and parked (EN-02-07). They stay
+      # `pending` and out of the lag metric. IssueReopened comes with US-09-02
+      # (#182); EventRoutingTest checks the list against infra/rabbitmq.
+      not-published-types: ReportSubmitted,IssueTriaged,IssueSummaryPublished,IssueReopened
+    inbox:
+      enabled: ${BMC_MESSAGING_ENABLED:true}
+      queue: issue.inbox

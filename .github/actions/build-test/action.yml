@@ -26,6 +26,22 @@ runs:
         java-version: "25"
         cache: maven
         cache-dependency-path: ${{ inputs.dir }}/pom.xml
+    # Issue, Dispatch and Notification depend on the messaging starter
+    # (platform/, ADR-003), which is not published anywhere: install it into
+    # the runner's local Maven repository first. Its own tests run in pr.yml's
+    # `platform` job.
+    - if: inputs.language == 'maven'
+      name: Install the messaging starter
+      shell: bash
+      working-directory: ${{ inputs.dir }}
+      run: |
+        if grep -q '<artifactId>bmc-messaging-spring-boot-starter</artifactId>' pom.xml \
+          && [ "$(basename "$PWD")" != bmc-messaging-spring-boot-starter ]; then
+          mvn --batch-mode --no-transfer-progress \
+            -f "$GITHUB_WORKSPACE/platform/bmc-messaging-spring-boot-starter/pom.xml" install -Dmaven.test.skip=true
+        else
+          echo "No dependency on the messaging starter"
+        fi
     - if: inputs.language == 'maven'
       name: Maven verify
       shell: bash
