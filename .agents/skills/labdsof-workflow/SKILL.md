@@ -5,7 +5,7 @@ description: "Use when working in the LABDSOF_G9A repository (Building Maintenan
 
 # LABDSOF_G9A — team workflow
 
-Mirrored for every agent harness: canonical `.agents/skills/labdsof-workflow/SKILL.md` (open standard, read by Codex and opencode), copies in `.claude/skills/` (Claude Code) and `.opencode/skills/` (opencode). T3 Code runs these harnesses, so it uses the same files. Edit the canonical copy, copy it over both mirrors, then run `scripts/check-skill-mirrors.sh` (fails on any drift). The repository root `AGENTS.md` is loaded every session and holds only the always-on rules plus a pointer here; this skill is the single source for the details.
+Mirrored for every agent harness: canonical `.agents/skills/labdsof-workflow/SKILL.md` (open standard, read by Codex and opencode), copies in `.claude/skills/` (Claude Code) and `.opencode/skills/` (opencode). T3 Code runs these harnesses, so it uses the same files. Edit the canonical copy, copy it over both mirrors, then run `scripts/check-skill-mirrors.sh` (fails on any drift; skips git-ignored skills). Third-party skills pinned in `skills-lock.json` are not committed: `npx skills install -a claude-code opencode -y` restores their files into `.agents/skills/` with symlinks in `.claude/skills/`, and they stay listed in `.gitignore`. The repository root `AGENTS.md` is loaded every session and holds only the always-on rules plus a pointer here; this skill is the single source for the details.
 
 ## Project snapshot
 

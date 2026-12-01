@@ -16,6 +16,14 @@ Canonical copies live in `.agents/skills/` (open standard), mirrored byte-for-by
 
 `grilling` and `grill-me` are vendored from `mattpocock/skills`, `council` and `sol-loop` from `t3dotgg/tstack` (all MIT); keep their `LICENSE` files and pinned `source`.
 
+Optional third-party design skills (`design-taste-frontend`, `design-dna`, `motion-design`, `gsap-*`, `threejs-*`) are pinned in `skills-lock.json` and git-ignored, not committed. Restore them with `npx skills install -a claude-code opencode -y`; add or update one with `npx skills add <repo> -a claude-code opencode -y`, then add it to `.gitignore` and commit only the lockfile.
+
+When applying them to `services/client`, the client is an app (forms, lists, dashboards), not a marketing site:
+
+- Animate with `tw-animate-css` and CSS. Add GSAP, three.js or another animation library only after a recorded team decision (DEC-XX).
+- Self-host every font, image and icon: the CSP allows only `'self'`, so CDN fonts and hotlinked photos break in `vite preview` and the image.
+- Every animation respects `prefers-reduced-motion` (the client's `styles.css` already has the block).
+
 ## Non-negotiables
 
 - Never invent sources, results or evidence; cite exact URLs with access dates and separate supplier claims / observed behaviour / unknown.

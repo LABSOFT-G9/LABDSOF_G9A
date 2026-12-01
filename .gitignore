@@ -9,3 +9,16 @@ __pycache__/
 !.env.example
 # Client dev sign-in over the local stack (npm run dev:stack): no secrets, only flags
 !services/client/.env.stack
+
+# Third-party skills pinned in skills-lock.json; restore with `npx skills install -a claude-code opencode -y`.
+# Files land in .agents/skills/, Claude Code gets symlinks (no trailing slash so the symlinks match).
+/.agents/skills/design-dna
+/.agents/skills/design-taste-frontend
+/.agents/skills/gsap-*
+/.agents/skills/motion-design
+/.agents/skills/threejs-*
+/.claude/skills/design-dna
+/.claude/skills/design-taste-frontend
+/.claude/skills/gsap-*
+/.claude/skills/motion-design
+/.claude/skills/threejs-*
