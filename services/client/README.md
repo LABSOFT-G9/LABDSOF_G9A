@@ -245,6 +245,31 @@ there. Two rules are off because the test DOM applies no CSS: `color-contrast`, 
 sidebar and the bottom bar are both "Main" navigation and CSS shows one at a time. axe does not replace the manual
 keyboard pass each UI story records in its PR.
 
+## Design
+
+- **Palettes** (Settings → Colour palette): Graphite (the default, black and white), Ocean, Forest and Sunset, on top
+  of light/dark/system. A palette recolours only the accent: `--primary`, `--ring`, the active navigation item and
+  the `--chart-1..5` ramp. Surfaces stay neutral and status hues never change. `[data-palette]` on `<html>`
+  (`src/shared/theme.tsx`, applied before first paint by `public/theme-init.js`); any element may set it to preview
+  a palette in place (the Settings swatches do). `test/palettes.test.ts` holds every primary to 4.5:1 against its text.
+- **Motion tokens** (`--ease-out`, `--duration-fast|base|slow` in `src/styles.css`), used as `ease-(--ease-out)`,
+  `duration-(--duration-fast)`. Pages enter once with a short fade; under `prefers-reduced-motion` nothing moves.
+- **Building view** (`src/shared/components/building/`, DEC-12, proposed): a building as stacked storeys with a floor
+  highlighted or tinted by open issues. The 3D model (three.js + React Three Fiber) is a lazy chunk (~240 kB
+  gzipped), loaded only where a building is drawn and left out of the service worker's precache. It is
+  `aria-hidden`: the floor list beside it carries the same information, and replaces it without WebGL (jsdom, old or
+  locked-down browsers). Its colours are read from the page's tokens, so it follows the theme and palette.
+- **Floors** (`src/shared/lib/building.ts`): ASSUMPTION. Areas have no floor in the Issue service, so `floorOf()` reads
+  it from the area's name ("Garage level -1" → -1, "Unit 2B" → 2, "Roof terrace" → roof); a name it cannot place
+  highlights nothing. A `floor` field on areas would replace it.
+- **Landing page** (`/` without a session, `src/features/landing/`): what BMC does, the six steps with a live issue
+  frame, the roles and the privacy points. Signed-in visitors are still sent to the dashboard or their return path.
+- **Dashboard** (`src/features/dashboard/`): role-aware. Administrators get the building's KPIs
+  (`computeKpis()` in `kpis.ts`), what needs attention, issues by state and category, and open issues per floor.
+  Residents get their building with their floor and their latest issues; contractors their requests. With no
+  aggregate endpoint, the figures come from up to five pages of `GET /issues`, and the page says when that was not
+  all of them.
+
 ## Known limits
 
 - `/me`, the report endpoints and `/buildings/{id}/areas` match the Issue service (US-01-01). The issue, history and

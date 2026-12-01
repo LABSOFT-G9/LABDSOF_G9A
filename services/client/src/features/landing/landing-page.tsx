@@ -149,16 +149,17 @@ function Workflow() {
   return (
     <section id="workflow" aria-labelledby="workflow-title" className={cn(SECTION, "bg-muted/40 border-y")}>
       <div className={cn(WRAP, "grid items-center gap-10 lg:grid-cols-2")}>
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <div className="space-y-2">
             <h2 id="workflow-title" className="text-3xl font-semibold tracking-tight sm:text-4xl">
               {L.workflow.title}
             </h2>
             <p className="text-muted-foreground">{L.workflow.lead}</p>
           </div>
-          <ol className="grid gap-2 sm:grid-cols-2">
+          {/* Phones: a row of step chips over the frame, which then carries the chosen step's words. */}
+          <ol className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0 lg:pb-0">
             {L.workflow.steps.map((s, i) => (
-              <li key={s.id}>
+              <li key={s.id} className="shrink-0 lg:shrink">
                 <button
                   type="button"
                   aria-pressed={s.id === active}
@@ -180,7 +181,7 @@ function Workflow() {
                   </span>
                   <span className="space-y-0.5">
                     <span className="block text-sm font-semibold">{s.title}</span>
-                    <span className="text-muted-foreground block text-xs leading-5">{s.body}</span>
+                    <span className="text-muted-foreground hidden text-xs leading-5 lg:block">{s.body}</span>
                   </span>
                 </button>
               </li>
@@ -189,7 +190,7 @@ function Workflow() {
         </div>
 
         {/* The product itself, as live HTML: the issue at the chosen step. */}
-        <figure aria-label={demo.frame} className="bg-background overflow-hidden rounded-2xl border shadow-xl">
+        <figure aria-label={demo.frame} className="bg-background min-w-0 overflow-hidden rounded-2xl border shadow-xl">
           <div className="bg-muted/60 flex items-center gap-1.5 border-b px-4 py-2.5" aria-hidden>
             <span className="bg-border size-2.5 rounded-full" />
             <span className="bg-border size-2.5 rounded-full" />
@@ -205,6 +206,10 @@ function Workflow() {
               <IssueStateBadge state={step.state} />
             </div>
             <IssueProgress state={step.state} />
+            <p className="text-sm lg:hidden">
+              <span className="font-semibold">{step.title}. </span>
+              {step.body}
+            </p>
             <blockquote className="bg-muted/50 rounded-lg p-3 text-sm">{demo.report}</blockquote>
             {index >= 1 ? (
               <div className="flex items-start gap-3 rounded-lg border p-3">
