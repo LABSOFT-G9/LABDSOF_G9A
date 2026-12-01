@@ -33,10 +33,13 @@ import pt.isep.bmc.dispatch.domain.intervention.InterventionState;
  *       booking that exists or may exist is cancelled at the calendar by the
  *       booking worker;</li>
  *   <li>a terminal or already pending intervention does not change, so a
- *       repeated or late event has no effect.</li>
+ *       repeated event has no effect;</li>
+ *   <li>an intervention of the issue after it was reopened does not change
+ *       either: a closure that arrives that late, for example replayed from
+ *       the dead-letter queue, is about the issue before it
+ *       ({@link Intervention#createdBefore}).</li>
  * </ul>
- * Deduplication by event ID is the messaging starter's (EN-02-02); this is
- * idempotent by state before it is wired.
+ * The messaging starter also deduplicates by event ID (EN-02-02).
  */
 public final class IssueClosureService implements ApplyIssueClosureUseCase {
 
@@ -79,6 +82,9 @@ public final class IssueClosureService implements ApplyIssueClosureUseCase {
                 return 0;
             }
             Intervention current = interventions.findForUpdate(active.get()).orElseThrow();
+            if (!current.createdBefore(closure.issueVersion())) {
+                return 0;
+            }
             Optional<Booking> latest = bookings.findLatestForUpdate(current.id()).filter(Booking::isActive);
             Optional<Booking.CancellationStart> start = current.state() == InterventionState.COMPLETION_REPORTED
                     ? Optional.empty()

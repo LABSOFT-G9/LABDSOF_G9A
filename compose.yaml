@@ -9,6 +9,10 @@
 #   DB_HOST, DB_PORT        the database host (MySQL 8.4, one database per service)
 #   <NAME>_DB_PASSWORD      ISSUE_, DISPATCH_, NOTIFICATION_, KEYCLOAK_
 #   KEYCLOAK_ADMIN_PASSWORD Keycloak's bootstrap administrator (first start only)
+#   RABBITMQ_ADMIN_PASSWORD RabbitMQ's administrator `bmc-admin` (management UI)
+#   <NAME>_BROKER_PASSWORD  ISSUE_, DISPATCH_, NOTIFICATION_, AI_TRIAGE_: each
+#                           service's broker user (infra/rabbitmq), 16 to 128
+#                           characters of A-Z a-z 0-9 . _ ~ + / = -
 #   BMC_EDGE_CLIENT_SECRET  secret of the Keycloak client `bmc-edge`
 #   OIDC_PLUGIN_SECRET      32 characters; encrypts the browser session cookie
 #   BMC_SEED_SYNTHETIC      "true" only on dev (never prod): synthetic buildings
@@ -18,9 +22,9 @@
 # Secrets never live in this file or in Git. A missing one stops the deploy
 # (`:?`), so nothing starts with a default secret.
 #
-# Traefik, Keycloak, Mailpit and the six services, ADR-004's routes. RabbitMQ
-# and the egress network are added when the services use them. Pins: images by
-# digest, read 2026-11-21 (Mailpit: 2026-11-24).
+# Traefik, Keycloak, Mailpit, RabbitMQ and the six services, ADR-004's routes.
+# The egress network is added when a service uses it. Pins: images by digest,
+# read 2026-11-21 (Mailpit: 2026-11-24); RabbitMQ is built (infra/rabbitmq).
 name: bmc
 
 services:
@@ -159,6 +163,34 @@ services:
       MP_MAX_MESSAGES: "500"
     networks: [internal]
 
+  # Message broker (ADR-003): the topic exchange bmc.events, one quorum queue
+  # per consumer with its dead-letter queue, and one user per service, all
+  # declared by the image at start (infra/rabbitmq). Internal only, never
+  # routed: reach the management UI (port 15672) through a tunnel.
+  rabbitmq:
+    image: ghcr.io/labsoft-g9/labdsof-rabbitmq:${BMC_TAG:?}
+    restart: unless-stopped
+    # The node is named after the host name (rabbit@rabbitmq), and its data in
+    # the volume belongs to that name: a new container must keep it.
+    hostname: rabbitmq
+    mem_limit: 512m
+    networks: [internal]
+    environment:
+      RABBITMQ_ADMIN_PASSWORD: ${RABBITMQ_ADMIN_PASSWORD:?}
+      ISSUE_BROKER_PASSWORD: ${ISSUE_BROKER_PASSWORD:?}
+      DISPATCH_BROKER_PASSWORD: ${DISPATCH_BROKER_PASSWORD:?}
+      NOTIFICATION_BROKER_PASSWORD: ${NOTIFICATION_BROKER_PASSWORD:?}
+      AI_TRIAGE_BROKER_PASSWORD: ${AI_TRIAGE_BROKER_PASSWORD:?}
+    volumes:
+      # Queued messages survive a redeploy.
+      - rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+
   client:
     image: ghcr.io/labsoft-g9/labdsof-client:${BMC_TAG:?}
     restart: unless-stopped
@@ -180,6 +212,10 @@ services:
       DB_NAME: issue
       DB_USER: issue
       DB_PASSWORD: ${ISSUE_DB_PASSWORD:-}
+      # Its own broker user (infra/rabbitmq).
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: issue
+      RABBITMQ_PASSWORD: ${ISSUE_BROKER_PASSWORD:?}
       # Token validation (ADR-005): the issuer is Keycloak's public address;
       # the signing keys are fetched on the internal network, not through the
       # edge. The service validates every token itself.
@@ -206,13 +242,17 @@ services:
       DB_NAME: dispatch
       DB_USER: dispatch
       DB_PASSWORD: ${DISPATCH_DB_PASSWORD:-}
+      # Its own broker user (infra/rabbitmq).
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: dispatch
+      RABBITMQ_PASSWORD: ${DISPATCH_BROKER_PASSWORD:?}
       # Token validation (ADR-005), as for issue: public issuer, keys fetched
       # on the internal network.
       OIDC_ISSUER_URI: https://${BMC_PUBLIC_HOST:?}/auth/realms/bmc
       OIDC_JWK_SET_URI: http://keycloak:8080/auth/realms/bmc/protocol/openid-connect/certs
       OIDC_AUDIENCE: ${OIDC_AUDIENCE:-bmc-api}
-      # Synthetic catalogue and, until RabbitMQ is wired, a projection
-      # stand-in; "true" only on local and dev.
+      # Synthetic catalogue and a projection stand-in from before RabbitMQ;
+      # "true" only on local and dev.
       BMC_SEED_SYNTHETIC: ${BMC_SEED_SYNTHETIC:-false}
     labels:
       traefik.enable: "true"
@@ -232,6 +272,10 @@ services:
       DB_NAME: notification
       DB_USER: notification
       DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-}
+      # Its own broker user (infra/rabbitmq).
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: notification
+      RABBITMQ_PASSWORD: ${NOTIFICATION_BROKER_PASSWORD:?}
       # Token validation (ADR-005), as for issue: public issuer, keys fetched
       # on the internal network.
       OIDC_ISSUER_URI: https://${BMC_PUBLIC_HOST:?}/auth/realms/bmc
@@ -266,3 +310,5 @@ networks:
 volumes:
   # Let's Encrypt account and certificates (acme.json); survives redeploys.
   letsencrypt: {}
+  # RabbitMQ's messages and node state.
+  rabbitmq: {}

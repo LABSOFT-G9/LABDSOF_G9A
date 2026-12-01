@@ -21,8 +21,10 @@ import pt.isep.bmc.dispatch.domain.projection.ProjectedMembership;
  * out-of-order arrival leave the same result. Each event is one transaction
  * holding the row's lock.
  *
- * <p>Deduplication by event ID is the messaging starter's (EN-02-02); applying
- * by version makes a duplicate harmless before it is wired.
+ * <p>The messaging starter also deduplicates by event ID (EN-02-02). It calls
+ * this inside its own transaction, which this one then joins: there a
+ * concurrent write marks the whole transaction for rollback, so attempting it
+ * again here cannot commit, and the message is delivered again instead.
  */
 public final class ProjectionService implements ApplyIssueStateChangedUseCase, ApplyMembershipChangeUseCase {
 
