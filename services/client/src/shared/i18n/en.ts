@@ -58,6 +58,15 @@ export const en = {
     light: "Light",
     dark: "Dark",
     toggle: "Toggle theme",
+    paletteLabel: "Colour palette",
+    paletteHint: "Recolours buttons, focus rings, the active page and charts. Status colours never change.",
+    palettes: {
+      graphite: { name: "Graphite", hint: "Black and white, the default" },
+      ocean: { name: "Ocean", hint: "Calm blue" },
+      forest: { name: "Forest", hint: "Deep green" },
+      sunset: { name: "Sunset", hint: "Warm terracotta" },
+    },
+    previewAction: "Action",
   },
   dashboard: {
     greeting: (name: string) => `Hello, ${name}`,
