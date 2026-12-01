@@ -865,9 +865,8 @@ export const en = {
       notAllowed: (state: string) => `This issue is now “${state}”. Nothing was changed.`,
       notReportedYet: (state: string) =>
         `The completion report has not reached this issue, which is now “${state}”. Nothing was changed.`,
-      endingTitle: "Wait for the cancellation",
-      ending:
-        "An earlier intervention has not ended yet. Nothing was changed. Try again once its cancellation is done.",
+      endingTitle: "Wait for the intervention to end",
+      ending: "An earlier intervention has not ended yet. Nothing was changed. Try again once it has ended.",
     },
   },
   notifications: {

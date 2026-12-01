@@ -115,7 +115,7 @@ describe("the closure panel, for the building's administrator", () => {
     await user.selectOptions(within(card).getByLabelText("Why it is reopened"), "closed_by_mistake");
     await user.type(within(card).getByLabelText("Reason"), "Wrong issue.");
     await user.click(within(card).getByRole("button", { name: "Reopen the issue" }));
-    const alert = await within(card).findByText("Wait for the cancellation", undefined, SLOW);
+    const alert = await within(card).findByText("Wait for the intervention to end", undefined, SLOW);
     expect(alert.closest("[role=alert]")).toHaveTextContent("An earlier intervention has not ended yet.");
     expect(within(card).getByLabelText("Reason")).toHaveValue("Wrong issue.");
   }, 15_000);
