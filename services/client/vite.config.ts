@@ -69,6 +69,9 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
+          // The 3D building (three.js, DEC-12) is ~240 kB gzipped and drawn on few pages: fetched when needed, never
+          // part of every install.
+          globIgnores: ["**/building-scene-*.js"],
           navigateFallback: "/index.html",
           // Navigations to the edge (sign-in, sign-out) must reach the network, not the cached shell.
           navigateFallbackDenylist: EDGE_PATHS.map((path) => new RegExp(`^${path}(/|$)`)),
@@ -78,6 +81,8 @@ export default defineConfig(({ mode }) => {
         },
       }),
     ],
+    // Only the lazy 3D building chunk (three.js, DEC-12) passes 500 kB; the app's own chunks stay far below.
+    build: { chunkSizeWarningLimit: 1000 },
     server: { port: 5173, proxy },
     preview: { port: 4173, proxy, headers: { "Content-Security-Policy": CSP } },
   };

@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { ChevronRight, CloudOff, LogIn, LogOut } from "lucide-react";
 import { useAppContext } from "@/app/context";
 import type { AuthState } from "@/features/auth/session";
@@ -50,7 +50,9 @@ export function LoginPage({ auth, redirectTo }: { auth: AuthState; redirectTo: s
       <DocumentTitle title={t.auth.signIn} />
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center gap-3 text-center">
-          <Logo className="size-12" />
+          <Link to="/" aria-label={`${t.app.name}, ${t.landing.home}`} className="rounded-xl">
+            <Logo className="size-12" />
+          </Link>
           <h1 tabIndex={-1} className="text-2xl font-semibold outline-none">
             {t.auth.title}
           </h1>
@@ -119,6 +121,11 @@ export function LoginPage({ auth, redirectTo }: { auth: AuthState; redirectTo: s
             {signIn.isPending ? t.auth.signingIn : t.auth.signIn}
           </Button>
         )}
+        <p className="text-center text-sm">
+          <Link to="/" className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline">
+            {t.landing.backHome}
+          </Link>
+        </p>
       </div>
     </main>
   );

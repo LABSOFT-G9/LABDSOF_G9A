@@ -68,6 +68,136 @@ export const en = {
     },
     previewAction: "Action",
   },
+  landing: {
+    title: "Fault coordination for condominium buildings",
+    nav: { workflow: "Workflow", roles: "Roles", trust: "Privacy" },
+    signIn: "Sign in",
+    eyebrow: "For residents, administrators and contractors",
+    heading: "Fault coordination for condominium buildings",
+    lead: "Residents report a broken lift or a leak in a minute. The administrator confirms the triage, chooses a contractor and books the visit. Everyone follows the same issue until it is closed.",
+    fact: "Six steps from report to closure, each one kept in the issue's history.",
+    primary: "Sign in to BMC",
+    secondary: "See the workflow",
+    workflow: {
+      title: "From report to closure in six steps",
+      lead: "Choose a step to see the issue as BMC shows it.",
+      steps: [
+        {
+          id: "report",
+          state: "received",
+          title: "Report",
+          body: "A resident chooses the building and the area and describes the fault. BMC opens an issue for it.",
+          actor: "Resident",
+        },
+        {
+          id: "triage",
+          state: "triaged",
+          title: "Triage",
+          body: "An AI suggestion proposes a category and an urgency. The administrator confirms or corrects it, with a reason.",
+          actor: "Administrator",
+        },
+        {
+          id: "contractor",
+          state: "in_coordination",
+          title: "Contractor",
+          body: "The administrator chooses an eligible contractor and approves the terms. The contractor accepts or declines.",
+          actor: "Administrator and contractor",
+        },
+        {
+          id: "booking",
+          state: "scheduled",
+          title: "Booking",
+          body: "The visit goes on the contractor's calendar, or is confirmed by hand when the calendar cannot answer.",
+          actor: "Contractor",
+        },
+        {
+          id: "intervention",
+          state: "in_progress",
+          title: "Intervention",
+          body: "The contractor does the work on the day and reports it complete.",
+          actor: "Contractor",
+        },
+        {
+          id: "closure",
+          state: "resolved",
+          title: "Closure",
+          body: "The administrator checks the work and closes the issue, or reopens it if the fault is still there.",
+          actor: "Administrator",
+        },
+      ],
+      demo: {
+        frame: "Issue in BMC",
+        area: "Garage level -1",
+        building: "Synthetic Building A",
+        report: "Water is running down the wall next to the ramp.",
+        suggestion: "Plumbing · High urgency",
+        suggestionBy: "Suggested by AI, confirmed by the administrator",
+        next: "Next",
+        actor: "Who acts",
+      },
+    },
+    roles: {
+      title: "One issue, three roles",
+      items: {
+        resident: {
+          title: "Residents",
+          points: [
+            "Report a fault in a minute",
+            "Follow its progress and get notified",
+            "Say a shared problem affects you too",
+          ],
+        },
+        administrator: {
+          title: "Administrators",
+          points: [
+            "Triage with an AI suggestion you confirm",
+            "Choose and approve a contractor",
+            "Check the work before closing",
+          ],
+        },
+        contractor: {
+          title: "Contractors",
+          points: [
+            "Receive requests with the work described",
+            "Accept or decline the terms",
+            "Book visits on your calendar",
+          ],
+        },
+      },
+    },
+    trust: {
+      title: "Made for buildings people share",
+      items: {
+        privacy: {
+          title: "Private reports, shared summaries",
+          body: "A report's text stays with the administrator. Neighbours see only the summary the administrator publishes.",
+        },
+        notifications: {
+          title: "A notification at each step",
+          body: "Everyone following an issue hears when it moves on, without asking.",
+        },
+        install: {
+          title: "On any phone",
+          body: "Add BMC to the home screen and it opens like an app.",
+        },
+        access: {
+          title: "Readable by everyone",
+          body: "Every state is told in words and icons, never by colour alone.",
+        },
+      },
+    },
+    close: { title: "Report the next fault in BMC", action: "Sign in to BMC" },
+    footer:
+      "BMC — Building Maintenance Coordinator · ISEP LABDSOF 2026/27 · Every name and building shown is synthetic.",
+    home: "Home",
+    backHome: "What is BMC?",
+  },
+  progress: {
+    label: "Progress",
+    step: (state: string, step: number, total: number) => `${state}, step ${step} of ${total}`,
+    cancelled: "Cancelled: this issue left the path below.",
+    status: { done: "done", current: "now", upcoming: "to come" },
+  },
   building: {
     floor: (level: number | "roof") =>
       level === "roof" ? "Roof" : level === 0 ? "Ground floor" : level < 0 ? `Basement ${level}` : `Floor ${level}`,

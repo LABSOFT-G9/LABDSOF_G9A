@@ -68,6 +68,7 @@ function Controls({ target, autoRotate }: { target: number; autoRotate: boolean 
     controls.autoRotateSpeed = 0.8;
     controls.target.set(0, target, 0);
     controls.update();
+    invalidate(); // `demand` loop: draw once with the new target, or the first frame still looks at the origin.
     // `frameloop="demand"`: draw again only while the building moves (a drag, or damping settling).
     const redraw = () => invalidate();
     controls.addEventListener("change", redraw);
@@ -158,7 +159,8 @@ export default function BuildingScene({
   const top = (ordered.length - 1 - ground) * STOREY;
   const bottom = -ground * STOREY;
   const centre = (top + bottom) / 2;
-  const distance = Math.max(9, (top - bottom) * 1.7);
+  // Far enough for the whole building, roof to deepest basement, with a margin, at this field of view.
+  const distance = Math.max(8, (top - bottom + 1) * 1.75);
 
   useEffect(() => {
     document.body.style.cursor = hovered !== null && onSelectFloor ? "pointer" : "";
@@ -180,8 +182,8 @@ export default function BuildingScene({
       <Controls target={centre} autoRotate={autoRotate} />
       {/* The ground: a thin plate the basements sit under. */}
       <mesh position={[0, -0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[WIDTH * 2.6, DEPTH * 2.6]} />
-        <meshStandardMaterial color={tokens.border} transparent opacity={0.35} depthWrite={false} />
+        <circleGeometry args={[WIDTH * 0.95, 64]} />
+        <meshStandardMaterial color={tokens.muted} transparent opacity={0.14} depthWrite={false} />
       </mesh>
       {ordered.map((level, index) => (
         <Storey

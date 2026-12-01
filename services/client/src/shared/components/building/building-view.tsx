@@ -51,8 +51,10 @@ export function BuildingView({ name, variant = "card", className, ...floors }: B
     <div
       aria-hidden
       className={cn(
-        "from-muted/60 relative overflow-hidden rounded-xl bg-linear-to-b to-transparent",
-        hero ? "aspect-square w-full" : "aspect-[4/3] w-full sm:aspect-square",
+        "relative overflow-hidden rounded-xl",
+        hero
+          ? "aspect-square w-full"
+          : "from-muted/50 aspect-[4/3] w-full bg-linear-to-b to-transparent sm:aspect-square",
       )}
     >
       <SceneBoundary>
@@ -68,7 +70,9 @@ export function BuildingView({ name, variant = "card", className, ...floors }: B
     </div>
   ) : null;
 
-  if (hero) return <div className={className}>{model}</div>;
+  // Hero without WebGL: the floors as text, so the first screen never shows an empty frame.
+  if (hero)
+    return <div className={className}>{model ?? <FloorList {...floors} className="rounded-xl border p-4" />}</div>;
   return (
     <div className={cn("grid items-center gap-4", model && "sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]", className)}>
       {model}

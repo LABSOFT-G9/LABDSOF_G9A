@@ -60,11 +60,12 @@ describe("app (mock adapters)", () => {
     expect(router.state.location.pathname).toBe("/dashboard");
   });
 
-  it("keeps the remembered return path while there is no session", async () => {
+  it("shows the landing page without a session, keeping the remembered return path", async () => {
     rememberReturnTo("/issues");
     renderApp("/");
 
-    await screen.findByRole("heading", { name: "Sign in to BMC" });
+    await screen.findByRole("heading", { level: 1, name: "Fault coordination for condominium buildings" });
+    expect(screen.getAllByRole("link", { name: /Sign in/ })[0]).toHaveAttribute("href", "/login");
     expect(takeReturnTo()).toBe("/issues");
   });
 
