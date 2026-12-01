@@ -15,6 +15,13 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  # RabbitMQ (ADR-003), as the `notification` broker user: it may only read
+  # notification.inbox (infra/rabbitmq).
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:notification}
+    password: ${RABBITMQ_PASSWORD:}
 
 server:
   port: 8080
@@ -44,6 +51,11 @@ management:
         readiness:
           include: readinessState,db
           additional-path: "management:/readyz"
+  # The broker is not part of readiness: with RabbitMQ down, requests still
+  # succeed; queued events wait in RabbitMQ (ADR-003, item 7).
+  health:
+    rabbit:
+      enabled: false
 
 bmc:
   security:
@@ -58,3 +70,10 @@ bmc:
       # Proposals to calibrate (ADR-007, EN01-U7), not measured values.
       max-attempts: 5
       retry-delay: 2s
+  # The shared messaging starter (platform/, EN-02-02): the consumer reads
+  # notification.inbox. Notification publishes nothing. BMC_MESSAGING_ENABLED=false
+  # starts the service without the broker (tests).
+  messaging:
+    inbox:
+      enabled: ${BMC_MESSAGING_ENABLED:true}
+      queue: notification.inbox

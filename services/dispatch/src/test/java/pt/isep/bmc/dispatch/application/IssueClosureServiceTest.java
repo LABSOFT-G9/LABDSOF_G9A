@@ -5,6 +5,8 @@ import static pt.isep.bmc.dispatch.application.ApplicationFixtures.*;
 
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import pt.isep.bmc.dispatch.application.command.BookingWorker;
 import pt.isep.bmc.dispatch.application.command.CompletionCommand;
 import pt.isep.bmc.dispatch.application.command.ExecutionService;
@@ -15,6 +17,7 @@ import pt.isep.bmc.dispatch.domain.booking.BookingState;
 import pt.isep.bmc.dispatch.domain.event.InterventionCancellationPending;
 import pt.isep.bmc.dispatch.domain.event.InterventionCancelled;
 import pt.isep.bmc.dispatch.domain.intervention.CancelReason;
+import pt.isep.bmc.dispatch.domain.intervention.Intervention;
 import pt.isep.bmc.dispatch.domain.intervention.InterventionState;
 
 /** US-09, technical design 4.3 step 8: Issue's closure ends the issue's intervention, once. */
@@ -25,8 +28,13 @@ class IssueClosureServiceTest {
     IssueClosureService service = new IssueClosureService(f.ports, f.ports, f.ports, f.ports, f.ports, f.ports, f.clock);
     BookingWorker worker = new BookingWorker(f.ports, f.ports, f.ports, calendar, f.ports, f.ports, f.clock);
 
+    /** The closure of the issue the intervention was created for: its next version. */
     IssueClosure closure(IssueClosure.Kind kind) {
-        return new IssueClosure(f.issueId, kind, "c-issue");
+        return closure(kind, f.stored().projectedIssueVersion() + 1);
+    }
+
+    IssueClosure closure(IssueClosure.Kind kind, long issueVersion) {
+        return new IssueClosure(f.issueId, issueVersion, kind, "c-issue");
     }
 
     @Test
@@ -77,6 +85,23 @@ class IssueClosureServiceTest {
         assertThat(f.ports.outbox).hasSize(events);
         assertThat(f.ports.bookings.values()).singleElement()
                 .satisfies(b -> assertThat(b.state()).as("the work was done").isEqualTo(BookingState.CONFIRMED));
+    }
+
+    @ParameterizedTest
+    @EnumSource(IssueClosure.Kind.class)
+    void aClosureFromBeforeTheReopeningLeavesTheNewInterventionAlone(IssueClosure.Kind kind) {
+        f.sent();
+        Intervention before = f.stored();
+        int events = f.ports.outbox.size();
+
+        assertThat(service.apply(closure(kind, before.projectedIssueVersion() - 1))).as("an earlier closure").isZero();
+        assertThat(service.apply(closure(kind, before.projectedIssueVersion())))
+                .as("a closure never has the version the intervention was created from").isZero();
+
+        assertThat(f.stored()).isEqualTo(before);
+        assertThat(f.ports.outbox).hasSize(events);
+        assertThat(service.apply(closure(kind))).as("the closure after it").isEqualTo(1);
+        assertThat(f.stored().state()).isEqualTo(InterventionState.CANCELLED);
     }
 
     @Test

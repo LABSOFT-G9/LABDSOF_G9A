@@ -186,7 +186,7 @@ None of the values was measured under load: there is no load yet. They stay star
 | 1 | A failed message is returned with `basic.reject` and requeue, never `basic.nack` | ADR-003 record; technical design 4.6 (in PR #142) |
 | 2 | "Up to 5 deliveries" is 6 with a limit of 5 | ADR-003 record; value open for the team |
 | 3 | Consumers parse payloads with unknown fields ignored | Contracts README, with the first consumer |
-| 4 | The topology can be declared by a definitions file at broker start, with per-service users that cannot declare or bind | Confirms ADR-003, item 2; the file comes with RabbitMQ in the stack (#78) |
+| 4 | The topology can be declared by a definitions file at broker start, with per-service users that cannot declare or bind | Confirms ADR-003, item 2; the file is `infra/rabbitmq/definitions.json` (#78) |
 
 ## 5. Still open after the spike
 
@@ -194,7 +194,7 @@ None of the values was measured under load: there is no load yet. They stay star
 |---|---|---|
 | 3 | A browser pass for `SameSite=Strict`, cookie size with real token sizes, an automated check of token renewal | Ricardo, with EN-02-04 (#80) |
 | 4 | A test that kills the publisher's process between the confirm and the commit | Ricardo, with #78 |
-| 5 | The Spring consumer as a restricted broker user | Ricardo, with #78 |
+| 5 | Done in EN-02-02 (#78): each Spring service's `MessagingIT` consumes as its own user from `infra/rabbitmq`, without configure permission | — |
 | 7 | The consumer inside the AI image, beside gunicorn | Sandro, US-03-01 |
 | 8 | arm64, load, and memory limits per service | Martim (EN01-U3) |
 | 9 | Storage adapter on Garage and R2 | With the first story that stores a file |
