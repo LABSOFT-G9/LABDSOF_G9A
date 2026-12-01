@@ -17,6 +17,7 @@ import pt.isep.bmc.issue.domain.event.IssueSummaryPublished;
 import pt.isep.bmc.issue.domain.event.IssueTriaged;
 import pt.isep.bmc.issue.domain.event.MembershipGranted;
 import pt.isep.bmc.issue.domain.event.MembershipRevoked;
+import pt.isep.bmc.issue.domain.event.NotificationRequested;
 import pt.isep.bmc.issue.domain.event.ReportSubmitted;
 import pt.isep.bmc.issue.domain.event.TriageRequested;
 import pt.isep.bmc.issue.domain.issue.IssueCategory;
@@ -34,7 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
  * design 4.4). Routing key {@code issue.<eventType>}.
  *
  * <p>The publisher that sends pending rows to {@code bmc.events} with publisher
- * confirms belongs to the shared messaging starter of EN-02-02 (#78). The
+ * confirms is the shared messaging starter's (EN-02-02, #78). The
  * {@code data} layout follows technical design 4.4 and will be aligned with the
  * {@code .proto} schemas when {@code contracts/proto} exists. Payloads are never
  * logged: {@code TriageRequested} carries report text.
@@ -142,6 +143,15 @@ class OutboxWriter implements EventOutbox {
                     e.membershipVersion());
             case MembershipRevoked e -> membership(data, e.membershipId(), e.userId(), e.buildingId(), e.role(),
                     e.membershipVersion());
+            case NotificationRequested e -> {
+                // proto3 JSON of bmc.notification.v1.NotificationRequested; no address or link: no invitation here.
+                data.put("notificationId", e.notificationId().toString());
+                data.put("sourceEventId", e.sourceEventId());
+                data.put("recipientUserIds", e.recipients().stream().map(UserId::value).toList());
+                data.put("templateKey", e.templateKey());
+                data.put("params", e.params());
+                data.put("priority", e.priority());
+            }
             case TriageRequested e -> {
                 data.put("issueId", e.issueId().toString());
                 data.put("issueVersion", e.issueVersion());

@@ -25,7 +25,9 @@ Implemented so far:
   - start, completion (by the contractor, or an administrator with a reason) and rework, with every completion report kept;
   - Issue's `IssueResolved` and `IssueCancelled` end the issue's intervention (technical design 4.3 step 8), through the booking cancellation of US-08.
 
-Not yet: RabbitMQ and the messaging starter (EN-02-02, [#78](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/78)), so no event reaches this service and the outbox rows stay `pending`. The consumer of `IssueResolved` and `IssueCancelled` then only calls `IssueEvents.closure` and `ApplyIssueClosureUseCase`, as it does for the projections. Also not yet: the Google Calendar adapter (US-13) and costs (US-11).
+Messaging (EN-02-02, [#78](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/78)): the shared starter publishes the outbox to RabbitMQ and reads `dispatch.inbox` (see [Projections and events](#projections-and-events)).
+
+Not yet: the Google Calendar adapter (US-13) and costs (US-11).
 
 ## Architecture
 
@@ -115,7 +117,8 @@ Paths are service-relative. The edge serves them under `/api/dispatch` and strip
 - **Issue's closure (technical design 3.2, 4.3 step 8).** `IssueResolved` or `IssueCancelled`, under the issue projection row's lock:
   - `completion_reported` becomes `closed`, with no event, because Issue made the closure;
   - an earlier state is cancelled with `issue_resolved` or `issue_cancelled`, through `cancellation_pending` while the booking is cancelled at the calendar;
-  - a terminal or pending intervention does not change, so a repeated or late event has no effect.
+  - a terminal or pending intervention does not change, so a repeated event has no effect;
+  - only an intervention created before the closure changes: its `projected_issue_version` is older than the event's `aggregateversion`. A closure that arrives after the issue was reopened, for example replayed from the dead-letter queue, leaves the new intervention alone.
 - **Events.** Each change writes one outbox row in its transaction, as CloudEvents JSON with the proto3 JSON `data` of `contracts/proto/bmc/dispatch/v1` and routing key `dispatch.<type>`. They carry IDs, versions, codes and the new `interventionState`, never the scope, terms or note. A repeated command writes nothing again.
 - **One active intervention per issue.** Saving a draft locks the issue's projection row, and so does applying an Issue event (technical design 4.3 step 8). A unique key on the active intervention per issue backs this up.
 - **Idempotency.** Same as Issue: the key is scoped per user and operation and kept for 24 hours. A replay re-checks the caller's permissions. The same key with a different body gets `422 IDEMPOTENCY_KEY_REUSED`.
@@ -130,14 +133,14 @@ Dispatch decides with its own copies of Issue's data. Only Issue's events write 
 
 Each event is applied by its version, so a repeated, late or out-of-order event changes nothing, and a replayed grant cannot undo a later revocation. `adapters/in/messaging/IssueEvents` reads the events' `data` (the proto3 JSON of `contracts/proto/bmc/issue/v1`).
 
-**Not wired yet.** The RabbitMQ handlers that call `ProjectionService` come with the messaging starter in EN-02-02 (#78). Deduplication by event ID is the starter's job, and so is its `processed_events` table. Until then, the integration tests feed synthetic events through the same mapping and use case.
+**From RabbitMQ** (EN-02-02, #78). `adapters/in/messaging/IssueEventHandlers` has one handler per event bound to `dispatch.inbox`: `IssueStateChanged`, `MembershipGranted`, `MembershipRevoked`, `IssueResolved` and `IssueCancelled`. The messaging starter records each event ID in `processed_events` and runs the handler in the same transaction, so a repeated delivery is acknowledged without running it again. `data` that `IssueEvents` cannot read goes to `dispatch.inbox.dlq` at once; any other failure goes back to the queue, and to the dead-letter queue after 5 deliveries. Dispatch's own outbox is published by the starter under `dispatch.`, as the broker user `dispatch`. Most integration tests still feed synthetic events through the same mapping and use cases; `MessagingIT` goes through the broker, including Issue's closures: one delivered twice cancels the request once, and one from before a reopening changes nothing.
 
 ## Synthetic seed
 
 `BMC_SEED_SYNTHETIC=true` (local and dev only) loads `db/seed/R__synthetic_fixtures.sql`:
 
 - **Catalogue.** Six synthetic contractors. Only `Synthetic Plumbing Co.` (`…e001`) is linked to a Keycloak account, `synthetic.contractor@bmc.example` (`sub …0301`). The others have no login (`user_id` NULL), so a request to one of them cannot be approved (`422 CONTRACTOR_HAS_NO_ACCOUNT`). Each has a calendar reference, `SIM-CTR-001` to `SIM-CTR-006`.
-- **Temporary projection stand-in**, until RabbitMQ is wired:
+- **Temporary projection stand-in**, from before RabbitMQ was wired. Issue now publishes the seeded memberships, and the stand-in rows have the same IDs and versions, so they change nothing. It goes once dev shows Issue's events arriving:
   - the five memberships Issue seeds, with the same IDs and versions;
   - one dispatchable plumbing issue in Synthetic Building A, `0199f2a0-0000-7000-8000-00000000f001`.
 
@@ -145,7 +148,7 @@ Each event is applied by its version, so a repeated, late or out-of-order event 
 
 ## Configuration
 
-The variables are the same as Issue's (see [its README](../issue/README.md#configuration)), with `DB_NAME` and `DB_USER` defaulting to `dispatch`. `BMC_SEED_SYNTHETIC` loads the seed above. `CALENDAR_BASE_URL` (default `http://calendar-sim:8080`, the Compose service) is the calendar simulator; each call times out after 5 seconds.
+The variables are the same as Issue's (see [its README](../issue/README.md#configuration)), with `DB_NAME`, `DB_USER` and `RABBITMQ_USERNAME` defaulting to `dispatch`. `BMC_SEED_SYNTHETIC` loads the seed above. `CALENDAR_BASE_URL` (default `http://calendar-sim:8080`, the Compose service) is the calendar simulator; each call times out after 5 seconds.
 
 ## Build and test
 
@@ -170,4 +173,7 @@ The integration tests use Testcontainers and locally signed tokens, as Issue's d
 - start, completion, rework and Issue's closure events over HTTP (`ExecutionIT`);
 - the database down (`StorageFailureIT`) and private text kept out of DEBUG logs (`LogPrivacyIT`);
 - a restart;
-- the synthetic seed.
+- the synthetic seed;
+- the broker (`MessagingIT`): the image built from `infra/rabbitmq`, Dispatch as its own broker user, Issue's events applied once each and an unreadable one dead-lettered, an approval published to `issue.inbox`, and a publish under `issue.` refused.
+
+The tests that need a broker build `infra/rabbitmq`, so run them from a full checkout. Install the starter first: `mvn -f ../../platform/bmc-messaging-spring-boot-starter/pom.xml install -DskipTests`.

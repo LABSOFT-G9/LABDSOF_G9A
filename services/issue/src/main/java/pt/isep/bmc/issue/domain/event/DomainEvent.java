@@ -15,6 +15,7 @@ public sealed interface DomainEvent
                 IssueTriaged,
                 MembershipGranted,
                 MembershipRevoked,
+                NotificationRequested,
                 ReportSubmitted,
                 TriageRequested {
 

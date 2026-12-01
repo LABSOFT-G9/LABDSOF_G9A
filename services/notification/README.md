@@ -9,12 +9,11 @@ Implemented so far, US-10-01 ([#91](https://github.com/LABSOFT-G9/LABDSOF_G9A/is
 - limited retries, with refused and exhausted requests logged and counted by event and correlation ID only;
 - `GET /notifications`: the caller's own inbox, newest first, paged, with read state, an unread count, and marking one or all read.
 
-The client's inbox and the top bar's unread badge read this API (US-10-02, [#92](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/92)).
+The client's inbox and the top bar's unread badge read this API (US-10-02, [#92](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/92)). Issue chooses the recipients for residents and administrators and writes `NotificationRequested` to its outbox (US-10-03, [#110](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/110)); its rules are under "Notifications" in the [Issue README](../issue/README.md).
 
 Not yet:
 
-- RabbitMQ and the messaging starter (EN-02-02, [#78](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/78)), so no event reaches this service yet;
-- the producer side: Issue choosing recipients and publishing `NotificationRequested` (US-10-03, [#110](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/110));
+- Dispatch requesting the `contractor.*` templates (ADR-007);
 - other channels (email, push), preferences (`GET`/`PUT /preferences`), invitations and the Keycloak address lookup of ADR-007. US-10 delivers one in-app channel. See [Adding a channel](#adding-a-channel).
 
 ## Architecture
@@ -55,7 +54,7 @@ Paths are service-relative. The edge serves them under `/api/notifications` and 
 
 The payload is `contracts/proto/bmc/notification/v1/notification_requested.proto` in the proto3 JSON mapping. `adapters/in/messaging/NotificationRequestedHandler` takes one delivery and returns its outcome:
 
-| Outcome | When | What the RabbitMQ listener will do (EN-02-02) |
+| Outcome | When | What the listener does with the message |
 |---|---|---|
 | `DELIVERED` | At least one recipient got a new notification | Acknowledge |
 | `DUPLICATE` | Every recipient already had it: a redelivery or a replay | Acknowledge |
@@ -64,6 +63,8 @@ The payload is `contracts/proto/bmc/notification/v1/notification_requested.proto
 | `INTERRUPTED` | The service is shutting down while waiting to retry. No further attempt; nothing was committed | Leave unacknowledged, so RabbitMQ delivers it again after the restart |
 
 Retries have one owner each. A conflict between concurrent deliveries is run again at once by the facade, up to 10 transactions. A database outage is retried by the handler, up to `max-attempts`. So one delivery is at most `max-attempts` attempts, each of at most 10 transactions, and only when both happen together.
+
+**A long database outage dead-letters requests.** When MySQL stays down for longer than the handler's attempts (about 10 s with the defaults), the request is `EXHAUSTED` and goes to `notification.inbox.dlq`, not back to the queue. That queue keeps it for 7 days. To replay it, publish it again to `bmc.events` as `bmc-admin`, with its original routing key (in the `x-death` header). Deduplication makes a replay safe.
 
 **Rules.**
 
@@ -95,7 +96,7 @@ Retries have one owner each. A conflict between concurrent deliveries is run aga
 - **Logs and metrics.** A refused or exhausted request is logged at `WARN` or `ERROR` with its event ID, correlation ID and, for a refusal, the invalid fields with their reasons. Values and exception messages are never logged. Counters: `bmc.notification.requests{outcome}` and `bmc.notification.delivered` (per recipient and channel).
 - **A notification failure never undoes a business change.** Issue and Dispatch only commit an outbox row in their own transaction. This service has its own database, and nothing in Issue or Dispatch waits for it.
 
-**Not wired yet.** The RabbitMQ listener that calls the handler comes with the messaging starter in EN-02-02 (#78), together with deduplication by event ID (`processed_events`). Until then, the integration tests feed synthetic `NotificationRequested` events (`support/SyntheticRequests`) through the same handler. When it is wired, the queue's delivery limit bounds redeliveries, and the handler's own attempts bound each delivery.
+**From RabbitMQ** (EN-02-02, [#78](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/78)). `adapters/in/messaging/NotificationRequestedListener` is the messaging starter's handler for `NotificationRequested` on `notification.inbox`, from Issue or Dispatch. The starter records the event ID in `processed_events` before calling it. The facade's writes run in their own transaction (`REQUIRES_NEW`), so its retries start from a clean transaction each time; if the starter's commit then fails, the redelivery finds the notification already there (`DUPLICATE`). The queue's delivery limit bounds redeliveries, and the handler's own attempts bound each delivery. The service connects as the broker user `notification`, which may only read its queue. Most integration tests still feed synthetic requests (`support/SyntheticRequests`) through the handler; `MessagingIT` goes through the broker.
 
 ## Adding a channel
 
@@ -132,4 +133,7 @@ The integration tests use Testcontainers and locally signed tokens, as Issue's a
 - tokens, the CSRF header, and health on the management port only;
 - a restart, after which a replay is still a duplicate (`RestartIT`);
 - the database down: limited attempts, the exhausted request logged and counted without its payload, and `503` on reads (`StorageFailureIT`);
-- payloads kept out of DEBUG logs (`LogPrivacyIT`).
+- payloads kept out of DEBUG logs (`LogPrivacyIT`);
+- the broker (`MessagingIT`): the image built from `infra/rabbitmq`, Notification as its own read-only broker user, a request from Issue and one from Dispatch, a redelivery and a repeated `notificationId` stored once, and an invalid request dead-lettered without another try.
+
+The tests that need a broker build `infra/rabbitmq`, so run them from a full checkout. Install the starter first: `mvn -f ../../platform/bmc-messaging-spring-boot-starter/pom.xml install -DskipTests`.

@@ -53,12 +53,16 @@ class ReportSubmissionIT extends IntegrationTestSupport {
         String issueId = (String) response.json().get("issueId");
 
         List<Map<String, Object>> rows = jdbc.sql(
-                        "SELECT event_type, routing_key, status, aggregate_id, payload FROM outbox ORDER BY event_type")
+                        "SELECT event_type, routing_key, status, aggregate_id, payload FROM outbox"
+                                + " WHERE event_type <> 'NotificationRequested' ORDER BY event_type")
                 .query((rs, n) -> Map.<String, Object>of(
                         "type", rs.getString(1), "routingKey", rs.getString(2), "status", rs.getString(3),
                         "aggregateId", rs.getString(4), "payload", rs.getString(5)))
                 .list();
         assertThat(rows).extracting(r -> r.get("type")).containsExactly("ReportSubmitted", "TriageRequested");
+        // The author's receipt (US-10-03) names the report by ID only.
+        assertThat(jdbc.sql("SELECT payload FROM outbox WHERE event_type = 'NotificationRequested'")
+                .query(String.class).single()).doesNotContain(TEXT);
         assertThat(rows).extracting(r -> r.get("routingKey"))
                 .containsExactly("issue.ReportSubmitted", "issue.TriageRequested");
         assertThat(rows).allSatisfy(r -> {

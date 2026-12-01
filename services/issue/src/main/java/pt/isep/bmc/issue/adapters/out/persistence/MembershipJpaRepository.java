@@ -7,4 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 interface MembershipJpaRepository extends JpaRepository<MembershipEntity, String> {
 
     List<MembershipEntity> findByUserId(String userId);
+
+    List<MembershipEntity> findByBuildingId(String buildingId);
 }

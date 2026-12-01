@@ -1,0 +1,7 @@
+# The image is built from the repository root (see Dockerfile). Only these
+# folders are sent to the builder; everything else stays out of the context.
+*
+!platform/bmc-messaging-spring-boot-starter/pom.xml
+!platform/bmc-messaging-spring-boot-starter/src/main/
+!services/notification/pom.xml
+!services/notification/src/

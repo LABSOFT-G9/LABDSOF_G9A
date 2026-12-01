@@ -6,7 +6,9 @@ import java.util.List;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import pt.isep.bmc.messaging.inbox.EventHandler;
 import pt.isep.bmc.notification.adapters.in.messaging.NotificationRequestedHandler;
+import pt.isep.bmc.notification.adapters.in.messaging.NotificationRequestedListener;
 import pt.isep.bmc.notification.application.command.NotificationFacade;
 import pt.isep.bmc.notification.application.command.ReadStateService;
 import pt.isep.bmc.notification.application.port.out.DeliveryLog;
@@ -51,5 +53,11 @@ class UseCaseConfig {
     NotificationRequestedHandler notificationRequestedHandler(
             NotificationFacade receive, MeterRegistry meters, ConsumerProperties consumer) {
         return new NotificationRequestedHandler(receive, meters, consumer.maxAttempts(), consumer.retryDelay());
+    }
+
+    /** The consumer of notification.inbox (EN-02-02): the messaging starter finds it by its event type. */
+    @Bean
+    EventHandler notificationRequestedListener(NotificationRequestedHandler handler) {
+        return new NotificationRequestedListener(handler);
     }
 }

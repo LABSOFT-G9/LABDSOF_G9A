@@ -146,7 +146,9 @@ interface WorkTarget {
 export function StartWork({ target }: { target: WorkTarget }) {
   const { dispatch } = useServices();
   const queryClient = useQueryClient();
-  const mutation = useMutation(startWorkMutation(dispatch, queryClient, target.interventionId));
+  const mutation = useMutation(
+    startWorkMutation(dispatch, queryClient, target.interventionId, () => target.onDone(t.work.started)),
+  );
   const idempotencyKey = useRef<string | null>(null);
   const [basis, setBasis] = useState(target.version);
   const conflict = isApiError(mutation.error, 409) ? mutation.error : null;
@@ -172,7 +174,6 @@ export function StartWork({ target }: { target: WorkTarget }) {
             {
               onSuccess: () => {
                 idempotencyKey.current = null;
-                target.onDone(t.work.started);
               },
             },
           );
@@ -256,7 +257,11 @@ export function CompletionForm({
 }) {
   const { dispatch, clock } = useServices();
   const queryClient = useQueryClient();
-  const mutation = useMutation(reportCompletionMutation(dispatch, queryClient, target.interventionId, scope));
+  const mutation = useMutation(
+    reportCompletionMutation(dispatch, queryClient, target.interventionId, scope, () =>
+      target.onDone(t.work.completed),
+    ),
+  );
   const id = useId();
   const [draft, setDraft] = useState<CompletionDraft>(() => ({
     summary: "",
@@ -296,7 +301,6 @@ export function CompletionForm({
       {
         onSuccess: () => {
           idempotencyKey.current = null;
-          target.onDone(t.work.completed);
         },
         onError: (error) => {
           const fields = serverFieldErrors(error, COMPLETION_SERVER_FIELDS, completionMessage);
@@ -423,7 +427,9 @@ export function CompletionForm({
 export function ReworkForm({ target, issueId }: { target: WorkTarget; issueId: string }) {
   const { dispatch } = useServices();
   const queryClient = useQueryClient();
-  const mutation = useMutation(requestReworkMutation(dispatch, queryClient, issueId, target.interventionId));
+  const mutation = useMutation(
+    requestReworkMutation(dispatch, queryClient, issueId, target.interventionId, () => target.onDone(t.work.reworked)),
+  );
   const id = useId();
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -448,7 +454,6 @@ export function ReworkForm({ target, issueId }: { target: WorkTarget; issueId: s
       {
         onSuccess: () => {
           idempotencyKey.current = null;
-          target.onDone(t.work.reworked);
         },
         onError: (failure) => {
           const fields = serverFieldErrors(failure, { reason: "reason" as const }, (_field, code) => message(code));
