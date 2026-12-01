@@ -67,6 +67,7 @@ public final class SubmitReportService implements SubmitReportUseCase {
     private final IdempotencyStore idempotency;
     private final IdempotentExecutor idempotent;
     private final IdGenerator ids;
+    private final NotificationRequests notifications;
     private final Clock clock;
 
     public SubmitReportService(
@@ -81,6 +82,7 @@ public final class SubmitReportService implements SubmitReportUseCase {
             EventOutbox outbox,
             IdempotencyStore idempotency,
             IdGenerator ids,
+            NotificationRequests notifications,
             Clock clock) {
         this.transactions = transactions;
         this.memberships = memberships;
@@ -94,6 +96,7 @@ public final class SubmitReportService implements SubmitReportUseCase {
         this.idempotency = idempotency;
         this.idempotent = new IdempotentExecutor(transactions, idempotency);
         this.ids = ids;
+        this.notifications = notifications;
         this.clock = clock;
     }
 
@@ -149,7 +152,9 @@ public final class SubmitReportService implements SubmitReportUseCase {
         submission.critical().failure()
                 .ifPresent(failure -> afterCommit.add(() -> criticalCheckLog.checkFailed(issue.id(), failure)));
         for (DomainEvent event : submission.events()) {
-            outbox.append(new OutboxEvent(ids.newId(), event, command.correlationId()));
+            OutboxEvent written = new OutboxEvent(ids.newId(), event, command.correlationId());
+            outbox.append(written);
+            notifications.afterIssueEvent(written, issue, command.actor(), null, now);
         }
         return new ReportReceipt(report.id(), issue.id(), issue.state(), issue.version(), report.submittedAt(), false);
     }

@@ -61,9 +61,12 @@ class IssueTriageIT extends IntegrationTestSupport {
 
         List<Map<String, Object>> rows = jdbc.sql("""
                 SELECT event_type, routing_key, aggregate_id, aggregate_version, building_id, status, payload
-                  FROM outbox ORDER BY event_type
+                  FROM outbox WHERE event_type <> 'NotificationRequested' ORDER BY event_type
                 """).query().listOfRows();
         assertThat(rows).extracting(r -> r.get("event_type")).containsExactly("IssueStateChanged", "IssueTriaged");
+        // The decision's NotificationRequested (US-10-03) is written with them; NotificationRequestIT checks its content.
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM outbox WHERE event_type = 'NotificationRequested'")
+                .query(Long.class).single()).isEqualTo(1);
         assertThat(rows).allSatisfy(row -> assertThat(row).containsEntry("aggregate_id", issueId)
                 .containsEntry("aggregate_version", 2L).containsEntry("building_id", BUILDING_A)
                 .containsEntry("status", "pending"));

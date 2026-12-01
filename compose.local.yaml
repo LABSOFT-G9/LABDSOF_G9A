@@ -5,8 +5,10 @@
 #   open http://localhost
 #
 # On top of compose.yaml this file:
-#   - builds every service from its folder instead of pulling it from GHCR
-#     (tagged ghcr.io/labsoft-g9/labdsof-<service>:local, never pushed);
+#   - builds every service instead of pulling it from GHCR (tagged
+#     ghcr.io/labsoft-g9/labdsof-<service>:local, never pushed): Issue,
+#     Dispatch and Notification from the repository root, for the messaging
+#     starter in platform/, the others from their folder;
 #   - adds MySQL 8.4, the same image as the database host, with the four
 #     databases and users (local/mysql/init.sh); data in the volume `mysql`;
 #   - points the services at it (DB_HOST=mysql);
@@ -54,7 +56,10 @@ services:
       traefik.http.routers.client.entrypoints: web
 
   issue:
-    build: services/issue
+    # From the repository root, for the messaging starter (platform/).
+    build:
+      context: .
+      dockerfile: services/issue/Dockerfile
     labels:
       traefik.http.routers.issue.entrypoints: web
     networks: [database]
@@ -66,7 +71,10 @@ services:
       mysql: { condition: service_healthy }
 
   dispatch:
-    build: services/dispatch
+    # From the repository root, for the messaging starter (platform/).
+    build:
+      context: .
+      dockerfile: services/dispatch/Dockerfile
     labels:
       traefik.http.routers.dispatch.entrypoints: web
     networks: [database]
@@ -78,7 +86,10 @@ services:
       mysql: { condition: service_healthy }
 
   notification:
-    build: services/notification
+    # From the repository root, for the messaging starter (platform/).
+    build:
+      context: .
+      dockerfile: services/notification/Dockerfile
     labels:
       traefik.http.routers.notification.entrypoints: web
     networks: [database]
@@ -90,6 +101,9 @@ services:
 
   ai-triage:
     build: services/ai-triage
+
+  rabbitmq:
+    build: infra/rabbitmq
 
   calendar-sim:
     build: services/calendar-sim

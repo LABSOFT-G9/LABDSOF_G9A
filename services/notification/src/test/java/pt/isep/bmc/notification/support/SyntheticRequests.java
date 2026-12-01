@@ -13,8 +13,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * {@code NotificationRequested} as Issue or Dispatch would publish it
  * ({@code data} in the proto3 JSON mapping), handed to the same handler the
- * RabbitMQ listener will call (EN-02-02). These stand in for the real
- * producer until US-10-03 publishes.
+ * RabbitMQ listener calls (EN-02-02). MessagingIT goes through the broker
+ * instead.
  */
 public final class SyntheticRequests {
 

@@ -7,6 +7,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
 import pt.isep.bmc.notification.application.error.StorageUnavailableException;
@@ -31,6 +32,11 @@ class SpringTransactionRunner implements TransactionRunner {
 
     SpringTransactionRunner(PlatformTransactionManager transactionManager) {
         this.writes = new TransactionTemplate(transactionManager);
+        // Its own transaction, also when the messaging starter's consumer already has one open for the
+        // event ID: the facade retries conflicts itself, which needs a fresh transaction each time, and
+        // it deduplicates by notificationId, so a commit here followed by a failed consumer commit is
+        // only delivered again as a duplicate (EN-02-02).
+        this.writes.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.reads = new TransactionTemplate(transactionManager);
         this.reads.setReadOnly(true);
     }
