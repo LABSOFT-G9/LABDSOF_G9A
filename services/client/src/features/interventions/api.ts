@@ -217,6 +217,9 @@ export type WorkScope = { readonly issueId: string } | { readonly contractor: tr
 /**
  * After a work command, what shows the intervention is fetched again: the issue's interventions and the issue (Issue
  * moves it to `awaiting_validation` or back when it applies the event), or the contractor's requests.
+ *
+ * The commands below call `onDone` after this, from the mutation itself. A callback given to `mutate()` would not run
+ * once its form is gone, and a form goes away as soon as the new state arrives, which can be before the issue does.
  */
 async function invalidateWork(queryClient: QueryClient, scope: WorkScope) {
   if ("issueId" in scope) {
@@ -235,11 +238,19 @@ export interface StartWorkVariables {
 }
 
 /** The contractor starts the work (US-09), optional: `booked` → `in_progress`. */
-export const startWorkMutation = (dispatch: DispatchApi, queryClient: QueryClient, interventionId: string) =>
+export const startWorkMutation = (
+  dispatch: DispatchApi,
+  queryClient: QueryClient,
+  interventionId: string,
+  onDone: () => void,
+) =>
   mutationOptions({
     mutationFn: ({ version, idempotencyKey }: StartWorkVariables) =>
       dispatch.startWork(interventionId, version, idempotencyKey),
-    onSuccess: () => invalidateWork(queryClient, { contractor: true }),
+    onSuccess: async () => {
+      await invalidateWork(queryClient, { contractor: true });
+      onDone();
+    },
   });
 
 export interface CompletionVariables {
@@ -254,11 +265,15 @@ export const reportCompletionMutation = (
   queryClient: QueryClient,
   interventionId: string,
   scope: WorkScope,
+  onDone: () => void,
 ) =>
   mutationOptions({
     mutationFn: ({ version, report, idempotencyKey }: CompletionVariables) =>
       dispatch.reportCompletion(interventionId, version, report, idempotencyKey),
-    onSuccess: () => invalidateWork(queryClient, scope),
+    onSuccess: async () => {
+      await invalidateWork(queryClient, scope);
+      onDone();
+    },
   });
 
 export interface ReworkVariables {
@@ -273,9 +288,13 @@ export const requestReworkMutation = (
   queryClient: QueryClient,
   issueId: string,
   interventionId: string,
+  onDone: () => void,
 ) =>
   mutationOptions({
     mutationFn: ({ version, reason, idempotencyKey }: ReworkVariables) =>
       dispatch.requestRework(interventionId, version, reason, idempotencyKey),
-    onSuccess: () => invalidateWork(queryClient, { issueId }),
+    onSuccess: async () => {
+      await invalidateWork(queryClient, { issueId });
+      onDone();
+    },
   });

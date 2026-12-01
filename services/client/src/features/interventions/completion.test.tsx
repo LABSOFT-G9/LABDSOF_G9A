@@ -2,10 +2,12 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
+import { createContainer } from "@/app/container";
+import type { IssueApi } from "@/ports/issue-api";
 import { ApiError } from "@/shared/lib/errors";
 import { assignment, booking, completion, intervention } from "@/test/dispatch-fixtures";
 import { stubDispatchApi } from "@/test/fakes";
-import { renderApp } from "@/test/render-app";
+import { renderApp, testConfig } from "@/test/render-app";
 
 /** US-09-03, the parts Dispatch serves (US-09-01): start, completion and rework, for the administrator and the contractor. */
 
@@ -140,6 +142,71 @@ describe("the work, for the building's administrator", () => {
     const alert = await within(card).findByRole("alert");
     expect(alert).toHaveTextContent("Not possible now");
     expect(alert).toHaveTextContent("It is now “Resolved”. Nothing was sent.");
+  });
+
+  describe("when the issue answers later than the intervention, as the real services can", () => {
+    /** Dispatch answers at once, so the form that sent the command is gone before the issue is fetched again. */
+    function setUp(state: "in_progress" | "completion_reported") {
+      signInAs("administrator-a");
+      let current = intervention({
+        state,
+        version: 7,
+        booking: booking({ state: "confirmed", source: "calendar" }),
+        completions: state === "completion_reported" ? [completion()] : [],
+      });
+      const answer = (next: "in_progress" | "completion_reported") => {
+        current = { ...current, state: next, version: current.version + 1, completions: [completion()] };
+        return { interventionId: UNIT_2B_INTERVENTION, state: next, version: current.version };
+      };
+      const dispatch = stubDispatchApi({
+        listInterventions: vi.fn(async () => ({ items: [current] })),
+        requestRework: vi.fn(async () => answer("in_progress")),
+        reportCompletion: vi.fn(async () => answer("completion_reported")),
+      });
+      const mock = createContainer(testConfig).issues;
+      let slow = false;
+      const later = async <T,>(value: Promise<T>) => {
+        if (slow) await new Promise((resolve) => setTimeout(resolve, 300));
+        return value;
+      };
+      const issues: IssueApi = {
+        ...mock,
+        getIssue: (...args) => later(mock.getIssue(...args)),
+        getHistory: (...args) => later(mock.getHistory(...args)),
+      };
+      renderApp(`/issues/${UNIT_2B}`, { services: { dispatch, issues } });
+      return { user: userEvent.setup(), slowDown: () => (slow = true) };
+    }
+
+    const announced = (card: HTMLElement, message: string) =>
+      waitFor(() => expect(within(card).getByRole("status")).toHaveTextContent(message), { timeout: 3000 });
+
+    it("still says that the work was sent back", async () => {
+      const { user, slowDown } = setUp("completion_reported");
+      const card = await workCard();
+      await user.type(within(card).getByLabelText("What still needs doing"), "The tap still drips.");
+      slowDown();
+      await user.click(within(card).getByRole("button", { name: "Send back" }));
+      await waitFor(() => expect(card).toHaveTextContent("The work is in progress."));
+      await announced(card, "Sent back for rework.");
+    });
+
+    it("still says that completion was reported, and does not open the form again after a rework", async () => {
+      const { user, slowDown } = setUp("in_progress");
+      const card = await workCard();
+      await user.click(within(card).getByRole("button", { name: "Report completion for the contractor" }));
+      await user.type(within(card).getByLabelText("What was done"), "Replaced the valve and tested for leaks.");
+      await user.type(within(card).getByLabelText("Why you report it"), "The contractor reported it by phone.");
+      slowDown();
+      await user.click(within(card).getByRole("button", { name: "Report completion" }));
+      await announced(card, "Completion reported.");
+
+      await user.type(within(card).getByLabelText("What still needs doing"), "The tap still drips.");
+      await user.click(within(card).getByRole("button", { name: "Send back" }));
+      await announced(card, "Sent back for rework.");
+      expect(within(card).getByRole("button", { name: "Report completion for the contractor" })).toBeInTheDocument();
+      expect(within(card).queryByLabelText("Why you report it")).not.toBeInTheDocument();
+    });
   });
 
   it("is not shown before the visit is booked", async () => {
