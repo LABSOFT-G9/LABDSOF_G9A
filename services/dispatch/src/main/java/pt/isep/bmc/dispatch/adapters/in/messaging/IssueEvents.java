@@ -1,6 +1,9 @@
 package pt.isep.bmc.dispatch.adapters.in.messaging;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Optional;
 import java.util.UUID;
 import pt.isep.bmc.dispatch.application.command.IssueClosure;
@@ -49,7 +52,11 @@ public final class IssueEvents {
                 appliedAt);
     }
 
-    /** {@code MembershipGranted} makes the membership active; {@code MembershipRevoked} makes it inactive. */
+    /**
+     * {@code MembershipGranted} makes the membership active, within its
+     * {@code validFrom} and {@code validUntil} when given; {@code
+     * MembershipRevoked} makes it inactive.
+     */
     public static ProjectedMembership membership(String eventType, JsonNode data, Instant appliedAt) {
         boolean active = switch (eventType) {
             case MEMBERSHIP_GRANTED -> true;
@@ -63,6 +70,8 @@ public final class IssueEvents {
                 text(data, "role"),
                 active,
                 version(data),
+                active ? timestamp(data, "validFrom") : null,
+                active ? timestamp(data, "validUntil") : null,
                 appliedAt);
     }
 
@@ -91,6 +100,19 @@ public final class IssueEvents {
     private static Optional<String> optional(JsonNode data, String field) {
         JsonNode value = data.get(field);
         return value == null || value.isNull() ? Optional.empty() : Optional.of(value.asString());
+    }
+
+    /** proto3 JSON writes a {@code Timestamp} as an RFC 3339 string; absent means not set. */
+    private static Instant timestamp(JsonNode data, String field) {
+        JsonNode value = data.get(field);
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        try {
+            return OffsetDateTime.parse(value.asString(), DateTimeFormatter.ISO_OFFSET_DATE_TIME).toInstant();
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("event data has an unreadable " + field);
+        }
     }
 
     private static UUID uuid(JsonNode data, String field) {

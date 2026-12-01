@@ -3,6 +3,8 @@ package pt.isep.bmc.dispatch.it;
 import static org.assertj.core.api.Assertions.assertThat;
 import static pt.isep.bmc.dispatch.support.Fixtures.*;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -43,6 +45,28 @@ class ProjectionIT extends IntegrationTestSupport {
 
         assertThat(jdbc.sql("SELECT area_label FROM issue_projection WHERE issue_id = ?").param(issueId)
                 .query(String.class).single()).isEqualTo(label);
+    }
+
+    @Test
+    void anAdministratorWhoseMembershipEndedIsRefusedWithoutARevocation() {
+        String issueId = triagedPlumbingIssue();
+        String past = Instant.now().minus(1, ChronoUnit.DAYS).toString();
+        String future = Instant.now().plus(1, ChronoUnit.DAYS).toString();
+
+        assertThat(events.granted(MEMBERSHIP_ADMIN_A, ADMIN_A, BUILDING_A, "administrator", 2,
+                "2026-01-01T00:00:00Z", past)).isTrue();
+        assertThat(jdbc.sql("SELECT valid_until IS NOT NULL FROM membership_projection WHERE membership_id = ?")
+                .param(MEMBERSHIP_ADMIN_A).query(Boolean.class).single()).as("the end is stored").isTrue();
+        assertThat(draft(ADMIN_A, issueId, PLUMBING_CO).status()).as("ended yesterday").isEqualTo(404);
+        assertThat(api.get("/contractors?issueId=" + issueId, tokens.token(ADMIN_A)).status()).isEqualTo(404);
+
+        assertThat(events.granted(MEMBERSHIP_ADMIN_A, ADMIN_A, BUILDING_A, "administrator", 3, future, null))
+                .isTrue();
+        assertThat(draft(ADMIN_A, issueId, PLUMBING_CO).status()).as("starts tomorrow").isEqualTo(404);
+
+        assertThat(events.granted(MEMBERSHIP_ADMIN_A, ADMIN_A, BUILDING_A, "administrator", 4,
+                "2026-01-01T00:00:00Z", future)).isTrue();
+        assertThat(draft(ADMIN_A, issueId, PLUMBING_CO).status()).as("inside the period").isEqualTo(201);
     }
 
     @Test

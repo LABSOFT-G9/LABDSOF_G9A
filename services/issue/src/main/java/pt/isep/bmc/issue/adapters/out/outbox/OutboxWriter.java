@@ -139,8 +139,14 @@ class OutboxWriter implements EventOutbox {
                 data.put("issueId", e.issueId().toString());
                 data.put("summaryId", e.summaryId().toString());
             }
-            case MembershipGranted e -> membership(data, e.membershipId(), e.userId(), e.buildingId(), e.role(),
-                    e.membershipVersion());
+            case MembershipGranted e -> {
+                membership(data, e.membershipId(), e.userId(), e.buildingId(), e.role(), e.membershipVersion());
+                // proto3 JSON Timestamps (RFC 3339, UTC); an open-ended membership leaves validUntil out.
+                data.put("validFrom", e.validFrom().toString());
+                if (e.validUntil() != null) {
+                    data.put("validUntil", e.validUntil().toString());
+                }
+            }
             case MembershipRevoked e -> membership(data, e.membershipId(), e.userId(), e.buildingId(), e.role(),
                     e.membershipVersion());
             case NotificationRequested e -> {
