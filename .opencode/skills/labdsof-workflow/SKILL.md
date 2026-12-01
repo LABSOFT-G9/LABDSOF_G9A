@@ -56,7 +56,7 @@ Mirrored for every agent harness: canonical `.agents/skills/labdsof-workflow/SKI
   - **Upload, never commit.** Attach the media in the GitHub issue or PR body: never committed or hosted elsewhere, gists included. The repository is public, and an uploaded file stays reachable from its URL even after it is removed from the body.
   - **Demo data and a demo account only.** No real participant data, and no real person's name or email in the signed-in header, which is the easiest leak in a screenshot.
   - **A video's URL alone on its own line.** GitHub shows the player for an `.mp4` only then, so put it under its caption with a blank line between them, never in `![]()`.
-  - **Taking the media.** A screenshot taller than the browser window gets the app's sticky top bar stamped over it: use a window tall enough that nothing scrolls. Mock adapters (`npm run dev` in `services/client`, demo personas) are the easiest way. The local stack has no RabbitMQ yet, so Dispatch does not hear of issues from Issue: a flow across the two needs Dispatch's projection filled by hand on a local database, and the opening line says so.
+  - **Taking the media.** A screenshot taller than the browser window gets the app's sticky top bar stamped over it: use a window tall enough that nothing scrolls. Mock adapters (`npm run dev` in `services/client`, demo personas) are the easiest way. With the local stack up, `npm run dev:stack` gives screenshots of real backend flows without typing Keycloak credentials; the same rules apply: synthetic accounts only, and no real names or emails in the signed-in header. The local stack has no RabbitMQ yet, so Dispatch does not hear of issues from Issue: a flow across the two needs Dispatch's projection filled by hand on a local database, and the opening line says so.
   - **Agents upload only through the person's own browser.** GitHub has no API for these uploads. With a browser tool connected (for example Claude in Chrome) and the person signed in to GitHub, an agent may attach the files in the body's own editor:
     - It first opens every file and checks for real names, emails, addresses or secrets.
     - It uploads only once the person has agreed which file goes under which caption: an upload is public at its URL as soon as it finishes, even if the edit is never saved.
@@ -128,6 +128,7 @@ mvn --batch-mode verify           # Java services: unit, ArchUnit and integratio
 pip install -r requirements.txt -r requirements-dev.txt pytest && python -m pytest   # services/ai-triage
 scripts/check-contracts.sh        # from the repo root: proto and AsyncAPI agree
 docker compose -f compose.yaml -f compose.local.yaml up --build   # local stack, after copying .env.example to .env
+npm run dev:stack   # services/client, with the local stack up: real API, one-click sign-in as a seeded persona
 ```
 
 If `gh issue view`, `gh pr view` or `gh pr edit` fails with `GraphQL: Projects (classic) is being deprecated … (repository.issue.projectCards)` (seen with some `gh` versions), update `gh` or fall back to REST: `gh api repos/LABSOFT-G9/LABDSOF_G9A/issues/<n>`, `gh api -X PATCH repos/LABSOFT-G9/LABDSOF_G9A/pulls/<n> -F body=@body.md`.
