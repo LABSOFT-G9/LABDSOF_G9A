@@ -5,7 +5,7 @@ from unittest.mock import Mock
 import pika
 import pytest
 
-from triage.consumer import ConfirmedPublisher, process_delivery, rules_only
+from triage.consumer import ConfirmedPublisher, broker_parameters, process_delivery, rules_only
 from triage.events import CONTENT_TYPE, EXCHANGE, REQUEST_ROUTING_KEY, SUGGESTION_ROUTING_KEY
 from triage.rules import classify_with_rules
 
@@ -32,6 +32,15 @@ ENVELOPE = {
 }
 METHOD = SimpleNamespace(routing_key=REQUEST_ROUTING_KEY, delivery_tag=1)
 PROPERTIES = pika.BasicProperties(content_type=CONTENT_TYPE)
+
+
+def test_compose_broker_password_preserves_reserved_uri_characters():
+    parameters = broker_parameters({"BMC_AMQP_PASSWORD": "fixture/with+base64="})
+
+    assert parameters.host == "rabbitmq"
+    assert parameters.virtual_host == "/"
+    assert parameters.credentials.username == "ai-triage"
+    assert parameters.credentials.password == "fixture/with+base64="
 
 
 def test_rules_are_published_before_the_input_is_acknowledged():
