@@ -55,9 +55,15 @@ public abstract class IntegrationTestSupport {
 
     @BeforeEach
     void resetData() throws Exception {
+        resetDatabase(jdbc, dataSource);
+        api = new Api(environment.getRequiredProperty("local.server.port", Integer.class));
+    }
+
+    /** Empties every table and loads the synthetic fixtures again. */
+    public static void resetDatabase(JdbcClient jdbc, javax.sql.DataSource dataSource) throws Exception {
         for (String table : new String[] {
-            "outbox", "idempotency_keys", "impact_confirmations", "issue_subscriptions", "issue_summaries",
-            "triage_suggestions", "triage_decisions", "closure_decisions", "issue_critical_signals",
+            "outbox", "processed_events", "idempotency_keys", "impact_confirmations", "issue_subscriptions",
+            "issue_summaries", "triage_suggestions", "triage_decisions", "closure_decisions", "issue_critical_signals",
             "dispatch_events", "issue_interventions", "issue_history", "reports",
             "issues"}) {
             jdbc.sql("DELETE FROM " + table).update();
@@ -65,7 +71,6 @@ public abstract class IntegrationTestSupport {
         try (var connection = dataSource.getConnection()) {
             ScriptUtils.executeSqlScript(connection, new ClassPathResource("fixtures/us01-fixtures.sql"));
         }
-        api = new Api(environment.getRequiredProperty("local.server.port", Integer.class));
     }
 
     protected Map<String, Object> report(String buildingId, String areaId, String text) {

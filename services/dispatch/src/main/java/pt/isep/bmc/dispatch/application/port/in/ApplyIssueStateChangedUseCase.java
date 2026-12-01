@@ -4,8 +4,8 @@ import pt.isep.bmc.dispatch.domain.projection.ProjectedIssue;
 
 /**
  * Applies Issue's {@code IssueStateChanged} to Dispatch's issue projection
- * (technical design 4.3), by version. Called by the event consumer; until
- * the broker is wired (EN-02-02), by tests with synthetic events.
+ * (technical design 4.3), by version. Called by the consumer of
+ * {@code dispatch.inbox} (EN-02-02), and by tests with synthetic events.
  */
 public interface ApplyIssueStateChangedUseCase {
 

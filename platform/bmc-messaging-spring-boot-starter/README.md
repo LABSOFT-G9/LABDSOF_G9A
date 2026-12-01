@@ -2,7 +2,7 @@
 
 Shared messaging code of the BMC Spring services ([ADR-003](../../documents/adr/ADR-003-asynchronous-messaging-rabbitmq.md), [technical design 5](../../documents/07-technical-design.md#5-asynchronous-workflow-and-consistency)): the outbox publisher, the idempotent consumer and the CloudEvents envelope. It holds no domain types. The payload schemas are in [`contracts/proto`](../../contracts).
 
-No service depends on it yet. Wiring it into Issue, and RabbitMQ in the stack, are the next part of EN-02-02 (#78).
+Issue, Dispatch and Notification use it (EN-02-02, #78): each has its two tables, its `EventHandler` beans and its settings, and connects to the stack's RabbitMQ (`infra/rabbitmq`) as its own broker user. Each service's `MessagingIT` runs against that image.
 
 ## What it does
 
@@ -101,7 +101,7 @@ All under `bmc.messaging`. The defaults are the starting values of technical des
 | `inbox.processed-retention` | `7d` | How long processed IDs are kept. Less than 7 days is refused. |
 | `inbox.purge-interval` | `1h` | Pause between clean-ups. |
 
-`outbox.not-published-types` exists because a message bound to no queue is returned, and a returned message stops the publisher until a queue is bound. Some Issue events have no consumer outside Issue (`ReportSubmitted`, for example; open in [ADR-001](../../documents/adr/ADR-001-backend-boundaries.md)). Listing a type here keeps its rows `pending` and out of the lag metric. The cleaner fix is not to write such rows at all.
+`outbox.not-published-types` exists because a message bound to no queue is returned, and a returned message stops the publisher until a queue is bound. Some Issue events have no consumer outside Issue (`ReportSubmitted`, for example; open in [ADR-001](../../documents/adr/ADR-001-backend-boundaries.md)). Listing a type here keeps its rows `pending` and out of the lag metric. The cleaner fix is not to write such rows at all. Until the publisher handles a returned message itself, each producer has an `EventRoutingTest` (Issue, Dispatch) that fails when a type it writes is neither bound in `infra/rabbitmq/definitions.json` nor listed here. It catches an event added by one PR and bound by none, which each PR's own tests cannot see.
 
 ## What the tests found
 
@@ -110,13 +110,13 @@ Observed with RabbitMQ 4.4.1 and MySQL 8.4 in `mvn verify`; these are spike resu
 | # | Finding | Consequence |
 |---|---|---|
 | 1 | A message returned to a quorum queue with `basic.nack` and requeue does not count towards `x-delivery-limit`: a handler that always failed was called 793 times in 20 s and never dead-lettered. RabbitMQ documents this change for 4.3 and later ([quorum queues, "Poison message handling"](https://www.rabbitmq.com/docs/quorum-queues), accessed 2026-11-24). | The consumer returns a failed message with `basic.reject` and requeue, which does count. |
-| 2 | With `x-delivery-limit` 5, a message that always fails reaches the handler 6 times before it is dead-lettered: the first delivery plus 5 redeliveries. | ADR-003 says "up to 5 deliveries". A limit of 4 would give that. Not changed here. |
+| 2 | With `x-delivery-limit` 5, a message that always fails reaches the handler 6 times before it is dead-lettered: the first delivery plus 5 redeliveries. | ADR-003 says "up to 5 deliveries", so the stack's queues use 4 (`infra/rabbitmq`, #154 row 11). These tests keep 5, the value they observed. |
 | 3 | The broker confirms a message that no queue is bound to; only the return shows it. | As ADR-003 expected (E84). The publisher checks the return before the confirm. |
 | 4 | A row committed while the broker is unreachable is sent by a later pass, and a row confirmed but not yet marked `sent` is sent a second time with the same event ID. | At-least-once holds; the consumer's deduplication is what makes it safe. |
 
 ## Limits
 
-- **Broker permissions are not tested.** The tests use the broker's administrator. Whether a service user without configure permission can consume from a deployment-declared queue is still to check (ADR-003, "Verification").
+- **Broker permissions are tested in the services, not here.** These tests use the broker's administrator. The services' `MessagingIT` connect as their own users from `infra/rabbitmq`, without configure permission, and consume from the queues the definitions declare; a publish under another producer's prefix is refused (ADR-003, "Verification").
 - **Replay keeps the routing key.** The consumer compares the envelope's `source.type` with the routing key of the delivery. A replay from a dead-letter queue must publish with the original routing key, or the message is rejected again.
 - **Order is per instance.** Rows are locked with `FOR UPDATE SKIP LOCKED`, so two instances never send the same row together, but with two instances the order across batches is not kept. That is acceptable because consumers apply events by aggregate version, not by arrival order (technical design 3.3).
 - **Row locks are held while waiting for confirms.** A pass keeps its database transaction, and the locks on its pending rows, open until every confirm of the batch has arrived or one has failed. With a slow broker that is up to `outbox.batch-size` times `outbox.confirm-timeout`. Only pending outbox rows are locked, so the service's own writes are not blocked, but do not combine a large batch with a long timeout.

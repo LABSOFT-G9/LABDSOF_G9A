@@ -166,7 +166,7 @@ They are synthetic: no real person, address or building. Keycloak holds the acco
 set -a; . ./.env; set +a; scripts/e2e-signin.sh
 ```
 
-`compose.local.yaml` adds what a laptop needs on top of `compose.yaml`: it builds each service from its folder, serves plain HTTP, and adds MySQL 8.4 with the `issue`, `dispatch`, `notification` and `keycloak` databases and users. Only Traefik publishes a port. `.env` is ignored by Git; `.env.example` lists every variable. RabbitMQ is added when the services use it.
+`compose.local.yaml` adds what a laptop needs on top of `compose.yaml`: it builds each image locally (Issue, Dispatch and Notification from the repository root, for the messaging starter in `platform/`), serves plain HTTP, and adds MySQL 8.4 with the `issue`, `dispatch`, `notification` and `keycloak` databases and users. RabbitMQ (`infra/rabbitmq`) declares its exchanges, queues and per-service users at start. Only Traefik publishes a port. `.env` is ignored by Git; `.env.example` lists every variable.
 
 - **Mail.** Keycloak's emails (address verification on sign-up, password reset) are captured by Mailpit, which is never routed. Read them with `docker compose -f compose.yaml -f compose.local.yaml exec mailpit wget -qO- http://localhost:8025/api/v1/messages`, or publish port 8025 in a Compose override of your own.
 - **Keycloak admin console.** Not routed either. User `bmc-admin`, password `KEYCLOAK_ADMIN_PASSWORD`; reach it by publishing the `keycloak` container's port 8080 in an override of your own (`http://localhost:<port>/auth/admin/`).

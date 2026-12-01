@@ -12,8 +12,8 @@ Mirrored for every agent harness: canonical `.agents/skills/labdsof-workflow/SKI
 - **BMC — Building Maintenance Coordinator**: platform to coordinate condominium faults (report → triage → intervention → closure), with AI-assisted triage.
 - Repo: `github.com/LABSOFT-G9/LABDSOF_G9A` (moved from `Phenriquerafael/LABDSOF_G9A`, which redirects), default branch `main`. The board stays Pedro's personal project 9.
 - Stage: **Sprint B — implementation** (milestone, 1 Nov–5 Dec 2026). Sprint 1 was discovery and design, with no code (DEC-11).
-  - Code: the services in `services/` (`issue`, `dispatch`, `notification` and `calendar-sim` in Java/Spring Boot; `ai-triage` in Python; `client` in React), listed in `.github/services.json`; the shared messaging starter in `platform/`; event contracts in `contracts/` (Protobuf and AsyncAPI); Keycloak's realm in `infra/keycloak/`.
-  - Local stack: `compose.yaml` + `compose.local.yaml`, with `.env` from `.env.example`. It has no RabbitMQ yet, so services do not receive each other's events.
+  - Code: the services in `services/` (`issue`, `dispatch`, `notification` and `calendar-sim` in Java/Spring Boot; `ai-triage` in Python; `client` in React), listed in `.github/services.json`; the shared messaging starter in `platform/`; event contracts in `contracts/` (Protobuf and AsyncAPI); Keycloak's realm in `infra/keycloak/`; RabbitMQ's exchanges, queues and users in `infra/rabbitmq/`.
+  - Local stack: `compose.yaml` + `compose.local.yaml`, with `.env` from `.env.example`. RabbitMQ carries the events between Issue, Dispatch and Notification; the AI service does not consume yet. Issue, Dispatch and Notification build from the repository root (`docker build -f services/<name>/Dockerfile .`).
   - CI/CD: every PR runs `.github/workflows/pr.yml`, and `ci-required` must pass to merge. Each merge to `main` runs `dev.yml`, which builds, signs and deploys the images to dev. `prod.yml` (release by `v*` tag) exists, but production is not provisioned yet (US-17-02, #84).
 - Team (P1–P5): Pedro (PM, frontend/UX), Ricardo (Tech Lead, issue backend), Afonso (BA/PO, intervention backend), Sandro (AI), Martim (DevOps/QA/security).
 - Authors **never approve their own changes**. At least one other member reviews.
@@ -123,7 +123,8 @@ Code checks, the same ones CI runs (`.github/actions/build-test/action.yml`), fr
 
 ```bash
 npm ci && npm run verify          # services/client: types, lint, format, Vitest, build
-mvn --batch-mode verify           # Java services: unit, ArchUnit and integration tests (Testcontainers needs Docker)
+mvn -f ../../platform/bmc-messaging-spring-boot-starter/pom.xml install -DskipTests   # once, before Issue, Dispatch or Notification
+mvn --batch-mode verify           # Java services: unit, ArchUnit and integration tests (Testcontainers needs Docker; MessagingIT builds infra/rabbitmq)
 pip install -r requirements.txt -r requirements-dev.txt pytest && python -m pytest   # services/ai-triage
 scripts/check-contracts.sh        # from the repo root: proto and AsyncAPI agree
 docker compose -f compose.yaml -f compose.local.yaml up --build   # local stack, after copying .env.example to .env

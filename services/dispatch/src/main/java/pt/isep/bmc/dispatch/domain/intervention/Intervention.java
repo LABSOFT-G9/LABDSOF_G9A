@@ -258,6 +258,16 @@ public record Intervention(
     }
 
     /**
+     * Whether this intervention was created before the issue reached {@code
+     * issueVersion}. A closure ends only these: creation needs a dispatchable
+     * issue, and the issue's version only grows, so one created from a newer
+     * version belongs to the issue after it was reopened.
+     */
+    public boolean createdBefore(long issueVersion) {
+        return projectedIssueVersion < issueVersion;
+    }
+
+    /**
      * Issue resolved or cancelled the issue (technical design 3.2 and 4.3
      * step 8). A reported completion is {@code closed}. Anything earlier is
      * cancelled, through {@code cancellation_pending} while a booking that

@@ -45,12 +45,12 @@ import tools.jackson.databind.JsonNode;
  * {@code bmc.notification.delivered}. Payloads and exception messages are never
  * logged.
  *
- * <p>The RabbitMQ listener that calls this arrives with the messaging starter
- * (EN-02-02, #78): it acknowledges {@code DELIVERED} and {@code DUPLICATE},
- * rejects {@code REJECTED} and {@code EXHAUSTED} to the dead-letter queue, and
- * leaves {@code INTERRUPTED} unacknowledged, so RabbitMQ delivers it again
- * after the restart. Until
- * then the integration tests feed synthetic events through this class. A
+ * <p>{@link NotificationRequestedListener} calls this for each message on
+ * {@code notification.inbox} (EN-02-02, #78): it acknowledges
+ * {@code DELIVERED} and {@code DUPLICATE}, rejects {@code REJECTED} and
+ * {@code EXHAUSTED} to the dead-letter queue, and returns {@code INTERRUPTED}
+ * to the queue, so RabbitMQ delivers it again after the restart. Most
+ * integration tests call this class directly with synthetic events. A
  * failure here never reaches Issue or Dispatch: they only wrote an outbox row
  * in their own committed transaction.
  */
