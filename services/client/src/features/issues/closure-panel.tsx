@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, Clock, Info, RefreshCw, TriangleAlert } from "lucide-react";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useServices } from "@/app/context";
 import {
   CLOSURE_REASON_MAX,
@@ -117,12 +117,15 @@ function ClosureForm({
   issue,
   action,
   lastUpdate,
+  outOfStep,
   onClose,
   onDone,
 }: {
   issue: Issue;
   action: ClosureAction;
   lastUpdate: string | undefined;
+  /** Issue and Dispatch disagree on whether the work is waiting for validation (technical design §3.3). */
+  outOfStep: boolean;
   onClose: () => void;
   onDone: (message: string) => void;
 }) {
@@ -137,6 +140,13 @@ function ClosureForm({
   const idempotencyKey = useRef<string | null>(null);
   const texts = t.closure.actions[action];
   const fieldId = (field: Field) => `${id}-${field}`;
+
+  // Work sent back (or reported again) after this form was opened: Issue has not heard yet and would still accept the
+  // validation. Close the form, unless it was already sent; the card above says what is on its way.
+  const validationStale = action === "validate" && outOfStep && !mutation.isPending && !mutation.isSuccess;
+  useEffect(() => {
+    if (validationStale) onClose();
+  }, [validationStale, onClose]);
 
   function change(apply: () => void) {
     if (mutation.isPending) return;
@@ -401,6 +411,7 @@ export function ClosurePanel({
             issue={issue}
             action={open}
             lastUpdate={lastUpdate}
+            outOfStep={outOfStep}
             onClose={() => setOpen(null)}
             onDone={(message) => {
               setOpen(null);

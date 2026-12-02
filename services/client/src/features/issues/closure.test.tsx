@@ -199,6 +199,35 @@ describe("the closure panel, for the building's administrator", () => {
     expect(within(card).queryByRole("button", { name: "Validate and close" })).not.toBeInTheDocument();
   });
 
+  it("closes an open validation form when the work is sent back, before Issue hears of it", async () => {
+    signInAs("administrator-a");
+    const user = userEvent.setup();
+    const confirmed = booking({ state: "confirmed", source: "calendar", pendingAction: null });
+    let work = intervention({ booking: confirmed, ...reported });
+    const closeIssue = vi.fn();
+    const services = stubs(issue(), reported, { closeIssue });
+    services.dispatch = stubDispatchApi({
+      listInterventions: vi.fn(async () => ({ items: [work] })),
+      requestRework: vi.fn(async () => {
+        work = { ...work, state: "in_progress", version: work.version + 1 };
+        return { interventionId: work.interventionId, state: "in_progress" as const, version: work.version };
+      }),
+    });
+    renderApp(`/issues/${UNIT_2B}`, { services });
+    const card = await cardOf("Closure");
+    await user.click(await within(card).findByRole("button", { name: "Validate and close" }));
+    expect(within(card).getByRole("button", { name: "Validate and close" })).toBeInTheDocument();
+
+    // Another card on the page sends the work back. Issue still says "awaiting validation" (its stub never changes).
+    const workCard = await cardOf("Work");
+    await user.type(within(workCard).getByLabelText("What still needs doing"), "The tap still drips.");
+    await user.click(within(workCard).getByRole("button", { name: "Send back" }));
+    expect(await within(card).findByText("An update is on its way", undefined, SLOW)).toBeInTheDocument();
+    expect(within(card).queryByLabelText("Reason (optional)")).not.toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Validate and close" })).not.toBeInTheDocument();
+    expect(closeIssue).not.toHaveBeenCalled();
+  });
+
   it("explains a validation refused because the report has not arrived, with the last update", async () => {
     signInAs("administrator-a");
     const user = userEvent.setup();
