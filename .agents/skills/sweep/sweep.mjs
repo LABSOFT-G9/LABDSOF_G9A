@@ -853,7 +853,6 @@ export async function collect({ options, runner = run, fetcher = globalThis.fetc
     }
     // Newest first from the search, so a truncated list keeps the latest; the report lists the oldest request first.
     digest.reviewRequests.sort((a, b) => String(a.requestedAt).localeCompare(String(b.requestedAt)));
-    digest.reviewRequests.sort((a, b) => String(a.requestedAt).localeCompare(String(b.requestedAt)));
 
     const seen = new Set(digest.yourPRs.map((p) => `${p.repo}#${p.number}`));
     const touching = await attempt(gaps, 'mentions and assignments', async () => {
