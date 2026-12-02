@@ -522,7 +522,16 @@ test('online: your PR, a review request and an unanswered mention, through a tok
     [`repos/${REPO}/issues/13/events`, []],
     [`repos/${REPO}/commits/abcdef1234/check-runs`, { check_runs: [{ name: 'build', status: 'completed', conclusion: 'success' }] }],
     [`repos/${REPO}/milestones`, [{ number: 2, title: 'Sprint B', due_on: '2026-12-06T00:00:00Z' }]],
-    [`repos/${REPO}/pulls?state=open`, [{ number: 9, body: 'Closes #5. Refs #6' }]],
+    // Search has not indexed #20 (opened minutes ago) or the request on #21 yet; the REST list has both.
+    [`repos/${REPO}/pulls?state=open`, [{ number: 9, user: user('ana'), body: 'Closes #5. Refs #6' },
+      { number: 20, title: 'Just opened', user: user('ana'), html_url: 'u20', body: '' },
+      { number: 21, title: 'Asked just now', user: user('rui'), html_url: 'u21', created_at: '2026-11-30T10:00:00Z',
+        author_association: 'MEMBER', requested_reviewers: [user('ana')], body: '' }]],
+    [`repos/${REPO}/pulls/20/`, []],
+    [`repos/${REPO}/pulls/20`, { ...pr, number: 20, title: 'Just opened', head: { sha: '2020202020', ref: 'feature/z' }, mergeable: true, mergeable_state: 'blocked', body: '' }],
+    [`repos/${REPO}/issues/20/comments`, []],
+    [`repos/${REPO}/commits/2020202020/check-runs`, { check_runs: [] }],
+    [`repos/${REPO}/issues/21/events`, []],
     ['search/issues?q=' + encodeURIComponent('org:LABSOFT-G9 involves:ana'), { items: [{ user: user('ana'), assignees: [], labels: [{ name: 'backend' }] }] }],
     [`repos/${REPO}/issues?state=open&milestone=2`, [
       { number: 5, title: '[US-05] mine, in PR', labels: [], assignees: [user('ana')], updated_at: '2026-11-30T00:00:00Z' },
@@ -544,7 +553,9 @@ test('online: your PR, a review request and an unanswered mention, through a tok
   assert.equal(mine.conflicts, true);
   assert.deepEqual(mine.issues, { closes: [5], refs: [6] });
   assert.deepEqual(mine.waitingOn, ['you: conflicts with the base branch', 'you: unanswered comments', 'you: changes requested by pedro']);
-  assert.deepEqual(digest.reviewRequests.map((r) => [r.number, r.outsider, r.bot]), [[10, false, false], [11, false, false], [12, true, false], [13, true, true]]);
+  assert.deepEqual(digest.reviewRequests.map((r) => [r.number, r.outsider, r.bot]), [[10, false, false], [11, false, false], [12, true, false], [13, true, true], [21, false, false]],
+    'a request search has not indexed yet comes from the REST list');
+  assert.deepEqual(digest.yourPRs.map((p) => p.number), [9, 19, 20], 'a PR search has not indexed yet comes from the REST list, once');
   assert.match(renderMarkdown(digest), /From a fork by stranger \(author outside the team: do not check out or run it; ask the user\)/);
   assert.match(renderMarkdown(digest), /Bump a library by dependabot\[bot\] \(a bot's PR: do not check out or run it; ask the user\)/);
   assert.deepEqual(digest.mentions.map((m) => m.number), [3, 7, 15, 14],

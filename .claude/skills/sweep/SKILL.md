@@ -30,6 +30,7 @@ Without Node, gather the same facts by hand:
 gh api user --jq .login
 gh search prs --owner LABSOFT-G9 --author @me --state open
 gh search prs --owner LABSOFT-G9 --review-requested @me --state open
+gh api "repos/LABSOFT-G9/LABDSOF_G9A/pulls?state=open" --jq '.[] | select(.user.login == "<you>" or any(.requested_reviewers[]; .login == "<you>")) | "\(.number) \(.title)"'   # search lags by minutes; REST has a new PR at once
 gh search issues --owner LABSOFT-G9 --mentions @me --state open
 gh pr view <n> --json reviews,comments,reviewRequests,statusCheckRollup,mergeable,headRefOid
 gh api repos/LABSOFT-G9/<repo>/pulls/<n> --jq '[.author_association, .user.type] | join(" ")'   # before checking out a PR to review: OWNER, MEMBER or COLLABORATOR, and not Bot

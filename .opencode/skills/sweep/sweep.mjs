@@ -831,14 +831,27 @@ export async function collect({ options, runner = run, fetcher = globalThis.fetc
 
   if (me) {
     const search = (q) => github.list(`search/issues?q=${encodeURIComponent(q)}&sort=updated&order=desc`, 2, { label: `search "${q}"` });
-    const mine = await attempt(gaps, 'your open PRs', () => search(`org:${org} is:pr is:open author:${me}`), []);
+    // Search lags by minutes: a PR opened just now is not indexed yet. This repository's open PRs
+    // also come from the REST API, which has them at once; other repositories rely on search.
+    const repoPulls = await attempt(gaps, `${repo} open PRs`, () => github.list(`repos/${repo}/pulls?state=open`, 2), []);
+    const withRestPulls = (found, keep) => {
+      const key = (r, n) => `${String(r).toLowerCase()}#${n}`;
+      const known = new Set(found.map((i) => key(i.repository_url.split('/repos/')[1], i.number)));
+      const extra = repoPulls.filter((p) => keep(p) && !known.has(key(repo, p.number)))
+        .map((p) => ({ ...p, repository_url: `https://api.github.com/repos/${repo}` }));
+      return [...found, ...extra];
+    };
+    const mine = withRestPulls(await attempt(gaps, 'your open PRs', () => search(`org:${org} is:pr is:open author:${me}`), []),
+      (p) => same(p.user?.login, me));
     for (const item of mine) {
       const prRepo = item.repository_url.split('/repos/')[1];
       const details = await attempt(gaps, `${prRepo}#${item.number}`, () => prDetails(github, prRepo, item.number, me, gaps), null);
       if (details) digest.yourPRs.push(details);
     }
 
-    const requested = await attempt(gaps, 'review requests', () => search(`org:${org} is:pr is:open review-requested:${me}`), []);
+    const requested = withRestPulls(
+      await attempt(gaps, 'review requests', () => search(`org:${org} is:pr is:open review-requested:${me}`), []),
+      (p) => (p.requested_reviewers || []).some((r) => same(r.login, me)));
     for (const item of requested) {
       const prRepo = item.repository_url.split('/repos/')[1];
       const events = await attempt(gaps, `${prRepo}#${item.number} events`, () => github.list(`repos/${prRepo}/issues/${item.number}/events`, 3), []);
