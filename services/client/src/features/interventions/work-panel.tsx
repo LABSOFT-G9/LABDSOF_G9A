@@ -5,6 +5,7 @@ import { useServices } from "@/app/context";
 import type { Assignment, Intervention } from "@/contracts/dispatch";
 import { assignmentKeys, interventionKeys, issueInterventionsQuery } from "@/features/interventions/api";
 import {
+  type CompletionDraft,
   CompletionForm,
   CompletionHistory,
   ReworkForm,
@@ -131,6 +132,8 @@ export function ContractorWork({ request }: { request: Assignment }) {
   const { clock } = useServices();
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState<string | null>(null);
+  // Kept here, so what the contractor typed survives the form being mounted again when the state changes.
+  const [completionDraft, setCompletionDraft] = useState<CompletionDraft | null>(null);
   const key = assignmentKeys.detail(request.interventionId);
   const target = {
     interventionId: request.interventionId,
@@ -164,6 +167,8 @@ export function ContractorWork({ request }: { request: Assignment }) {
               target={target}
               scope={{ contractor: true }}
               byAdministrator={false}
+              savedDraft={completionDraft}
+              onDraftChange={setCompletionDraft}
             />
           </>
         ) : null}

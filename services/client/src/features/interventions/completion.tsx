@@ -203,7 +203,7 @@ const COMPLETION_SERVER_FIELDS: Record<string, CompletionField> = {
 const completionMessage = (field: CompletionField, reason: string) =>
   t.work.errors[field][reason] ?? t.work.errors.unknown;
 
-interface CompletionDraft {
+export interface CompletionDraft {
   readonly summary: string;
   /** A `datetime-local` value, in the browser's time zone. */
   readonly performedAt: string;
@@ -249,25 +249,37 @@ export function CompletionForm({
   scope,
   byAdministrator,
   onCancel,
+  savedDraft,
+  onDraftChange,
 }: {
   target: WorkTarget;
   scope: WorkScope;
   byAdministrator: boolean;
   onCancel?: () => void;
+  /**
+   * What was typed before the form was mounted again, for example when the contractor starts the work: the form then
+   * takes the new version as its basis, but keeps the text. Cleared once the report is sent.
+   */
+  savedDraft?: CompletionDraft | null;
+  onDraftChange?: (draft: CompletionDraft | null) => void;
 }) {
   const { dispatch, clock } = useServices();
   const queryClient = useQueryClient();
   const mutation = useMutation(
-    reportCompletionMutation(dispatch, queryClient, target.interventionId, scope, () =>
-      target.onDone(t.work.completed),
-    ),
+    reportCompletionMutation(dispatch, queryClient, target.interventionId, scope, () => {
+      onDraftChange?.(null);
+      target.onDone(t.work.completed);
+    }),
   );
   const id = useId();
-  const [draft, setDraft] = useState<CompletionDraft>(() => ({
-    summary: "",
-    performedAt: toLocalInput(clock.now().toISOString()),
-    reason: "",
-  }));
+  const [draft, setDraft] = useState<CompletionDraft>(
+    () =>
+      savedDraft ?? {
+        summary: "",
+        performedAt: toLocalInput(clock.now().toISOString()),
+        reason: "",
+      },
+  );
   const [errors, setErrors] = useState<CompletionErrors>({});
   const [basis, setBasis] = useState(target.version);
   const idempotencyKey = useRef<string | null>(null);
@@ -277,7 +289,9 @@ export function CompletionForm({
     if (mutation.isPending) return;
     idempotencyKey.current = null;
     if (!isApiError(mutation.error, 409)) mutation.reset();
-    setDraft((current) => ({ ...current, ...patch }));
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    onDraftChange?.(next);
   }
 
   function focusFirst(next: CompletionErrors) {
