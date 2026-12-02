@@ -1,6 +1,6 @@
 package pt.isep.bmc.issue.domain.issue;
 
-/** Kinds of history entry. Later stories add intervention and closure entries. */
+/** Kinds of history entry. */
 public enum HistoryEntryType {
     REPORT_RECEIVED("report_received"),
     /** A triage suggestion arrived (AI, rules or fallback), applied or late. Internal. */
@@ -37,7 +37,14 @@ public enum HistoryEntryType {
     /** The intervention is being cancelled at the calendar. Public; the reason code is internal. */
     INTERVENTION_CANCELLATION_PENDING("intervention_cancellation_pending"),
     /** The intervention was cancelled. Public; the reason code is internal. */
-    INTERVENTION_CANCELLED("intervention_cancelled");
+    INTERVENTION_CANCELLED("intervention_cancelled"),
+    // An administrator's closure decisions (US-09-02).
+    /** Closed as resolved, {@code validated} or {@code manual} (the entry's code). Public; the reason is not. */
+    ISSUE_RESOLVED("issue_resolved"),
+    /** Cancelled; final. Public; the reason is not. */
+    ISSUE_CANCELLED("issue_cancelled"),
+    /** A resolved issue went back to triage, with its reason code. Public; the reason is not. */
+    ISSUE_REOPENED("issue_reopened");
 
     private final String value;
 

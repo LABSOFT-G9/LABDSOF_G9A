@@ -50,10 +50,10 @@ final class DomainFixtures {
 
     static AdministratorAccess administratorOf(UserId user, BuildingId building) {
         return AdministratorAccess.of(user, List.of(new ProjectedMembership(
-                new MembershipId(UUID.randomUUID()), user, building, "administrator", true, 1, NOW)));
+                new MembershipId(UUID.randomUUID()), user, building, "administrator", true, 1, null, null, NOW)), NOW);
     }
 
     static AdministratorAccess nobody(UserId user) {
-        return AdministratorAccess.of(user, List.of());
+        return AdministratorAccess.of(user, List.of(), NOW);
     }
 }

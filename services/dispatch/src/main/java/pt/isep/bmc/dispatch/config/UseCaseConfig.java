@@ -56,8 +56,9 @@ class UseCaseConfig {
             TransactionRunner transactions,
             IssueProjectionRepository issues,
             MembershipProjectionRepository memberships,
-            ContractorCatalogue catalogue) {
-        return new EligibleContractorsQueryService(transactions, issues, memberships, catalogue);
+            ContractorCatalogue catalogue,
+            Clock clock) {
+        return new EligibleContractorsQueryService(transactions, issues, memberships, catalogue, clock);
     }
 
     @Bean
@@ -194,7 +195,8 @@ class UseCaseConfig {
             TransactionRunner transactions,
             InterventionReadModel readModel,
             IssueProjectionRepository issues,
-            MembershipProjectionRepository memberships) {
-        return new InterventionQueryService(transactions, readModel, issues, memberships);
+            MembershipProjectionRepository memberships,
+            Clock clock) {
+        return new InterventionQueryService(transactions, readModel, issues, memberships, clock);
     }
 }

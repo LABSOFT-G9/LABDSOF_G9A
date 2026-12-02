@@ -74,7 +74,7 @@ Paths are service-relative. The edge serves them under `/api/dispatch` and strip
 
 **Rules (US-06):**
 
-- **Who.** Only an active `administrator` membership of the issue's building, in Dispatch's membership projection, counts (technical design 4.3). Anyone else gets `404`: residents, contractors, other buildings' administrators, and callers asking about an issue the projection does not know. A revocation takes effect as soon as `MembershipRevoked` is applied.
+- **Who.** Only an active `administrator` membership of the issue's building, in Dispatch's membership projection and inside its validity period, counts (technical design 4.3). A membership whose `validUntil` has passed stops counting at that time, with no `MembershipRevoked` needed. Anyone else gets `404`: residents, contractors, other buildings' administrators, and callers asking about an issue the projection does not know. A revocation takes effect as soon as `MembershipRevoked` is applied.
 - **Eligible.** A contractor is eligible if it is active, covers the issue's building and has the issue's decided category as a specialisation. All three must be known, so an issue without a decided category has nobody eligible.
 - **Order.** By display name ignoring case, then the exact name, then the contractor ID. Price, distance and availability are listed under `unknown`, never guessed.
 - **Draft fields.** `scopeExtract` is 10–2,000 characters and `terms` 1–1,000. Both are trimmed, counted as Unicode code points, and refused with control characters. `window.start` is in the future and `window.end` is after it: RFC 3339 with an offset, stored in UTC at millisecond precision. A time after `9999-12-31T23:59:59.999Z` in UTC is refused with `out_of_range`, because the database cannot hold it. There is no maximum length.
@@ -129,7 +129,7 @@ Paths are service-relative. The edge serves them under `/api/dispatch` and strip
 Dispatch decides with its own copies of Issue's data. Only Issue's events write them, never a request:
 
 - `issue_projection` comes from `IssueStateChanged`;
-- `membership_projection` comes from `MembershipGranted` and `MembershipRevoked`.
+- `membership_projection` comes from `MembershipGranted` and `MembershipRevoked`. A grant's `validFrom` and `validUntil` are stored (V7); rows applied before V7 have none and count as open-ended.
 
 Each event is applied by its version, so a repeated, late or out-of-order event changes nothing, and a replayed grant cannot undo a later revocation. `adapters/in/messaging/IssueEvents` reads the events' `data` (the proto3 JSON of `contracts/proto/bmc/issue/v1`).
 

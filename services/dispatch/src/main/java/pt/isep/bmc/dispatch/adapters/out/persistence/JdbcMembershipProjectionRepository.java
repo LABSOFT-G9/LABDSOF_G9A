@@ -23,7 +23,8 @@ import pt.isep.bmc.dispatch.domain.shared.UserId;
 class JdbcMembershipProjectionRepository implements MembershipProjectionRepository {
 
     private static final String COLUMNS =
-            "SELECT membership_id, user_id, building_id, role, active, version, applied_at FROM membership_projection";
+            "SELECT membership_id, user_id, building_id, role, active, version, valid_from, valid_until, applied_at"
+                    + " FROM membership_projection";
 
     private final JdbcClient jdbc;
 
@@ -48,8 +49,10 @@ class JdbcMembershipProjectionRepository implements MembershipProjectionReposito
         try {
             jdbc.sql("""
                             INSERT INTO membership_projection
-                              (membership_id, user_id, building_id, role, active, version, applied_at)
-                            VALUES (:id, :user, :building, :role, :active, :version, :applied)
+                              (membership_id, user_id, building_id, role, active, version, valid_from, valid_until,
+                               applied_at)
+                            VALUES (:id, :user, :building, :role, :active, :version, :validFrom, :validUntil,
+                                    :applied)
                             """)
                     .params(params(membership))
                     .update();
@@ -63,7 +66,8 @@ class JdbcMembershipProjectionRepository implements MembershipProjectionReposito
         jdbc.sql("""
                         UPDATE membership_projection
                            SET user_id = :user, building_id = :building, role = :role, active = :active,
-                               version = :version, applied_at = :applied
+                               version = :version, valid_from = :validFrom, valid_until = :validUntil,
+                               applied_at = :applied
                          WHERE membership_id = :id
                         """)
                 .params(params(membership))
@@ -78,6 +82,8 @@ class JdbcMembershipProjectionRepository implements MembershipProjectionReposito
         params.put("role", membership.role());
         params.put("active", membership.active());
         params.put("version", membership.version());
+        params.put("validFrom", Timestamps.toColumn(membership.validFrom()));
+        params.put("validUntil", Timestamps.toColumn(membership.validUntil()));
         params.put("applied", Timestamps.toColumn(membership.appliedAt()));
         return params;
     }
@@ -90,6 +96,8 @@ class JdbcMembershipProjectionRepository implements MembershipProjectionReposito
                 rs.getString("role"),
                 rs.getBoolean("active"),
                 rs.getLong("version"),
+                Timestamps.fromColumn(rs.getObject("valid_from", LocalDateTime.class)),
+                Timestamps.fromColumn(rs.getObject("valid_until", LocalDateTime.class)),
                 Timestamps.fromColumn(rs.getObject("applied_at", LocalDateTime.class)));
     }
 }
