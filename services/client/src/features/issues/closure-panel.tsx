@@ -117,15 +117,18 @@ function ClosureForm({
   issue,
   action,
   lastUpdate,
-  outOfStep,
+  validationBlocked,
   onClose,
   onDone,
 }: {
   issue: Issue;
   action: ClosureAction;
   lastUpdate: string | undefined;
-  /** Issue and Dispatch disagree on whether the work is waiting for validation (technical design §3.3). */
-  outOfStep: boolean;
+  /**
+   * The work cannot be validated now: Issue and Dispatch disagree on whether it is waiting for validation (technical
+   * design §3.3), or Dispatch's view of it is not known.
+   */
+  validationBlocked: boolean;
   onClose: () => void;
   onDone: (message: string) => void;
 }) {
@@ -143,7 +146,7 @@ function ClosureForm({
 
   // Work sent back (or reported again) after this form was opened: Issue has not heard yet and would still accept the
   // validation. Close the form, unless it was already sent; the card above says what is on its way.
-  const validationStale = action === "validate" && outOfStep && !mutation.isPending && !mutation.isSuccess;
+  const validationStale = action === "validate" && validationBlocked && !mutation.isPending && !mutation.isSuccess;
   useEffect(() => {
     if (validationStale) onClose();
   }, [validationStale, onClose]);
@@ -342,6 +345,9 @@ export function ClosurePanel({
   const active = inDispatch ? activeIntervention(interventions.data) : undefined;
   const reported = active?.state === "completion_reported";
   const outOfStep = !closed && !!active && reported !== (issue.state === "awaiting_validation");
+  // Without Dispatch's view (still loading, or failed), the two views cannot be compared, so the work is not validated.
+  const dispatchUnknown = inDispatch && !closed && interventions.data === undefined;
+  const validationBlocked = outOfStep || dispatchUnknown;
   const ending = closed ? active : undefined;
 
   useQuery({ ...issueQuery(issues, issue.issueId), refetchInterval: outOfStep ? PROCESSING_POLL_MS : false });
@@ -350,7 +356,7 @@ export function ClosurePanel({
     refetchInterval: outOfStep || ending ? PROCESSING_POLL_MS : false,
   });
   const lastUpdate = history.data?.items.at(-1)?.occurredAt;
-  const actions = allowedActions(issue.state).filter((action) => action !== "validate" || !outOfStep);
+  const actions = allowedActions(issue.state).filter((action) => action !== "validate" || !validationBlocked);
 
   return (
     <Card>
@@ -393,6 +399,26 @@ export function ClosurePanel({
           </Alert>
         ) : null}
 
+        {dispatchUnknown && interventions.isError && issue.state === "awaiting_validation" ? (
+          <Alert>
+            <Clock aria-hidden />
+            <AlertTitle>{t.closure.dispatchUnknownTitle}</AlertTitle>
+            <AlertDescription>
+              <p>{t.closure.dispatchUnknown}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2"
+                onClick={() => void interventions.refetch()}
+              >
+                <RefreshCw aria-hidden />
+                {t.closure.checkAgain}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
         {ending ? (
           <Alert>
             <Clock aria-hidden />
@@ -411,7 +437,7 @@ export function ClosurePanel({
             issue={issue}
             action={open}
             lastUpdate={lastUpdate}
-            outOfStep={outOfStep}
+            validationBlocked={validationBlocked}
             onClose={() => setOpen(null)}
             onDone={(message) => {
               setOpen(null);

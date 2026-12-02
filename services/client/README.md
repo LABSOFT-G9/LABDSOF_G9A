@@ -292,11 +292,13 @@ keyboard pass each UI story records in its PR.
   check is skipped. To try it in `npm run dev`: as the Contractor persona open "Unit 2B" under Requests, start the work
   and report it; then as Administrator A open the issue and send it back.
 - US-09-03 (closure) sends `POST /issues/{id}/closure`, `/cancellation` and `/reopening` as built in Issue (US-09-02,
-  #182, not on `main` yet: until then they fail over HTTP). On the issue page a "Closure" card lets the building's
+  #182). On the issue page a "Closure" card lets the building's
   administrators validate the reported work, close the issue manually, cancel it for good, or reopen a resolved one.
   - Issue and Dispatch learn of each other's changes a little later, so the card compares both views. While they
     disagree on whether the work is reported as done, it cannot be validated: the card says so, shows the time of the
     issue's last history entry (technical design §3.3) and asks again every 10 seconds (`PROCESSING_POLL_MS`).
+    A validation form already open closes when that happens. Until Dispatch's view has loaded, or when it cannot be
+    loaded, the work cannot be validated either, so work sent back in the meantime is never closed by mistake.
   - After a closure, it shows the intervention Dispatch has not ended yet, and asks again until it has. Reopening before
     that is refused (`409 INTERVENTION_ENDING`), and the form says to wait.
   - Residents see in history that the issue was resolved, cancelled or reopened, without the reason, kind or code.

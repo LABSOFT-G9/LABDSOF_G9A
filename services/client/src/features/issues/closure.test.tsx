@@ -199,6 +199,44 @@ describe("the closure panel, for the building's administrator", () => {
     expect(within(card).queryByRole("button", { name: "Validate and close" })).not.toBeInTheDocument();
   });
 
+  it("does not offer to validate until Dispatch's view of the work has loaded", async () => {
+    signInAs("administrator-a");
+    let answer: (value: { items: ReturnType<typeof intervention>[] }) => void = () => undefined;
+    const listInterventions = vi.fn(
+      () => new Promise<{ items: ReturnType<typeof intervention>[] }>((r) => (answer = r)),
+    );
+    const both = stubs(issue(), reported);
+    renderApp(`/issues/${UNIT_2B}`, { services: { ...both, dispatch: stubDispatchApi({ listInterventions }) } });
+    const card = await cardOf("Closure");
+    expect(within(card).getByRole("button", { name: "Close manually" })).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Validate and close" })).not.toBeInTheDocument();
+    const confirmed = booking({ state: "confirmed", source: "calendar", pendingAction: null });
+    act(() => answer({ items: [intervention({ booking: confirmed, ...reported })] }));
+    expect(await within(card).findByRole("button", { name: "Validate and close" })).toBeInTheDocument();
+  });
+
+  it("does not offer to validate when Dispatch's view of the work cannot be loaded, and asks again", async () => {
+    signInAs("administrator-a");
+    const confirmed = booking({ state: "confirmed", source: "calendar", pendingAction: null });
+    let down = true;
+    const listInterventions = vi.fn(async () => {
+      if (down) throw new ApiError(403, "FORBIDDEN", "Not allowed"); // a 4xx is not retried
+      return { items: [intervention({ booking: confirmed, ...reported })] };
+    });
+    const both = stubs(issue(), reported);
+    renderApp(`/issues/${UNIT_2B}`, { services: { ...both, dispatch: stubDispatchApi({ listInterventions }) } });
+    const card = await cardOf("Closure");
+    const title = await within(card).findByText("The work's status could not be loaded", undefined, SLOW);
+    expect(within(card).queryByRole("button", { name: "Validate and close" })).not.toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Close manually" })).toBeInTheDocument();
+    down = false;
+    await userEvent.click(
+      within(title.closest("[data-slot=alert]") as HTMLElement).getByRole("button", { name: "Check again" }),
+    );
+    expect(await within(card).findByRole("button", { name: "Validate and close" }, SLOW)).toBeInTheDocument();
+    expect(within(card).queryByText("The work's status could not be loaded")).not.toBeInTheDocument();
+  });
+
   it("closes an open validation form when the work is sent back, before Issue hears of it", async () => {
     signInAs("administrator-a");
     const user = userEvent.setup();

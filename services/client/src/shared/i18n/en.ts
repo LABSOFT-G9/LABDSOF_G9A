@@ -839,6 +839,9 @@ export const en = {
     updateOnItsWayTitle: "An update is on its way",
     updateOnItsWay:
       "The work is no longer reported as done, but this issue is not up to date yet, so it cannot be validated.",
+    dispatchUnknownTitle: "The work's status could not be loaded",
+    dispatchUnknown:
+      "The work can be validated once its status is known, so that work sent back in the meantime is not closed by mistake.",
     lastUpdate: (when: string) => `Last update of this issue: ${when}`,
     checkAgain: "Check again",
     endingTitle: "The intervention has not ended yet",
