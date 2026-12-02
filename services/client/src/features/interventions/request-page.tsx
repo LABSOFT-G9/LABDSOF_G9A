@@ -28,6 +28,7 @@ import {
 } from "@/features/interventions/form-helpers";
 import { assignmentKeys, assignmentQuery, respondMutation } from "@/features/interventions/api";
 import { AwaitingBadge } from "@/features/interventions/awaiting-badge";
+import { ContractorWork } from "@/features/interventions/work-panel";
 import { ErrorState } from "@/shared/components/error-state";
 import { PageHeader } from "@/shared/components/page-header";
 import { SubmitButton } from "@/shared/components/submit-button";
@@ -496,6 +497,8 @@ export function RequestPage({ interventionId }: { interventionId: string }) {
             )}
           </CardContent>
         </Card>
+
+        <ContractorWork request={request} />
       </div>
     </>
   );
