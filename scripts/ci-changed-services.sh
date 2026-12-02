@@ -10,6 +10,7 @@
 #                       changed
 #   platform=true|false whether the messaging starter (platform/) must be tested
 #   sign_in=true|false  whether the sign-in end-to-end test must run
+#   skills=true|false   whether the agent skills (mirror check, sweep tests) must run
 #   reason=<text>       why, for the job log
 #
 # Safe by default: when the diff cannot be computed, or a file that every
@@ -25,6 +26,7 @@ all() {
   echo "list=$(jq -c . "$services_file")"
   echo "platform=true"
   echo "sign_in=true"
+  echo "skills=true"
   echo "reason=$1"
   exit 0
 }
@@ -59,7 +61,14 @@ if grep -qE '^(services/(issue|client)/|platform/|infra/|local/|compose(\.local)
   sign_in=true
 fi
 
+# The agent skills and their mirrors (AGENT-06): the drift check and the sweep helper's tests.
+skills=false
+if grep -qE '^(\.agents/|\.claude/skills/|\.opencode/skills/|scripts/check-skill-mirrors\.sh$)' <<<"$changed"; then
+  skills=true
+fi
+
 echo "list=$list"
 echo "platform=$platform"
 echo "sign_in=$sign_in"
+echo "skills=$skills"
 echo "reason=$(jq -r 'if length == 0 then "no service folder changed" else "changed: " + (map(.name) | join(", ")) end' <<<"$list")"
