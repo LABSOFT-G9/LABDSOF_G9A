@@ -89,32 +89,111 @@ class OutboxPublisherIT {
         assertThat(metrics.outboxPending()).isZero();
     }
 
+    /** A clock the test moves forward. */
+    private static final class MovableClock extends Clock {
+        private Instant now;
+
+        MovableClock(Instant now) {
+            this.now = now;
+        }
+
+        void advance(Duration by) {
+            now = now.plus(by);
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+
+        @Override
+        public java.time.ZoneId getZone() {
+            return java.time.ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(java.time.ZoneId zone) {
+            return this;
+        }
+    }
+
     @Test
-    void aMessageBoundToNoQueueIsReturnedAndItsRowStaysPending() {
+    void aMessageBoundToNoQueueIsParkedAndTheRowsAfterItStillGoOut() {
         Stack.bind(queue, source + ".Bound");
         String unbound = Stack.insertOutboxRow(source, "Unbound", NOW.minusSeconds(90));
         String bound = Stack.insertOutboxRow(source, "Bound", NOW.minusSeconds(10));
+        MovableClock clock = new MovableClock(NOW);
+        RabbitTemplate rabbit = new RabbitTemplate(Stack.connectionFactory());
+        rabbit.setMandatory(true);
+        OutboxPublisher publisher = new OutboxPublisher(new OutboxStore(Stack.jdbc()), rabbit, Stack.transaction(), metrics,
+                clock, Stack.EXCHANGE, 50, Duration.ofSeconds(5), Set.of());
 
-        OutboxPublisher.Pass pass = publisher().publishPending();
+        OutboxPublisher.Pass pass = publisher.publishPending();
 
-        // The broker confirms the unroutable message too; only the return tells. The pass stops there, in order.
-        assertThat(pass).isEqualTo(new OutboxPublisher.Pass(0, false, false));
+        // The broker confirms the unroutable message too; only the return tells. It has no consumer, so no
+        // order to keep: the row is set aside and the next one goes out (EN-02-07).
+        assertThat(pass).isEqualTo(new OutboxPublisher.Pass(1, true, false));
+        assertThat(idOf(Stack.receive(queue, 5_000))).isEqualTo(bound);
+        assertThat(Stack.outboxStatus(bound)).isEqualTo("sent");
         assertThat(metrics.returnedCount()).isEqualTo(1);
         assertThat(Stack.outboxStatus(unbound)).isEqualTo("pending");
         assertThat(Stack.outboxAttempts(unbound)).isEqualTo(1);
-        assertThat(Stack.outboxStatus(bound)).isEqualTo("pending");
-        assertThat(Stack.outboxAttempts(bound)).isZero();
-        assertThat(Stack.receive(queue, 500)).isNull();
-        // Outbox lag: two rows wait, the oldest for 90 s.
-        assertThat(metrics.outboxPending()).isEqualTo(2);
+        // It still counts as lag, so an alert on the oldest pending row sees it.
+        assertThat(metrics.outboxPending()).isEqualTo(1);
         assertThat(metrics.outboxOldestPendingSeconds()).isEqualTo(90);
 
-        // Once the deployment binds the key, the same rows go out.
+        // Parked: the next passes skip it, so the broker and the log are not hit every second.
+        String later = Stack.insertOutboxRow(source, "Bound", NOW.minusSeconds(5));
+        assertThat(publisher.publishPending()).isEqualTo(new OutboxPublisher.Pass(1, true, false));
+        assertThat(idOf(Stack.receive(queue, 5_000))).isEqualTo(later);
+        assertThat(metrics.returnedCount()).isEqualTo(1);
+        assertThat(Stack.outboxAttempts(unbound)).isEqualTo(1);
+
+        // Once the deployment binds the key, the row goes out at its next try.
         Stack.bind(queue, source + ".Unbound");
-        assertThat(publisher().publishPending()).isEqualTo(new OutboxPublisher.Pass(2, true, false));
+        clock.advance(OutboxPublisher.RECHECK_AFTER.minusSeconds(1));
+        assertThat(publisher.publishPending()).isEqualTo(new OutboxPublisher.Pass(0, true, false));
+        clock.advance(Duration.ofSeconds(1));
+        assertThat(publisher.publishPending()).isEqualTo(new OutboxPublisher.Pass(1, true, false));
         assertThat(idOf(Stack.receive(queue, 5_000))).isEqualTo(unbound);
-        assertThat(idOf(Stack.receive(queue, 5_000))).isEqualTo(bound);
+        assertThat(Stack.outboxStatus(unbound)).isEqualTo("sent");
         assertThat(Stack.outboxAttempts(unbound)).isEqualTo(2);
+        assertThat(metrics.outboxPending()).isZero();
+    }
+
+    @Test
+    void anyNumberOfReturnedRowsNeverFillsEveryBatch() {
+        // More returned rows than a parking limit by row could hold, plus a full batch: parking by key skips them all.
+        Stack.bind(queue, source + ".Bound");
+        for (int i = 0; i < 1_100; i++) {
+            Stack.insertOutboxRow(source, "Unbound", NOW.minusSeconds(3_600 - i));
+        }
+        Stack.insertOutboxRow(source, "AlsoUnbound", NOW.minusSeconds(60));
+        String bound = Stack.insertOutboxRow(source, "Bound", NOW.minusSeconds(1));
+        OutboxPublisher publisher = publisher();
+
+        // The first returned row parks its key; the rest of the batch with that key is skipped, not sent.
+        assertThat(publisher.publishPending()).isEqualTo(new OutboxPublisher.Pass(0, true, true));
+        // The next pass leaves that key out in the query, so the other key is tried and the bound row goes out.
+        assertThat(publisher.publishPending()).isEqualTo(new OutboxPublisher.Pass(1, true, false));
+        assertThat(idOf(Stack.receive(queue, 5_000))).isEqualTo(bound);
+        // One return (and one ERROR log) per key, not per row.
+        assertThat(metrics.returnedCount()).isEqualTo(2);
+        assertThat(Stack.jdbc().sql("SELECT SUM(attempts) FROM outbox WHERE event_type = 'Unbound'").query(Long.class).single())
+                .isEqualTo(1);
+        assertThat(publisher.publishPending()).isEqualTo(new OutboxPublisher.Pass(0, true, false));
+    }
+
+    @Test
+    void aRestartTriesAParkedRowAgainAtOnce() {
+        String unbound = Stack.insertOutboxRow(source, "Unbound", NOW.minusSeconds(30));
+        assertThat(publisher().publishPending()).isEqualTo(new OutboxPublisher.Pass(0, true, false));
+
+        // Parking lives in memory, per instance: a new publisher (a restart) tries the row again.
+        assertThat(publisher().publishPending()).isEqualTo(new OutboxPublisher.Pass(0, true, false));
+        assertThat(metrics.returnedCount()).isEqualTo(2);
+        assertThat(Stack.outboxAttempts(unbound)).isEqualTo(2);
+        assertThat(Stack.outboxStatus(unbound)).isEqualTo("pending");
     }
 
     @Test
