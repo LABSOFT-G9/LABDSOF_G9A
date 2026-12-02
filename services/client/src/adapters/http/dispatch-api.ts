@@ -6,6 +6,7 @@ import {
   ContractorReplacedSchema,
   DraftReceiptSchema,
   EligibleContractorsSchema,
+  ExecutionResultSchema,
   InterventionListSchema,
   ProposalApprovedSchema,
   ResponseRecordedSchema,
@@ -73,6 +74,26 @@ export function httpDispatchApi(http: HttpClient): DispatchApi {
       http.request("POST", `${PREFIX}/interventions/${segment(interventionId)}/manual-confirmation`, {
         schema: BookingCommandResultSchema,
         body: confirmation,
+        ifMatch: version,
+        idempotencyKey,
+      }),
+    startWork: (interventionId, version, idempotencyKey) =>
+      http.request("POST", `${PREFIX}/interventions/${segment(interventionId)}/start`, {
+        schema: ExecutionResultSchema,
+        ifMatch: version,
+        idempotencyKey,
+      }),
+    reportCompletion: (interventionId, version, report, idempotencyKey) =>
+      http.request("POST", `${PREFIX}/interventions/${segment(interventionId)}/completion`, {
+        schema: ExecutionResultSchema,
+        body: report,
+        ifMatch: version,
+        idempotencyKey,
+      }),
+    requestRework: (interventionId, version, reason, idempotencyKey) =>
+      http.request("POST", `${PREFIX}/interventions/${segment(interventionId)}/rework`, {
+        schema: ExecutionResultSchema,
+        body: { reason },
         ifMatch: version,
         idempotencyKey,
       }),

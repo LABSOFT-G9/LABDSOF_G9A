@@ -90,6 +90,21 @@ public record IssueHistoryEntry(
     }
 
     /**
+     * An administrator resolved, cancelled or reopened the issue (US-09-02).
+     * Public: residents who may see the issue see that it closed or reopened.
+     * The reason stays with the decision, for administrators only.
+     */
+    public static IssueHistoryEntry closure(Issue changed, int sequence, ClosureAction action) {
+        HistoryEntryType type = switch (action) {
+            case RESOLVED -> HistoryEntryType.ISSUE_RESOLVED;
+            case CANCELLED -> HistoryEntryType.ISSUE_CANCELLED;
+            case REOPENED -> HistoryEntryType.ISSUE_REOPENED;
+        };
+        return new IssueHistoryEntry(changed.id(), sequence, type, HistoryVisibility.PUBLIC, ROLE_ADMINISTRATOR,
+                changed.version(), changed.updatedAt());
+    }
+
+    /**
      * A Dispatch event, applied or recorded late. Its codes and window are in
      * the {@code DispatchEventRecord} with the same sequence.
      *

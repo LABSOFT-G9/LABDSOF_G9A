@@ -181,7 +181,7 @@ public final class BookingService implements BookingUseCases {
 
     private Locked lock(UserId actor, InterventionId id) {
         Intervention unlocked = interventions.find(id).orElseThrow(AccessDeniedException::new);
-        AdministratorAccess access = AdministratorAccess.of(actor, memberships.findByUser(actor));
+        AdministratorAccess access = AdministratorAccess.of(actor, memberships.findByUser(actor), clock.instant());
         access.requireAdministers(unlocked.buildingId());
         issues.findForUpdate(unlocked.issueId())
                 .orElseThrow(() -> new IllegalStateException("intervention points at an issue missing from the projection"));
@@ -206,7 +206,7 @@ public final class BookingService implements BookingUseCases {
     private BookingCommandResult replay(UserId actor, InterventionId id, IdempotencyRecord record) {
         Intervention intervention = interventions.find(id)
                 .orElseThrow(() -> new IllegalStateException("idempotency record points at a missing intervention"));
-        AdministratorAccess.of(actor, memberships.findByUser(actor)).requireAdministers(intervention.buildingId());
+        AdministratorAccess.of(actor, memberships.findByUser(actor), clock.instant()).requireAdministers(intervention.buildingId());
         return new BookingCommandResult(intervention.id(), intervention.state(), record.resourceVersion(),
                 Optional.empty(), true);
     }
