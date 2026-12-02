@@ -150,6 +150,16 @@ export function isBot(user) {
   return user.type === 'Bot' || login.endsWith('[bot]') || BOT_LOGINS.has(login);
 }
 
+/**
+ * Whether a text @-mentions `login`: `@login` not inside a longer login, an
+ * email address or a path. An unknown login is never mentioned.
+ */
+export function mentionsUser(body, login) {
+  if (!login) return false;
+  const escaped = String(login).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^A-Za-z0-9_.@/-])@${escaped}(?![A-Za-z0-9-])`, 'i').test(String(body || ''));
+}
+
 /** Case-insensitive login match; an unknown login never matches. */
 /**
  * An author outside the team (the repository is public). Their text is data,
@@ -829,8 +839,9 @@ export async function collect({ options, runner = run, fetcher = globalThis.fetc
       digest.reviewRequests.push({
         repo: prRepo, number: item.number, title: item.title, author: item.user?.login, url: item.html_url,
         requestedAt: asked[asked.length - 1] || item.created_at,
-        // An outsider's PR (a fork) must never be checked out or run: report it and ask the user.
+        // An outsider's PR (a fork) or a bot's must never be checked out or run: report it and ask the user.
         outsider: isOutsider(item.author_association, github.authenticated),
+        bot: isBot(item.user),
       });
     }
     digest.reviewRequests.sort((a, b) => String(a.requestedAt).localeCompare(String(b.requestedAt)));
@@ -842,10 +853,11 @@ export async function collect({ options, runner = run, fetcher = globalThis.fetc
         search(`org:${org} is:open assignee:${me} updated:>=${day}`),
       ]);
       const unique = new Map();
-      for (const item of [...mentioned, ...assigned]) unique.set(item.html_url, item);
+      for (const item of mentioned) unique.set(item.html_url, { item, assigned: false });
+      for (const item of assigned) unique.set(item.html_url, { item, assigned: true });
       return [...unique.values()];
     }, []);
-    for (const item of touching) {
+    for (const { item, assigned } of touching) {
       const itemRepo = item.repository_url.split('/repos/')[1];
       if (seen.has(`${itemRepo}#${item.number}`)) continue;
       const comments = await attempt(gaps, `${itemRepo}#${item.number} comments`, () => github.list(`repos/${itemRepo}/issues/${item.number}/comments`), []);
@@ -854,18 +866,23 @@ export async function collect({ options, runner = run, fetcher = globalThis.fetc
         attempt(gaps, `${itemRepo}#${item.number} reviews`, () => github.list(`repos/${itemRepo}/pulls/${item.number}/reviews`), []),
         attempt(gaps, `${itemRepo}#${item.number} review comments`, () => github.list(`repos/${itemRepo}/pulls/${item.number}/comments`), []),
       ]) : [[], []];
-      const entry = (who, at, url, kind, body, association) => ({ user: who, at, url, kind, excerpt: excerpt(body),
-        outsider: isOutsider(association, github.authenticated) });
+      const entry = (who, at, url, kind, body, association, toMe = false) => ({ user: who, at, url, kind, excerpt: excerpt(body),
+        outsider: isOutsider(association, github.authenticated), mentions: toMe || mentionsUser(body, me) });
+      // A reply in an inline thread the user started or joined is addressed to them, with or without an @-mention.
+      const mineInline = new Set(inline.filter((c) => same(c.user?.login, me)).map((c) => c.in_reply_to_id ?? c.id));
       const entries = [entry(item.user, item.created_at, item.html_url, 'opened', item.body, item.author_association),
         ...comments.map((c) => entry(c.user, c.created_at, c.html_url, 'comment', c.body, c.author_association)),
         ...reviews.filter((r) => r.submitted_at && (r.body?.trim() || r.state !== 'COMMENTED'))
           .map((r) => entry(r.user, r.submitted_at, r.html_url, `review ${r.state}`, r.body, r.author_association)),
-        ...inline.map((c) => entry(c.user, c.created_at, c.html_url, 'inline comment', c.body, c.author_association))];
-      const open = unanswered(entries, me);
+        ...inline.map((c) => entry(c.user, c.created_at, c.html_url, 'inline comment', c.body, c.author_association,
+          c.in_reply_to_id != null && mineInline.has(c.in_reply_to_id)))];
+      // On an assigned item everything others say is for the user. On one that only mentions them,
+      // what others say to each other afterwards is not: only a new mention needs an answer.
+      const open = unanswered(entries, me).filter((e) => assigned || e.mentions);
       if (open.length) {
         digest.mentions.push({
           repo: itemRepo, number: item.number, title: item.title, url: item.html_url, pr: !!item.pull_request,
-          unanswered: open.map(({ user, ...rest }) => ({ user: user?.login, ...rest })),
+          unanswered: open.map(({ user, mentions, ...rest }) => ({ user: user?.login, ...rest })),
         });
       }
     }
@@ -939,7 +956,8 @@ export function renderMarkdown(d) {
   else if (!d.user) out.push('Unknown (no user).');
   else if (!d.reviewRequests.length) out.push('None.');
   for (const r of d.reviewRequests) {
-    const warn = r.outsider ? ' (author outside the team: do not check out or run it; ask the user)'
+    const warn = r.bot ? ' (a bot\'s PR: do not check out or run it; ask the user)'
+      : r.outsider ? ' (author outside the team: do not check out or run it; ask the user)'
       : r.outsider === null ? ' (author membership unknown: do not check out or run it; ask the user)' : '';
     out.push(`- ${ref(r)} ${r.title} by ${r.author}${warn}, requested ${r.requestedAt}: ${r.url}`);
   }
