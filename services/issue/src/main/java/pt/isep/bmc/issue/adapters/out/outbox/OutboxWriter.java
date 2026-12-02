@@ -12,6 +12,9 @@ import pt.isep.bmc.issue.application.port.out.EventOutbox;
 import pt.isep.bmc.issue.application.port.out.OutboxEvent;
 import pt.isep.bmc.issue.domain.building.BuildingId;
 import pt.isep.bmc.issue.domain.event.DomainEvent;
+import pt.isep.bmc.issue.domain.event.IssueCancelled;
+import pt.isep.bmc.issue.domain.event.IssueReopened;
+import pt.isep.bmc.issue.domain.event.IssueResolved;
 import pt.isep.bmc.issue.domain.event.IssueStateChanged;
 import pt.isep.bmc.issue.domain.event.IssueSummaryPublished;
 import pt.isep.bmc.issue.domain.event.IssueTriaged;
@@ -134,6 +137,20 @@ class OutboxWriter implements EventOutbox {
                 data.put("urgency", e.urgency().map(IssueUrgency::value).orElse(null));
                 data.put("areaLabel", e.areaLabel());
                 data.put("publishedSummaryId", e.publishedSummaryId().map(SummaryId::toString).orElse(null));
+            }
+            // With no active intervention, proto3 JSON leaves the optional field out.
+            case IssueResolved e -> {
+                data.put("issueId", e.issueId().toString());
+                data.put("resolutionKind", e.resolutionKind().value());
+                e.activeInterventionId().ifPresent(id -> data.put("activeInterventionId", id.toString()));
+            }
+            case IssueCancelled e -> {
+                data.put("issueId", e.issueId().toString());
+                e.activeInterventionId().ifPresent(id -> data.put("activeInterventionId", id.toString()));
+            }
+            case IssueReopened e -> {
+                data.put("issueId", e.issueId().toString());
+                data.put("reasonCode", e.reasonCode().value());
             }
             case IssueSummaryPublished e -> {
                 data.put("issueId", e.issueId().toString());
