@@ -3,16 +3,24 @@ package pt.isep.bmc.messaging.inbox;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
@@ -148,15 +156,18 @@ class InboxListenerIT {
         consume(InboxListenerIT::recordEffect);
         String id = Stack.insertOutboxRow(source, "Noted", Instant.parse("2026-11-30T12:00:00Z"));
 
-        Process publisher = new ProcessBuilder(
+        ProcessBuilder child = new ProcessBuilder(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-cp", System.getProperty("java.class.path"), KilledPublisher.class.getName(),
-                Stack.jdbcUrl(), Stack.jdbcUsername(), Stack.jdbcPassword(),
-                Stack.rabbitHost(), String.valueOf(Stack.rabbitPort()), Stack.rabbitUsername(), Stack.rabbitPassword(),
+                Stack.jdbcUrl(), Stack.jdbcUsername(),
+                Stack.rabbitHost(), String.valueOf(Stack.rabbitPort()), Stack.rabbitUsername(),
                 Stack.EXCHANGE)
-                .redirectErrorStream(true)
-                .start();
-        List<String> output = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+                .redirectErrorStream(true);
+        // Passwords go in the environment, so they don't show in the process list.
+        child.environment().put(KilledPublisher.DB_PASSWORD, Stack.jdbcPassword());
+        child.environment().put(KilledPublisher.RABBIT_PASSWORD, Stack.rabbitPassword());
+        Process publisher = child.start();
+        List<String> output = Collections.synchronizedList(new ArrayList<>());
         try {
             assertThat(awaitConfirmed(publisher, output)).as("the publisher's output: %s", output).isEqualTo(id);
         } finally {
@@ -183,9 +194,9 @@ class InboxListenerIT {
      * when the child ends or 60 s pass first. The caller kills the child.
      */
     private static String awaitConfirmed(Process process, List<String> output) throws Exception {
-        java.util.concurrent.CompletableFuture<String> line = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
-            try (java.io.BufferedReader reader = new java.io.BufferedReader(
-                    new java.io.InputStreamReader(process.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
+        CompletableFuture<String> line = CompletableFuture.supplyAsync(() -> {
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
                 for (String l = reader.readLine(); l != null; l = reader.readLine()) {
                     output.add(l);
                     if (l.startsWith(KilledPublisher.CONFIRMED)) {
@@ -193,13 +204,13 @@ class InboxListenerIT {
                     }
                 }
                 return null;
-            } catch (java.io.IOException e) {
+            } catch (IOException e) {
                 return null;
             }
         });
         try {
             return line.get(60, TimeUnit.SECONDS);
-        } catch (java.util.concurrent.TimeoutException noConfirm) {
+        } catch (TimeoutException noConfirm) {
             return null;
         }
     }
