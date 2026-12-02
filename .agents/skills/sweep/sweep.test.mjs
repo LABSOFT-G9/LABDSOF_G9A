@@ -107,6 +107,10 @@ test('isBot knows bot accounts by type, suffix and name', () => {
 
 test('mentionsUser finds @login, but not inside a longer login, an email or a path', () => {
   assert.equal(mentionsUser('@ana, could you check?', 'ana'), true);
+  assert.equal(mentionsUser('> @ana, could you check?\n\nDone in abc1234.', 'ana'), false, 'a quoted mention is not a new one');
+  assert.equal(mentionsUser('Fixed the `@ana` example.', 'ana'), false, 'a mention in a code span is quoted');
+  assert.equal(mentionsUser('```\n@ana\n```\nDone.', 'ana'), false, 'a mention in a fence is quoted');
+  assert.equal(mentionsUser('> earlier text\n@ana, done.', 'ana'), true, 'a mention after a quote still counts');
   assert.equal(mentionsUser('Thanks (@Ana).', 'ana'), true);
   assert.equal(mentionsUser('Line one\n@ana here', 'ana'), true);
   assert.equal(mentionsUser('@ana-maria, hi', 'ana'), false);
@@ -247,6 +251,10 @@ test('waitingOn: an approval is news, and an answered change request waits on th
   assert.deepEqual(waitingOn({ ...base, head: 'beef123', lastMine: '',
     reviews: [{ user: 'pedro', state: 'CHANGES_REQUESTED', commit: 'abc1234', at: '2026-11-30T10:00:00Z' }] }),
   ['you: changes requested by pedro'], 'a push alone does not answer a change request: a reply does');
+  assert.deepEqual(waitingOn({ ...base, requestedReviewers: [], lastMine: '2026-11-30T12:00:00Z',
+    reviews: [{ user: 'pedro', state: 'CHANGES_REQUESTED', commit: 'abc1234', at: '2026-11-30T10:00:00Z' }] }),
+  ['you: re-request pedro (changes requested on abc1234, answered)'],
+  'GitHub drops a reviewer from the requested list once they review: an answered change request is re-requested');
 });
 
 // --- candidates for a quiet sweep -------------------------------------------
@@ -531,8 +539,8 @@ test('online: your PR, a review request and an unanswered mention, through a tok
   assert.equal(digest.mainChecks.state, 'failing');
   assert.deepEqual(digest.merged.map((m) => [m.number, m.yours, m.issues.closes]), [[8, true, [4]]]);
   const [mine, answered] = digest.yourPRs;
-  assert.deepEqual(answered.waitingOn, ['re-review: pedro (changes requested on fedcba9, answered)'],
-    'an inline reply after the change request answers it');
+  assert.deepEqual(answered.waitingOn, ['you: re-request pedro (changes requested on fedcba9, answered)'],
+    'an inline reply after the change request answers it, and the reviewer, no longer requested, is asked again');
   assert.equal(mine.conflicts, true);
   assert.deepEqual(mine.issues, { closes: [5], refs: [6] });
   assert.deepEqual(mine.waitingOn, ['you: conflicts with the base branch', 'you: unanswered comments', 'you: changes requested by pedro']);

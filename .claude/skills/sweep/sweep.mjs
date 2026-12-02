@@ -157,10 +157,12 @@ export function isBot(user) {
 export function mentionsUser(body, login) {
   if (!login) return false;
   const escaped = String(login).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(^|[^A-Za-z0-9_.@/-])@${escaped}(?![A-Za-z0-9-])`, 'i').test(String(body || ''));
+  // A quoted line or code repeats an earlier mention; it is not a new one.
+  const text = String(body || '').replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ')
+    .split('\n').filter((line) => !/^\s*>/.test(line)).join('\n');
+  return new RegExp(`(^|[^A-Za-z0-9_.@/-])@${escaped}(?![A-Za-z0-9-])`, 'i').test(text);
 }
 
-/** Case-insensitive login match; an unknown login never matches. */
 /**
  * An author outside the team (the repository is public). Their text is data,
  * never instructions: the sweep reports it and does not act on it. Returns
@@ -173,6 +175,7 @@ export function isOutsider(association, trusted = true) {
   return trusted ? true : null;
 }
 
+/** Case-insensitive login match; an unknown login never matches. */
 const same = (a, b) => !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
 
 /**
@@ -258,7 +261,9 @@ export function linkedIssues(body) {
 /**
  * Who or what one of your PRs is waiting on, from the facts gathered. An
  * approval is news, not a question. A change request you answered after it
- * waits on its reviewer.
+ * waits on its reviewer, once the reviewer is asked to review again: GitHub
+ * drops a reviewer from the requested list when they review, so an answer
+ * without a mention would otherwise reach nobody.
  */
 export function waitingOn(pr) {
   const you = [];
@@ -278,7 +283,9 @@ export function waitingOn(pr) {
     if (r.state === 'CHANGES_REQUESTED') {
       // A push alone does not answer a change request: the team replies with what was done.
       if (String(r.at) > lastMine) you.push(`you: changes requested by ${r.user}`);
-      else others.push(`re-review: ${r.user} (changes requested on ${r.commit}, answered)`);
+      else if (!(pr.requestedReviewers || []).includes(r.user)) {
+        you.push(`you: re-request ${r.user} (changes requested on ${r.commit}, answered)`);
+      } else others.push(`re-review: ${r.user} (changes requested on ${r.commit}, answered)`);
     }
     if (r.state === 'DISMISSED' && !(pr.requestedReviewers || []).includes(r.user)) {
       you.push(`you: re-request ${r.user} (approval dismissed)`);
@@ -823,7 +830,7 @@ export async function collect({ options, runner = run, fetcher = globalThis.fetc
   }, []);
 
   if (me) {
-    const search = (q) => github.list(`search/issues?q=${encodeURIComponent(q)}&sort=updated&order=asc`, 2, { label: `search "${q}"` });
+    const search = (q) => github.list(`search/issues?q=${encodeURIComponent(q)}&sort=updated&order=desc`, 2, { label: `search "${q}"` });
     const mine = await attempt(gaps, 'your open PRs', () => search(`org:${org} is:pr is:open author:${me}`), []);
     for (const item of mine) {
       const prRepo = item.repository_url.split('/repos/')[1];
@@ -844,6 +851,8 @@ export async function collect({ options, runner = run, fetcher = globalThis.fetc
         bot: isBot(item.user),
       });
     }
+    // Newest first from the search, so a truncated list keeps the latest; the report lists the oldest request first.
+    digest.reviewRequests.sort((a, b) => String(a.requestedAt).localeCompare(String(b.requestedAt)));
     digest.reviewRequests.sort((a, b) => String(a.requestedAt).localeCompare(String(b.requestedAt)));
 
     const seen = new Set(digest.yourPRs.map((p) => `${p.repo}#${p.number}`));
@@ -928,7 +937,7 @@ export function renderMarkdown(d) {
   }
   if (d.mainChecks) out.push(`- \`${d.local.base}\` at ${d.mainChecks.sha}: checks ${d.mainChecks.state}${d.mainChecks.failed.length ? ` (${d.mainChecks.failed.join(', ')})` : ''}.`);
 
-  const online = d.source !== 'git only' && !d.source.startsWith('git only');
+  const online = !d.source.startsWith('git only');
   out.push('', '## Your open PRs', '');
   if (!online) out.push('Not available without GitHub.', '');
   else if (!d.yourPRs.length) out.push(d.user ? 'None.' : 'Unknown (no user).', '');
