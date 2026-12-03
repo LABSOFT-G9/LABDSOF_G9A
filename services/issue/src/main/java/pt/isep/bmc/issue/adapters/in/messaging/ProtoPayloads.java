@@ -22,9 +22,10 @@ import tools.jackson.databind.node.ObjectNode;
  * invalid field and why, never a value.
  *
  * <ul>
- *   <li>Each field must have its JSON kind: a string, a boolean, an object, an
- *       integer (or its digits as a string, which proto3 JSON allows), a
- *       timestamp as an RFC 3339 string. A wrong kind is {@code invalid_type};
+ *   <li>Each field must have its JSON kind: a string, a boolean, an object (a
+ *       message or a map), an array (a repeated field), an integer (or its
+ *       digits as a string, which proto3 JSON allows), a timestamp as an
+ *       RFC 3339 string. A wrong kind is {@code invalid_type};
  *       an integer beyond its type is {@code out_of_range}; a timestamp that
  *       does not parse is {@code invalid_format}.</li>
  *   <li>A field may be named in lowerCamelCase or by its proto name, as proto3
@@ -112,6 +113,10 @@ final class ProtoPayloads {
     }
 
     private static boolean hasKind(FieldDescriptor field, JsonNode value) {
+        if (field.isMapField()) {
+            // A map is a repeated field in the descriptor, but proto3 JSON writes it as an object.
+            return value.isObject();
+        }
         if (field.isRepeated()) {
             return value.isArray();
         }
