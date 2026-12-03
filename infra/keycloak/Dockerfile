@@ -13,8 +13,21 @@ ENV KC_DB=mysql \
     KC_HEALTH_ENABLED=true
 RUN /opt/keycloak/bin/kc.sh build
 
+# sqlite-libs: stock Keycloak 26.8.2 ships 3.34.1-11.el9_8 (CVE-2026-119373,
+# -119379, -119586), and its image has no package manager. Upgrade it in a
+# copy of the image's root with UBI 9's dnf; the final stage takes only the
+# library and the package database, so Trivy sees the version that runs.
+# Remove when a Keycloak image ships 3.34.1-12.el9_9 or later.
+FROM quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 AS stock
+FROM registry.access.redhat.com/ubi9/ubi@sha256:7e9e550cff08de263c70e4808b5d93d3cc9efd371e23e5ef2700919896696609 AS sqlite
+COPY --from=stock / /mnt/rootfs
+RUN dnf upgrade -y --installroot /mnt/rootfs --releasever 9 --setopt install_weak_deps=false --nodocs sqlite-libs \
+    && rpm --root /mnt/rootfs -q sqlite-libs | grep -qx 'sqlite-libs-3.34.1-12.el9_9.x86_64'
+
 FROM quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
 COPY --from=build /opt/keycloak/ /opt/keycloak/
+COPY --from=sqlite /mnt/rootfs/usr/lib64/libsqlite3.so.0.8.6 /usr/lib64/libsqlite3.so.0.8.6
+COPY --from=sqlite /mnt/rootfs/var/lib/rpm/ /var/lib/rpm/
 # The realm, without users and without secrets (placeholders are filled from
 # the environment at import). Imported once: an existing realm is skipped.
 COPY --chown=1000:0 realm/bmc-realm.json /opt/keycloak/data/import/bmc-realm.json

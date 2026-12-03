@@ -15,28 +15,3 @@ vulnerabilities:
       Keycloak release yet. Denial of service on deserialising untrusted data,
       not a data leak. Remove when Keycloak ships Guava 33.7.2 or later.
     expired_at: 2026-12-22
-
-  # Found by dev.yml on 2026-12-01 (run 46600455998, Publish (keycloak)).
-  # OS packages have no file path, so these are limited by `purls` to the exact
-  # sqlite-libs build in the stock Keycloak image. A fixed build is not ignored.
-  - id: CVE-2026-119373
-    purls:
-      - "pkg:rpm/redhat/sqlite-libs@3.34.1-11.el9_8?arch=x86_64&distro=redhat-9.9"
-    statement: &sqlite >-
-      sqlite-libs 3.34.1-11.el9_8 in the base of stock Keycloak 26.8.2
-      (infra/keycloak), the latest image on 2026-12-01; the fix
-      (3.34.1-12.el9_9) is not in any Keycloak image yet, and the image has no
-      package manager to update it. Keycloak runs on MySQL and does not use
-      SQLite, and none of these CVEs is reachable without running SQLite on
-      attacker input. Remove when Keycloak ships a base with 3.34.1-12.el9_9.
-    expired_at: 2026-12-22
-  - id: CVE-2026-119379
-    purls:
-      - "pkg:rpm/redhat/sqlite-libs@3.34.1-11.el9_8?arch=x86_64&distro=redhat-9.9"
-    statement: *sqlite
-    expired_at: 2026-12-22
-  - id: CVE-2026-119586
-    purls:
-      - "pkg:rpm/redhat/sqlite-libs@3.34.1-11.el9_8?arch=x86_64&distro=redhat-9.9"
-    statement: *sqlite
-    expired_at: 2026-12-22
