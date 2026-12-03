@@ -22,7 +22,8 @@ FROM quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7
 FROM registry.access.redhat.com/ubi9/ubi@sha256:7e9e550cff08de263c70e4808b5d93d3cc9efd371e23e5ef2700919896696609 AS sqlite
 COPY --from=stock / /mnt/rootfs
 RUN dnf upgrade -y --installroot /mnt/rootfs --releasever 9 --setopt install_weak_deps=false --nodocs sqlite-libs \
-    && rpm --root /mnt/rootfs -q sqlite-libs | grep -qx 'sqlite-libs-3.34.1-12.el9_9.x86_64'
+    && dnf clean all --installroot /mnt/rootfs \
+    && test "$(rpm --root /mnt/rootfs -q sqlite-libs)" = sqlite-libs-3.34.1-12.el9_9.x86_64
 
 FROM quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
 COPY --from=build /opt/keycloak/ /opt/keycloak/
