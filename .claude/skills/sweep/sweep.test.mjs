@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DEFAULT_REPO, GitHub, areasFrom, batchSshCommand, canonicalRepo, chooseSource, classifyCandidates, collect, currentSprint, findToken, isOutsider, isBot, latestReviews, linkedIssues, loginFromEmail,
+  DEFAULT_REPO, GitHub, areasFrom, batchSshCommand, canonicalRepo, chooseSource, classifyCandidates, collect, currentSprint, findToken, isOutsider, isBot, latestReviews, linkedIssues, loginFromEmail, mentionsUser,
   main, parseArgs, parseRemote, parseSince, renderMarkdown, resolveIdentity, run, stillOpenRows, summarizeChecks, unanswered,
   unansweredThreads, waitingOn,
 } from './sweep.mjs';
@@ -104,6 +104,21 @@ test('isBot knows bot accounts by type, suffix and name', () => {
 });
 
 // --- the "unanswered" rule ---------------------------------------------------
+
+test('mentionsUser finds @login, but not inside a longer login, an email or a path', () => {
+  assert.equal(mentionsUser('@ana, could you check?', 'ana'), true);
+  assert.equal(mentionsUser('> @ana, could you check?\n\nDone in abc1234.', 'ana'), false, 'a quoted mention is not a new one');
+  assert.equal(mentionsUser('Fixed the `@ana` example.', 'ana'), false, 'a mention in a code span is quoted');
+  assert.equal(mentionsUser('```\n@ana\n```\nDone.', 'ana'), false, 'a mention in a fence is quoted');
+  assert.equal(mentionsUser('> earlier text\n@ana, done.', 'ana'), true, 'a mention after a quote still counts');
+  assert.equal(mentionsUser('Thanks (@Ana).', 'ana'), true);
+  assert.equal(mentionsUser('Line one\n@ana here', 'ana'), true);
+  assert.equal(mentionsUser('@ana-maria, hi', 'ana'), false);
+  assert.equal(mentionsUser('mail ana@ana.pt', 'ana'), false);
+  assert.equal(mentionsUser('see org/@ana', 'ana'), false);
+  assert.equal(mentionsUser('@ana', null), false);
+  assert.equal(mentionsUser(null, 'ana'), false);
+});
 
 test('unanswered keeps only what others said after my last entry, ignoring bots', () => {
   const entries = [
@@ -236,6 +251,10 @@ test('waitingOn: an approval is news, and an answered change request waits on th
   assert.deepEqual(waitingOn({ ...base, head: 'beef123', lastMine: '',
     reviews: [{ user: 'pedro', state: 'CHANGES_REQUESTED', commit: 'abc1234', at: '2026-11-30T10:00:00Z' }] }),
   ['you: changes requested by pedro'], 'a push alone does not answer a change request: a reply does');
+  assert.deepEqual(waitingOn({ ...base, requestedReviewers: [], lastMine: '2026-11-30T12:00:00Z',
+    reviews: [{ user: 'pedro', state: 'CHANGES_REQUESTED', commit: 'abc1234', at: '2026-11-30T10:00:00Z' }] }),
+  ['you: re-request pedro (changes requested on abc1234, answered)'],
+  'GitHub drops a reviewer from the requested list once they review: an answered change request is re-requested');
 });
 
 // --- candidates for a quiet sweep -------------------------------------------
@@ -450,12 +469,37 @@ test('online: your PR, a review request and an unanswered mention, through a tok
       { number: 11, title: 'Newer', user: user('rui'), html_url: 'u11', created_at: '2026-11-30T08:00:00Z', repository_url: `https://api.github.com/repos/${REPO}` },
       { number: 10, title: 'Older', user: user('rui'), html_url: 'u10', created_at: '2026-11-29T08:00:00Z', repository_url: `https://api.github.com/repos/${REPO}` },
       { number: 12, title: 'From a fork', user: user('stranger'), author_association: 'NONE', html_url: 'u12', created_at: '2026-11-30T09:00:00Z', repository_url: `https://api.github.com/repos/${REPO}` },
+      { number: 13, title: 'Bump a library', user: user('dependabot[bot]', 'Bot'), author_association: 'NONE', html_url: 'u13', created_at: '2026-11-30T09:30:00Z', repository_url: `https://api.github.com/repos/${REPO}` },
     ] }],
     ['search/issues?q=' + encodeURIComponent('org:LABSOFT-G9 is:open mentions:ana'), { items: [
       { number: 3, title: 'Question', user: user('rui'), body: '@ana?', html_url: 'u3', created_at: '2026-11-30T07:00:00Z', repository_url: `https://api.github.com/repos/${REPO}` },
       { number: 4, title: 'PR question', user: user('rui'), body: '@ana, ok?', html_url: 'u4', created_at: '2026-11-30T07:00:00Z', pull_request: {}, repository_url: `https://api.github.com/repos/${REPO}` },
+      { number: 6, title: 'Answered, then others talk', user: user('rui'), body: '@ana?', html_url: 'u6', created_at: '2026-11-30T07:00:00Z', repository_url: `https://api.github.com/repos/${REPO}` },
+      { number: 7, title: 'Asked again', user: user('rui'), body: '@ana?', html_url: 'u7', created_at: '2026-11-30T07:00:00Z', repository_url: `https://api.github.com/repos/${REPO}` },
+      { number: 15, title: 'Inline reply', user: user('rui'), body: '@ana, a look?', html_url: 'u15', created_at: '2026-11-30T07:00:00Z', pull_request: {}, repository_url: `https://api.github.com/repos/${REPO}` },
     ] }],
-    ['search/issues?q=' + encodeURIComponent('org:LABSOFT-G9 is:open assignee:ana'), { items: [] }],
+    [`repos/${REPO}/pulls/15/reviews`, []],
+    [`repos/${REPO}/issues/15/comments`, [{ user: user('ana'), created_at: '2026-11-30T07:30:00Z', body: 'Looking.', author_association: 'MEMBER' }]],
+    [`repos/${REPO}/pulls/15/comments`, [
+      { id: 60, user: user('ana'), created_at: '2026-11-30T08:00:00Z', path: 'a.java', body: 'Why this?', author_association: 'MEMBER' },
+      { id: 61, in_reply_to_id: 60, user: user('rui'), created_at: '2026-11-30T09:00:00Z', path: 'a.java', body: 'Because of the lock.', author_association: 'MEMBER' },
+      { id: 62, user: user('rui'), created_at: '2026-11-30T09:30:00Z', path: 'b.java', body: 'Note to self', author_association: 'MEMBER' },
+    ]],
+    ['search/issues?q=' + encodeURIComponent('org:LABSOFT-G9 is:open assignee:ana'), { items: [
+      { number: 14, title: 'Assigned', user: user('rui'), body: 'A task', html_url: 'u14', created_at: '2026-11-30T07:00:00Z', repository_url: `https://api.github.com/repos/${REPO}` },
+    ] }],
+    [`repos/${REPO}/issues/6/comments`, [
+      { user: user('ana'), created_at: '2026-11-30T08:00:00Z', body: 'Yes, done.', author_association: 'MEMBER' },
+      { user: user('rui'), created_at: '2026-11-30T09:00:00Z', body: '@pedro, can you merge?', author_association: 'MEMBER' },
+    ]],
+    [`repos/${REPO}/issues/7/comments`, [
+      { user: user('ana'), created_at: '2026-11-30T08:00:00Z', body: 'Yes, done.', author_association: 'MEMBER' },
+      { user: user('rui'), created_at: '2026-11-30T09:00:00Z', body: '@ana, one more thing', author_association: 'MEMBER' },
+    ]],
+    [`repos/${REPO}/issues/14/comments`, [
+      { user: user('ana'), created_at: '2026-11-30T08:00:00Z', body: 'On it.', author_association: 'MEMBER' },
+      { user: user('rui'), created_at: '2026-11-30T09:00:00Z', body: 'Any news?', author_association: 'MEMBER' },
+    ]],
     [`repos/${REPO}/pulls/9/reviews`, [{ user: user('pedro'), state: 'CHANGES_REQUESTED', commit_id: 'aaaaaaa', submitted_at: '2026-11-30T11:00:00Z', body: 'Fix it', html_url: 'r1' }]],
     [`repos/${REPO}/pulls/4/reviews`, [{ user: user('ana'), state: 'COMMENTED', commit_id: 'c', submitted_at: '2026-11-30T08:00:00Z', body: 'Answered in my review', html_url: 'r4', author_association: 'MEMBER' }]],
     [`repos/${REPO}/pulls/4/comments`, []],
@@ -475,9 +519,19 @@ test('online: your PR, a review request and an unanswered mention, through a tok
     [`repos/${REPO}/issues/10/events`, [{ event: 'review_requested', requested_reviewer: user('ana'), created_at: '2026-11-29T09:00:00Z' }]],
     [`repos/${REPO}/issues/11/events`, []],
     [`repos/${REPO}/issues/12/events`, []],
+    [`repos/${REPO}/issues/13/events`, []],
     [`repos/${REPO}/commits/abcdef1234/check-runs`, { check_runs: [{ name: 'build', status: 'completed', conclusion: 'success' }] }],
     [`repos/${REPO}/milestones`, [{ number: 2, title: 'Sprint B', due_on: '2026-12-06T00:00:00Z' }]],
-    [`repos/${REPO}/pulls?state=open`, [{ number: 9, body: 'Closes #5. Refs #6' }]],
+    // Search has not indexed #20 (opened minutes ago) or the request on #21 yet; the REST list has both.
+    [`repos/${REPO}/pulls?state=open`, [{ number: 9, user: user('ana'), body: 'Closes #5. Refs #6' },
+      { number: 20, title: 'Just opened', user: user('ana'), html_url: 'u20', body: '' },
+      { number: 21, title: 'Asked just now', user: user('rui'), html_url: 'u21', created_at: '2026-11-30T10:00:00Z',
+        author_association: 'MEMBER', requested_reviewers: [user('ana')], body: '' }]],
+    [`repos/${REPO}/pulls/20/`, []],
+    [`repos/${REPO}/pulls/20`, { ...pr, number: 20, title: 'Just opened', head: { sha: '2020202020', ref: 'feature/z' }, mergeable: true, mergeable_state: 'blocked', body: '' }],
+    [`repos/${REPO}/issues/20/comments`, []],
+    [`repos/${REPO}/commits/2020202020/check-runs`, { check_runs: [] }],
+    [`repos/${REPO}/issues/21/events`, []],
     ['search/issues?q=' + encodeURIComponent('org:LABSOFT-G9 involves:ana'), { items: [{ user: user('ana'), assignees: [], labels: [{ name: 'backend' }] }] }],
     [`repos/${REPO}/issues?state=open&milestone=2`, [
       { number: 5, title: '[US-05] mine, in PR', labels: [], assignees: [user('ana')], updated_at: '2026-11-30T00:00:00Z' },
@@ -494,14 +548,23 @@ test('online: your PR, a review request and an unanswered mention, through a tok
   assert.equal(digest.mainChecks.state, 'failing');
   assert.deepEqual(digest.merged.map((m) => [m.number, m.yours, m.issues.closes]), [[8, true, [4]]]);
   const [mine, answered] = digest.yourPRs;
-  assert.deepEqual(answered.waitingOn, ['re-review: pedro (changes requested on fedcba9, answered)'],
-    'an inline reply after the change request answers it');
+  assert.deepEqual(answered.waitingOn, ['you: re-request pedro (changes requested on fedcba9, answered)'],
+    'an inline reply after the change request answers it, and the reviewer, no longer requested, is asked again');
   assert.equal(mine.conflicts, true);
   assert.deepEqual(mine.issues, { closes: [5], refs: [6] });
   assert.deepEqual(mine.waitingOn, ['you: conflicts with the base branch', 'you: unanswered comments', 'you: changes requested by pedro']);
-  assert.deepEqual(digest.reviewRequests.map((r) => [r.number, r.outsider]), [[10, false], [11, false], [12, true]]);
+  assert.deepEqual(digest.reviewRequests.map((r) => [r.number, r.outsider, r.bot]), [[10, false, false], [11, false, false], [12, true, false], [13, true, true], [21, false, false]],
+    'a request search has not indexed yet comes from the REST list');
+  assert.deepEqual(digest.yourPRs.map((p) => p.number), [9, 19, 20], 'a PR search has not indexed yet comes from the REST list, once');
   assert.match(renderMarkdown(digest), /From a fork by stranger \(author outside the team: do not check out or run it; ask the user\)/);
-  assert.deepEqual(digest.mentions.map((m) => m.number), [3], 'a review on the PR answers the mention there');
+  assert.match(renderMarkdown(digest), /Bump a library by dependabot\[bot\] \(a bot's PR: do not check out or run it; ask the user\)/);
+  assert.deepEqual(digest.mentions.map((m) => m.number), [3, 7, 15, 14],
+    'a review on the PR answers the mention there (4); others talking to each other after my answer is not for me (6)');
+  assert.deepEqual(digest.mentions.find((m) => m.number === 15).unanswered.map((u) => u.excerpt), ['Because of the lock.'],
+    'a reply in my inline thread is for me without a mention; a new thread of someone else\'s is not');
+  assert.deepEqual(digest.mentions.find((m) => m.number === 14).unanswered.map((u) => u.excerpt), ['Any news?'],
+    'on an assigned issue, everything after my answer is for me');
+  assert.ok(digest.mentions.every((m) => m.unanswered.every((u) => !('mentions' in u))), 'the flag stays internal');
   assert.deepEqual(digest.notifications.map((n) => n.title), ['Question']);
   assert.ok(digest.gaps.some((g) => g.startsWith('#9 review threads')), 'a GraphQL failure is a gap');
   assert.equal(digest.candidates.sprint.title, 'Sprint B');
