@@ -7,7 +7,7 @@ The messages the BMC services exchange through RabbitMQ ([ADR-003](../documents/
 | `proto/` | One Buf module. Each event payload is a Protobuf message; these files are the only source of the payload fields. |
 | `asyncapi/asyncapi.yaml` | AsyncAPI 3 document: the exchange, the queues, who publishes and who consumes, and the CloudEvents envelope. |
 
-The broker is in the stack (`infra/rabbitmq`, EN-02-02, #78), and it declares the exchange, the queues and the bindings of `asyncapi/asyncapi.yaml`. Issue writes every payload it publishes with the Java types generated from these files (`services/issue/pom.xml`, `protobuf-maven-plugin`, Java package `pt.isep.bmc.contracts.<producer>.v1`). Dispatch and Notification, and Issue on its inbox, still read the proto3 JSON mapping themselves, and no Python service uses generated types yet.
+The broker is in the stack (`infra/rabbitmq`, EN-02-02, #78), and it declares the exchange, the queues and the bindings of `asyncapi/asyncapi.yaml`. Issue writes every payload it publishes, and reads every payload on its inbox, with the Java types generated from these files (`services/issue/pom.xml`, `protobuf-maven-plugin`, Java package `pt.isep.bmc.contracts.<producer>.v1`). Dispatch and Notification still read and write the proto3 JSON mapping themselves, and no Python service uses generated types yet.
 
 ## On the wire
 
