@@ -140,11 +140,7 @@ Each event is applied by its version, so a repeated, late or out-of-order event 
 `BMC_SEED_SYNTHETIC=true` (local and dev only) loads `db/seed/R__synthetic_fixtures.sql`:
 
 - **Catalogue.** Six synthetic contractors. Only `Synthetic Plumbing Co.` (`…e001`) is linked to a Keycloak account, `synthetic.contractor@bmc.example` (`sub …0301`). The others have no login (`user_id` NULL), so a request to one of them cannot be approved (`422 CONTRACTOR_HAS_NO_ACCOUNT`). Each has a calendar reference, `SIM-CTR-001` to `SIM-CTR-006`.
-- **Temporary projection stand-in**, from before RabbitMQ was wired. Issue now publishes the seeded memberships, and the stand-in rows have the same IDs and versions, so they change nothing. It goes once dev shows Issue's events arriving:
-  - the five memberships Issue seeds, with the same IDs and versions;
-  - one dispatchable plumbing issue in Synthetic Building A, `0199f2a0-0000-7000-8000-00000000f001`.
-
-  **This issue exists in Dispatch only.** Issue has no issue with this ID, so the client cannot open it from an issue page. Use its ID directly, for example `GET /api/dispatch/contractors?issueId=0199f2a0-0000-7000-8000-00000000f001` as `synthetic.administrator.a@bmc.example`. That lists `Synthetic Aqua Plumbers`, then `Synthetic Plumbing Co.`.
+- **No projection rows.** The administrators and issues come from Issue's events, as everywhere else: with the seed on, Issue announces the memberships it seeds, and each issue reaches Dispatch with `IssueStateChanged`. The stand-in from before RabbitMQ was wired is gone (#154, row 13). Its membership rows, where they exist, are what Issue's events write anyway. Its issue `…f001`, which existed in Dispatch only, is deleted unless an intervention was already made for it. To list contractors locally, use an issue reported and triaged through Issue.
 
 ## Configuration
 
