@@ -11,6 +11,15 @@ FROM quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7
 ENV KC_DB=mysql \
     KC_HTTP_RELATIVE_PATH=/auth \
     KC_HEALTH_ENABLED=true
+# CVE-2026-102554: Keycloak 26.8.2 (and its nightly on 2026-11-30) bundles
+# Guava 33.6.0; the fix is Guava 33.7.2. Its jar replaces the bundled one under
+# the same file name, because Keycloak's startup index names that path (a new
+# name fails `kc.sh build`); Trivy reads the version inside the jar. The
+# checksum is Maven Central's (its .sha1 matched on 2026-12-03). Remove when
+# Keycloak ships Guava 33.7.2 or later.
+ADD --chown=1000:0 --checksum=sha256:b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b8ce98912e077ea606c \
+    https://repo1.maven.org/maven2/com/google/guava/guava/33.7.2-jre/guava-33.7.2-jre.jar \
+    /opt/keycloak/lib/lib/main/com.google.guava.guava-33.6.0-jre.jar
 RUN /opt/keycloak/bin/kc.sh build
 
 FROM quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
