@@ -111,8 +111,7 @@ class IssueSharingIT extends IntegrationTestSupport {
         stateChanged.put("state", "received");
         stateChanged.put("version", 2);
         stateChanged.put("dispatchable", false);
-        stateChanged.put("category", null);
-        stateChanged.put("urgency", null);
+        // Not triaged yet: proto3 JSON leaves category and urgency out.
         stateChanged.put("areaLabel", "Garage level -1");
         stateChanged.put("publishedSummaryId", summaryId);
         assertThat(envelope(rows.get(0)).get("data")).isEqualTo(stateChanged);
