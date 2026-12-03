@@ -45,7 +45,8 @@ public final class EligibleContractorsQueryService implements ListEligibleContra
     public EligibleContractors list(UserId actor, IssueId issueId) {
         return transactions.readOnly(() -> {
             ProjectedIssue issue = issues.find(issueId).orElseThrow(AccessDeniedException::new);
-            AdministratorAccess.of(actor, memberships.findByUser(actor), clock.instant()).requireAdministers(issue.buildingId());
+            AdministratorAccess.of(actor, memberships.findByUser(actor), clock.instant())
+                    .requireAdministers(issue.buildingId());
             return new EligibleContractors(issue.issueId(), issue.state(), issue.dispatchable(), issue.category(),
                     ContractorEligibility.rank(catalogue.findCovering(issue.buildingId()), issue));
         });

@@ -206,7 +206,8 @@ public final class BookingService implements BookingUseCases {
     private BookingCommandResult replay(UserId actor, InterventionId id, IdempotencyRecord record) {
         Intervention intervention = interventions.find(id)
                 .orElseThrow(() -> new IllegalStateException("idempotency record points at a missing intervention"));
-        AdministratorAccess.of(actor, memberships.findByUser(actor), clock.instant()).requireAdministers(intervention.buildingId());
+        AdministratorAccess.of(actor, memberships.findByUser(actor), clock.instant())
+                .requireAdministers(intervention.buildingId());
         return new BookingCommandResult(intervention.id(), intervention.state(), record.resourceVersion(),
                 Optional.empty(), true);
     }
