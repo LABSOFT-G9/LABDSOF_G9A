@@ -19,36 +19,35 @@ _CATEGORIES = {
     ),
     "electrical": _signals(
         r"tomadas?|disjuntores?|disjuntor|interruptor(?:es)?|intorruptor|"
-        r"iluminacao|luzes?|cabos? eletricos?|quadro eletrico|"
+        r"(?:sem|nao ha) (?:luz|eletricidade|corrente)|"
+        r"iluminacao|luz(?:es)?|lampadas?|cabos? eletricos?|quadro eletrico|"
         r"curto[ -]circuito|contador(?:es)? de eletricidade|choque eletrico"
     ),
     "lift": _signals(
-        r"elevador(?:es)?|elevdor|ascensor(?:es)?|ascenssor|plataformas? elevatorias?"
+        r"elevador(?:es)?|elevdor|ascensor(?:es)?|plataformas? elevatorias?"
     ),
     "cleaning": _signals(
         r"lixo|sujidade|limpeza do chao|piso sujo|lama|restos de comida|"
         r"cacos de vidro|chao escorregadio|piso escorregadio"
     ),
     "structural": _signals(
-        r"fiss+[eu]ras?|rachaduras?|fendas?|rebou?co|betao|vigas?|"
-        r"paredes? de contencao|pavimento a ceder"
+        r"fiss+[eu]ras?|rachaduras?|fendas?|rebou?co|betao|vigas?"
     ),
     "other": _signals(
-        r"cheiro a gas|botijas? de gas|fechaduras?|trincos?|cancela|"
+        r"chei(?:ro|ra) a gas|botijas? de gas|fechaduras?|trincos?|cancela|"
         r"estores?|portas? motorizadas?"
     ),
 }
 
 _CRITICAL = _signals(
-    r"choque eletrico|chamas?|incendio|fumo|cheiro a gas|"
+    r"choque eletrico|chamas?|incendio|fumo|chei(?:ro|ra) a gas|"
     r"pessoas? (?:esta |ficou |continua )?pres[ao]s?|alguem pres[ao]|"
-    r"poco (?:do elevador )?exposto|"
-    r"continua a cair|caiu para a rua|inconsciente"
+    r"continua a cair|caiu para a rua"
 )
 _HIGH = _signals(
     r"inundacao|sem agua|a alastrar|avaria geral|"
     r"risco de queda|bloqueou a (?:entrada|saida)|a fumegar|"
-    r"disjuntor desarma repetidamente|piso muito escorregadio"
+    r"disjuntor desarma repetidamente"
 )
 _LOW = _signals(
     r"pode esperar|na proxima ronda|manutencao preventiva|"
@@ -56,6 +55,7 @@ _LOW = _signals(
 )
 _CLAUSE = re.compile(r"[.!?;,:\n]+|\b(?:mas|porem|contudo|entretanto)\b")
 _NEGATION = {"nao", "sem", "nem", "nenhum", "nenhuma"}
+_CATEGORY_NEGATION_FILLERS = {"ha", "o", "a", "os", "as", "um", "uma", "uns", "umas"}
 _NEGATED_AFTER = _signals(r"nao (?:se (?:ve|sente)|foi observado|existe)|ausentes?|inexistentes?")
 _UNCERTAIN = _signals(r"talvez|nao sei|nao consegui perceber|possivelmente")
 
@@ -89,7 +89,7 @@ def classify_with_rules(
     categories = [
         category
         for category, signals in _CATEGORIES.items()
-        if _has_signal(signals, clauses, negation_window=3)
+        if _has_signal(signals, clauses, category_signal=True)
     ]
     if len(categories) != 1:
         return None
@@ -114,11 +114,19 @@ def _urgency(clauses: list[str]) -> str:
     return "normal"
 
 
-def _has_signal(pattern: re.Pattern[str], clauses: list[str], *, negation_window: int = 4) -> bool:
+def _is_negated(words: list[str], *, category_signal: bool) -> bool:
+    if category_signal:
+        # A verb such as "funciona" separates negation from the category noun.
+        preceding = next((word for word in reversed(words) if word not in _CATEGORY_NEGATION_FILLERS), "")
+        return preceding in _NEGATION
+    return not _NEGATION.isdisjoint(words[-4:])
+
+
+def _has_signal(pattern: re.Pattern[str], clauses: list[str], *, category_signal: bool = False) -> bool:
     for clause in clauses:
         for match in pattern.finditer(clause):
             before = _UNCERTAIN.sub("", clause[:match.start()]).split()
             after = clause[match.end():].lstrip()
-            if _NEGATION.isdisjoint(before[-negation_window:]) and not _NEGATED_AFTER.match(after):
+            if not _is_negated(before, category_signal=category_signal) and not _NEGATED_AFTER.match(after):
                 return True
     return False

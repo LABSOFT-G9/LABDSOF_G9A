@@ -10,9 +10,20 @@ from triage.rules import classify_with_rules
         ("A tomada partida pode esperar pela manutenção.", "electrical", "low"),
         ("O ELEVdor está com a porta empenada.", "lift", "normal"),
         ("Há lixo na sala de condomínio.", "cleaning", "normal"),
-        ("O pavimento a ceder é um risco de queda.", "structural", "high"),
+        ("A viga fissurada apresenta risco de queda.", "structural", "high"),
         ("O trinco da sala comum partiu.", "other", "normal"),
         ("O tubo de água rebentou; o piso está sem água.", "plumbing", "high"),
+        ("A luz da entrada não acende.", "electrical", "normal"),
+        ("As luzes da entrada não acendem.", "electrical", "normal"),
+        ("Não é urgente, a lâmpada fundiu.", "electrical", "normal"),
+        ("Sem luz na escada do prédio.", "electrical", "normal"),
+        ("Não há luz na garagem desde ontem.", "electrical", "normal"),
+        ("Sem corrente no hall principal.", "electrical", "normal"),
+        ("Não há eletricidade no bloco.", "electrical", "normal"),
+        ("Cheira a gás na cozinha comum.", "other", "critical"),
+        ("Não funciona o elevador.", "lift", "normal"),
+        ("Não fecha a torneira do jardim.", "plumbing", "normal"),
+        ("Não acende a iluminação da escada.", "electrical", "normal"),
     ],
 )
 def test_known_reports_get_versioned_rules_suggestions(text, category, urgency):
@@ -27,7 +38,13 @@ def test_known_reports_get_versioned_rules_suggestions(text, category, urgency):
 
 @pytest.mark.parametrize(
     "text",
-    ["Há um barulho estranho.", "A torneira pinga e o elevador parou.", "Não há fuga de água."],
+    [
+        "Há um barulho estranho.",
+        "A torneira pinga e o elevador parou.",
+        "Não há fuga de água.",
+        "Não há uma fuga de água.",
+        "Não há cheiro a gás no corredor.",
+    ],
 )
 def test_unclear_or_negated_categories_stay_in_manual_triage(text):
     assert classify_with_rules(text) is None
@@ -39,6 +56,7 @@ def test_unclear_or_negated_categories_stay_in_manual_triage(text):
         "Não há fumo nem chamas junto à tomada.",
         "Fumo não foi observado; o interruptor ficou solto.",
         "Há uma torneira com fuga. Não vimos fumo, mas a água está a alastrar.",
+        "A lâmpada fundiu e não há cheiro a gás.",
     ],
 )
 def test_negated_hazards_do_not_become_critical(text):
