@@ -34,7 +34,8 @@ class MembershipAnnouncementIT extends IntegrationTestSupport {
                 .containsEntry("source", "issue").containsEntry("subject", ADMIN_A_MEMBERSHIP)
                 .containsEntry("aggregateversion", 1).containsEntry("buildingid", BUILDING_A)
                 .containsEntry("data", Map.of("membershipId", ADMIN_A_MEMBERSHIP, "userId", ADMIN_A,
-                        "buildingId", BUILDING_A, "role", "administrator", "version", 1));
+                        "buildingId", BUILDING_A, "role", "administrator", "version", 1,
+                        "validFrom", "2026-01-01T00:00:00Z"));
         assertThat(row(ADMIN_A_MEMBERSHIP)).containsEntry("routing_key", "issue.MembershipGranted")
                 .containsEntry("status", "pending").containsEntry("aggregate_version", 1L);
 
@@ -56,6 +57,22 @@ class MembershipAnnouncementIT extends IntegrationTestSupport {
                     .containsExactly("MembershipGranted", "MembershipRevoked");
         } finally {
             jdbc.sql("UPDATE memberships SET status = 'active', version = 1 WHERE id = :id")
+                    .param("id", ADMIN_A_MEMBERSHIP).update();
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aMembershipWithAnEndIsAnnouncedWithIt() {
+        jdbc.sql("UPDATE memberships SET valid_until = '2026-12-31 00:00:00' WHERE id = :id")
+                .param("id", ADMIN_A_MEMBERSHIP).update();
+        try {
+            announce.announce();
+            assertThat((Map<String, Object>) envelope(ADMIN_A_MEMBERSHIP).get("data"))
+                    .containsEntry("validFrom", "2026-01-01T00:00:00Z")
+                    .containsEntry("validUntil", "2026-12-31T00:00:00Z");
+        } finally {
+            jdbc.sql("UPDATE memberships SET valid_until = NULL WHERE id = :id")
                     .param("id", ADMIN_A_MEMBERSHIP).update();
         }
     }

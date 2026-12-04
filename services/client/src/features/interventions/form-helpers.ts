@@ -91,3 +91,7 @@ export function validateWindow(
   else if (start && Date.parse(end) <= Date.parse(start)) errors.end = termsMessage("end", "not_after_start");
   return start && end && !errors.start && !errors.end ? { start, end } : null;
 }
+
+/** The intervention states in which the work is done and reported (US-09): before them, there is nothing to do yet. */
+const WORK_STATES: readonly string[] = ["booked", "in_progress", "completion_reported", "closed"];
+export const isWorkState = (state: string) => WORK_STATES.includes(state);

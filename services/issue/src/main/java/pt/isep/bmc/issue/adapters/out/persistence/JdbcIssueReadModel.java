@@ -150,10 +150,11 @@ class JdbcIssueReadModel implements IssueReadModel {
                         SELECT h.sequence, h.type, h.visibility, h.actor_role, h.occurred_at,
                                COALESCE(d.category, g.category) AS category,
                                COALESCE(d.urgency, g.urgency) AS urgency,
-                               d.reason, g.origin,
+                               COALESCE(d.reason, k.reason) AS reason, g.origin,
                                COALESCE(g.applied,
                                         CASE WHEN e.event_id IS NULL THEN NULL ELSE e.outcome = 'applied' END) AS applied,
-                               COALESCE(c.code, e.code) AS code, e.window_start, e.window_end
+                               COALESCE(c.code, e.code, k.resolution_kind, k.reason_code) AS code,
+                               e.window_start, e.window_end
                           FROM issue_history h
                           LEFT JOIN triage_decisions d
                                  ON h.type = 'triage_decided'
@@ -170,6 +171,10 @@ class JdbcIssueReadModel implements IssueReadModel {
                           LEFT JOIN dispatch_events e
                                  ON e.issue_id = h.issue_id
                                 AND e.history_sequence = h.sequence
+                          LEFT JOIN closure_decisions k
+                                 ON h.type IN ('issue_resolved', 'issue_cancelled', 'issue_reopened')
+                                AND k.issue_id = h.issue_id
+                                AND k.resulting_version = h.issue_version
                          WHERE h.issue_id = :id
                          ORDER BY h.sequence
                         """)

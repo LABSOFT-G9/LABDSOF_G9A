@@ -1,5 +1,6 @@
 # Built from the repository root, because it needs the shared messaging starter
-# (platform/, ADR-003) next to the service:
+# (platform/, ADR-003) and the event contracts (contracts/proto) next to the
+# service:
 #   docker build -f services/issue/Dockerfile .
 # Dockerfile.dockerignore next to this file limits the context to those folders.
 
@@ -12,6 +13,8 @@ COPY platform/bmc-messaging-spring-boot-starter/src/main platform/bmc-messaging-
 RUN mvn --batch-mode --no-transfer-progress -f platform/bmc-messaging-spring-boot-starter/pom.xml install -Dmaven.test.skip=true
 COPY services/issue/pom.xml services/issue/
 RUN mvn --batch-mode --no-transfer-progress -f services/issue/pom.xml dependency:go-offline
+# The event contracts: the build generates the payloads' Java types from them.
+COPY contracts/proto contracts/proto
 COPY services/issue/src services/issue/src
 RUN mvn --batch-mode --no-transfer-progress -f services/issue/pom.xml package -DskipTests
 

@@ -132,6 +132,6 @@ public final class ApproveProposalService implements ApproveProposalUseCase {
     }
 
     private AdministratorAccess access(ApproveProposalCommand command) {
-        return AdministratorAccess.of(command.actor(), memberships.findByUser(command.actor()));
+        return AdministratorAccess.of(command.actor(), memberships.findByUser(command.actor()), clock.instant());
     }
 }
