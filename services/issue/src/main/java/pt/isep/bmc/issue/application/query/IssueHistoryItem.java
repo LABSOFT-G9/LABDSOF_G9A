@@ -18,8 +18,10 @@ import pt.isep.bmc.issue.domain.issue.TriageReason;
  * @param category the decided category on a triage decision, or the suggested one on a suggestion
  * @param origin   who suggested, on a suggestion only
  * @param applied  on a suggestion only: whether it moved the issue to {@code in_triage}; false for a late one
- * @param reason   internal: present only for administrators of the building
- * @param code     on a critical alert only: the code of the rule that matched
+ * @param reason   internal, present only for administrators of the building: the reason of a triage decision or
+ *                 of a closure decision (resolution, cancellation, reopening)
+ * @param code     the code of the rule that matched on a critical alert, Dispatch's code on its events, the
+ *                 resolution kind on {@code issue_resolved}, the reason code on {@code issue_reopened}
  */
 public record IssueHistoryItem(
         int sequence,

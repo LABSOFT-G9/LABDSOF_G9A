@@ -63,6 +63,26 @@ class IssueEventHandlersTest {
                 .handle(event("MembershipRevoked", data));
 
         assertThat(applied).extracting(ProjectedMembership::active).containsExactly(true, false);
+        assertThat(applied).allSatisfy(m -> assertThat(m.validFrom()).as("no validity sent: no bound").isNull());
+    }
+
+    @Test
+    void aGrantKeepsItsValiditySoDispatchStopsCountingItWhenItEnds() {
+        List<ProjectedMembership> applied = new ArrayList<>();
+        String data = """
+                {"membershipId": "0199f2a0-0000-7000-8000-00000000d004", "userId": "admin-a", "buildingId": "%s",
+                 "role": "administrator", "version": 1, "validFrom": "2026-01-01T00:00:00Z",
+                 "validUntil": "2026-12-31T00:00:00.250Z"}
+                """.formatted(BUILDING);
+        IssueEventHandlers.membership(IssueEvents.MEMBERSHIP_GRANTED, m -> applied.add(m), CLOCK)
+                .handle(event("MembershipGranted", data));
+
+        assertThat(applied).singleElement().satisfies(m -> {
+            assertThat(m.validFrom()).isEqualTo(Instant.parse("2026-01-01T00:00:00Z"));
+            assertThat(m.validUntil()).isEqualTo(Instant.parse("2026-12-31T00:00:00.250Z"));
+            assertThat(m.isActiveAdministratorAt(NOW)).isTrue();
+            assertThat(m.isActiveAdministratorAt(Instant.parse("2026-12-31T00:00:00.250Z"))).isFalse();
+        });
     }
 
     @Test
@@ -89,5 +109,12 @@ class IssueEventHandlersTest {
         assertThatThrownBy(() -> IssueEventHandlers.closure(IssueEvents.ISSUE_CANCELLED, closure -> 0)
                 .handle(event("IssueCancelled", "{\"issueId\": \"not-a-uuid\"}")))
                 .isInstanceOf(RejectEventException.class);
+        assertThatThrownBy(() -> IssueEventHandlers.membership(IssueEvents.MEMBERSHIP_GRANTED, m -> true, CLOCK)
+                .handle(event("MembershipGranted", """
+                        {"membershipId": "0199f2a0-0000-7000-8000-00000000d004", "userId": "admin-a",
+                         "buildingId": "%s", "role": "administrator", "version": 1, "validUntil": "next year"}
+                        """.formatted(BUILDING))))
+                .isInstanceOf(RejectEventException.class)
+                .hasMessage("event data has an unreadable validUntil");
     }
 }

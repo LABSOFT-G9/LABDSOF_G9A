@@ -3,5 +3,6 @@
 *
 !platform/bmc-messaging-spring-boot-starter/pom.xml
 !platform/bmc-messaging-spring-boot-starter/src/main/
+!contracts/proto/
 !services/issue/pom.xml
 !services/issue/src/

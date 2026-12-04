@@ -123,6 +123,6 @@ public final class CreateInterventionService implements CreateInterventionUseCas
     }
 
     private AdministratorAccess access(CreateInterventionCommand command) {
-        return AdministratorAccess.of(command.actor(), memberships.findByUser(command.actor()));
+        return AdministratorAccess.of(command.actor(), memberships.findByUser(command.actor()), clock.instant());
     }
 }

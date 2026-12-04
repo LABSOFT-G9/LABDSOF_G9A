@@ -1,5 +1,6 @@
 package pt.isep.bmc.dispatch.application.query;
 
+import java.time.Clock;
 import pt.isep.bmc.dispatch.application.port.in.ListEligibleContractorsQuery;
 import pt.isep.bmc.dispatch.application.port.out.ContractorCatalogue;
 import pt.isep.bmc.dispatch.application.port.out.IssueProjectionRepository;
@@ -25,23 +26,27 @@ public final class EligibleContractorsQueryService implements ListEligibleContra
     private final IssueProjectionRepository issues;
     private final MembershipProjectionRepository memberships;
     private final ContractorCatalogue catalogue;
+    private final Clock clock;
 
     public EligibleContractorsQueryService(
             TransactionRunner transactions,
             IssueProjectionRepository issues,
             MembershipProjectionRepository memberships,
-            ContractorCatalogue catalogue) {
+            ContractorCatalogue catalogue,
+            Clock clock) {
         this.transactions = transactions;
         this.issues = issues;
         this.memberships = memberships;
         this.catalogue = catalogue;
+        this.clock = clock;
     }
 
     @Override
     public EligibleContractors list(UserId actor, IssueId issueId) {
         return transactions.readOnly(() -> {
             ProjectedIssue issue = issues.find(issueId).orElseThrow(AccessDeniedException::new);
-            AdministratorAccess.of(actor, memberships.findByUser(actor)).requireAdministers(issue.buildingId());
+            AdministratorAccess.of(actor, memberships.findByUser(actor), clock.instant())
+                    .requireAdministers(issue.buildingId());
             return new EligibleContractors(issue.issueId(), issue.state(), issue.dispatchable(), issue.category(),
                     ContractorEligibility.rank(catalogue.findCovering(issue.buildingId()), issue));
         });

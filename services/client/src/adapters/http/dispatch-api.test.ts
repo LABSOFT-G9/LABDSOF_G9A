@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createHttpClient } from "@/adapters/http/client";
 import { httpDispatchApi } from "@/adapters/http/dispatch-api";
 import { ContractError } from "@/shared/lib/errors";
-import { assignment, eligibleContractors, intervention, PROPOSAL, WINDOW } from "@/test/dispatch-fixtures";
+import { assignment, completion, eligibleContractors, intervention, PROPOSAL, WINDOW } from "@/test/dispatch-fixtures";
 
 function setup(body: unknown, status = 200) {
   const fetcher = vi.fn(async () => Response.json(body, { status }));
@@ -18,13 +18,19 @@ describe("httpDispatchApi (US-08 booking)", () => {
   it("lists an issue's interventions and drops the fields the screens do not read", async () => {
     // What Dispatch sends an administrator also has every proposal version and the completions (US-07, US-09).
     const proposal = { ...PROPOSAL, authorRole: "administrator", proposedCost: null, approvedAt: null, response: null };
-    const wire = { ...intervention(), proposal, proposals: [proposal], completions: [] };
+    const wire = { ...intervention(), proposal, proposals: [proposal], completions: [completion()], extra: "x" };
     const { api, fetcher } = setup({ items: [wire] });
     const list = await api.listInterventions("i 1");
     expect(lastCall(fetcher).url).toBe("/api/dispatch/interventions?issueId=i+1");
-    // The proposals (US-07) are read; the completions (US-09) are not yet.
-    expect(list.items[0]).toEqual({ ...intervention(), proposal, proposals: [proposal] });
-    expect(list.items[0]).not.toHaveProperty("completions");
+    // The proposals (US-07) and the completions (US-09) are read; anything else is dropped.
+    expect(list.items[0]).toEqual({ ...intervention(), proposal, proposals: [proposal], completions: [completion()] });
+  });
+
+  it("reads an answer without completions as none", async () => {
+    const wire: Record<string, unknown> = { ...intervention() };
+    delete wire["completions"];
+    const { api } = setup({ items: [wire] });
+    await expect(api.listInterventions("i1")).resolves.toMatchObject({ items: [{ completions: [] }] });
   });
 
   it("refuses a booking state it does not know, instead of showing a wrong one", async () => {
@@ -163,5 +169,39 @@ describe("httpDispatchApi (US-07 approval and response)", () => {
     expect(headers.get("If-Match")).toBe('"2"');
     expect(headers.get("Idempotency-Key")).toBe("key-6");
     expect(JSON.parse(init.body as string)).toEqual(response);
+  });
+});
+
+describe("httpDispatchApi (US-09 work and completion)", () => {
+  const answer = { interventionId: "v/1", state: "in_progress", version: 6 };
+
+  it("starts the work with If-Match and the caller's key, and no body", async () => {
+    const { api, fetcher } = setup(answer);
+    await expect(api.startWork("v/1", 5, "key-1")).resolves.toEqual(answer);
+    const { url, init, headers } = lastCall(fetcher);
+    expect(url).toBe("/api/dispatch/interventions/v%2F1/start");
+    expect(init.method).toBe("POST");
+    expect(headers.get("If-Match")).toBe('"5"');
+    expect(headers.get("Idempotency-Key")).toBe("key-1");
+    expect(init.body).toBeNull();
+    expect(headers.get("Content-Type")).toBeNull();
+  });
+
+  it("reports completion with the summary, when, and the administrator's reason", async () => {
+    const { api, fetcher } = setup({ ...answer, state: "completion_reported" });
+    const report = { summary: "Replaced the valve.", performedAt: "2026-12-03T10:30:00.000Z", reason: "By phone." };
+    await api.reportCompletion("v/1", 6, report, "key-2");
+    const { url, init, headers } = lastCall(fetcher);
+    expect(url).toBe("/api/dispatch/interventions/v%2F1/completion");
+    expect(headers.get("If-Match")).toBe('"6"');
+    expect(JSON.parse(init.body as string)).toEqual(report);
+  });
+
+  it("asks for rework with the reason", async () => {
+    const { api, fetcher } = setup(answer);
+    await api.requestRework("v/1", 7, "The tap still drips.", "key-3");
+    const { url, init } = lastCall(fetcher);
+    expect(url).toBe("/api/dispatch/interventions/v%2F1/rework");
+    expect(JSON.parse(init.body as string)).toEqual({ reason: "The tap still drips." });
   });
 });

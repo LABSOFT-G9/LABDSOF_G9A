@@ -104,4 +104,23 @@ class TriageSuggestionsTest {
         assertThat(violations(event("{\"issueId\": \"%s\", \"issueVersion\": 1.5}".formatted(ISSUE))))
                 .containsExactly(new FieldViolation("data.issueVersion", "invalid_type"));
     }
+
+    @Test
+    void readsTheProtoFieldNamesTooAsProto3JsonAllows() {
+        var suggestion = TriageSuggestions.parse(event("""
+                {"issue_id": "%s", "issue_version": 2, "needs_review": true, "origin": "rules",
+                 "rules_version": "rules-v1"}
+                """.formatted(ISSUE))).suggestion();
+
+        assertThat(suggestion.sourceVersion()).isEqualTo(2);
+        assertThat(suggestion.needsReview()).isTrue();
+        assertThat(suggestion.rulesVersion()).isEqualTo("rules-v1");
+    }
+
+    @Test
+    void aVersionBeyondInt32IsOutOfRangeAndDataMustBeAnObject() {
+        assertThat(violations(event("{\"issueId\": \"%s\", \"issueVersion\": 30000000000}".formatted(ISSUE))))
+                .containsExactly(new FieldViolation("data.issueVersion", "out_of_range"));
+        assertThat(violations(event("[]"))).containsExactly(new FieldViolation("data", "invalid_type"));
+    }
 }

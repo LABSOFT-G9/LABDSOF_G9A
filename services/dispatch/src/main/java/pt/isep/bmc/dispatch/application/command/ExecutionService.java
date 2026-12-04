@@ -197,7 +197,7 @@ public final class ExecutionService implements ExecutionUseCases {
     }
 
     private AdministratorAccess administrator(UserId actor) {
-        return AdministratorAccess.of(actor, memberships.findByUser(actor));
+        return AdministratorAccess.of(actor, memberships.findByUser(actor), clock.instant());
     }
 
     private Intervention find(InterventionId id) {
