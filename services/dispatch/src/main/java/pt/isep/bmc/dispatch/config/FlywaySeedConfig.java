@@ -12,10 +12,8 @@ import org.springframework.context.annotation.Configuration;
 /**
  * The synthetic seed is a repeatable migration in {@code db/seed}, added only
  * when {@code BMC_SEED_SYNTHETIC=true}: local and dev, never production. It
- * holds the synthetic contractor catalogue (US-06) and a stand-in for the
- * projections from before RabbitMQ was wired (EN-02-02): the memberships Issue
- * seeds, which Issue now also publishes, and one dispatchable issue that
- * exists in Dispatch only.
+ * holds the synthetic contractor catalogue (US-06). The projections come only
+ * from Issue's events (EN-02-02), including the memberships Issue seeds.
  */
 @Configuration(proxyBeanMethods = false)
 class FlywaySeedConfig {

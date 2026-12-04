@@ -113,7 +113,7 @@ The [notification table](../workflows/bmc-workflows.md#notification-table) maps 
 | Booking cancelled; terms changed; request cancelled; rework requested | Contractor | Dispatch (`contractor.*`) |
 | Summary published | Residents of the building | Issue (`issue.summary_published`) |
 | Work completed | Administrator, resident | Issue (`intervention.completed`) |
-| Issue closed or reopened | Resident | Issue (not built yet: US-09-02) |
+| Issue resolved, cancelled or reopened | Resident (the issue's followers) | Issue (`issue.resolved`, `issue.cancelled`, `issue.reopened`), as built in US-09-02 ([#182](https://github.com/LABSOFT-G9/LABDSOF_G9A/pull/182)) |
 
 The DEC-06 baseline changes from "one in-app channel" to "in-app plus email (Mailpit in dev/demo)". The workflows' own wording ("one channel in the MVP") must be updated with it.
 

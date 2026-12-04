@@ -7,6 +7,8 @@ name: PR
 #   platform:    the messaging starter, only when platform/ changes
 #   sign-in:     the local stack signs a synthetic user in through the edge,
 #                only when what it starts changes
+#   skills:      the agent skills' mirror check and the sweep helper's tests,
+#                only when the skills change
 #   ci-required: the single check the branch ruleset requires
 #
 # The service list is .github/services.json; scripts/ci-changed-services.sh
@@ -40,6 +42,7 @@ jobs:
       list: ${{ steps.load.outputs.list }}
       platform: ${{ steps.load.outputs.platform }}
       sign_in: ${{ steps.load.outputs.sign_in }}
+      skills: ${{ steps.load.outputs.skills }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -253,10 +256,52 @@ jobs:
           docker compose -f compose.yaml -f compose.local.yaml ps --all
           docker compose -f compose.yaml -f compose.local.yaml logs --no-color --tail 200 traefik keycloak rabbitmq issue
 
+  # AGENT-06: the three skill folders must stay identical, and the sweep
+  # helper (Node, no packages) must pass its tests on every system the team
+  # uses, with the oldest Node it supports.
+  agent-skills:
+    name: Agent skills (${{ matrix.os }})
+    needs: services
+    if: needs.services.outputs.skills == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 18
+      - if: runner.os == 'Linux'
+        run: scripts/check-skill-mirrors.sh
+      - run: node --test .agents/skills/sweep/sweep.test.mjs
+
+  # macOS runners have stayed unassigned for 15 minutes at a time, so this leg
+  # reports but does not gate: it is not in ci-required's needs.
+  agent-skills-macos:
+    name: Agent skills (macos-latest, not required)
+    needs: services
+    if: needs.services.outputs.skills == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 18
+      - run: node --test .agents/skills/sweep/sweep.test.mjs
+
   ci-required:
     name: ci-required
     if: always()
-    needs: [services, secrets-scan, codeql, contracts, build-test, platform, hadolint, image-build, sign-in]
+    needs: [services, secrets-scan, codeql, contracts, build-test, platform, hadolint, image-build, sign-in, agent-skills]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

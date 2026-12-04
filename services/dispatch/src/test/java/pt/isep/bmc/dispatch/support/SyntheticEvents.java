@@ -54,19 +54,36 @@ public final class SyntheticEvents {
         return membership(IssueEvents.MEMBERSHIP_GRANTED, membershipId, userId, buildingId, role, version);
     }
 
+    /** A grant with its validity, as Issue sends it: RFC 3339 strings; {@code validUntil} {@code null} when open-ended. */
+    public boolean granted(String membershipId, String userId, String buildingId, String role, long version,
+            String validFrom, String validUntil) {
+        Map<String, Object> data = membershipData(membershipId, userId, buildingId, role, version);
+        data.put("validFrom", validFrom);
+        if (validUntil != null) {
+            data.put("validUntil", validUntil);
+        }
+        return memberships.apply(IssueEvents.membership(IssueEvents.MEMBERSHIP_GRANTED, json(data), Instant.now()));
+    }
+
     public boolean revoked(String membershipId, String userId, String buildingId, String role, long version) {
         return membership(IssueEvents.MEMBERSHIP_REVOKED, membershipId, userId, buildingId, role, version);
     }
 
     private boolean membership(
             String type, String membershipId, String userId, String buildingId, String role, long version) {
+        return memberships.apply(IssueEvents.membership(
+                type, json(membershipData(membershipId, userId, buildingId, role, version)), Instant.now()));
+    }
+
+    private static Map<String, Object> membershipData(
+            String membershipId, String userId, String buildingId, String role, long version) {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("membershipId", membershipId);
         data.put("userId", userId);
         data.put("buildingId", buildingId);
         data.put("role", role);
         data.put("version", version);
-        return memberships.apply(IssueEvents.membership(type, json(data), Instant.now()));
+        return data;
     }
 
     private static JsonNode json(Map<String, Object> data) {

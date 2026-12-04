@@ -234,6 +234,46 @@ class RestartIT {
         }
     }
 
+    /** US-09-02: a manual closure and a reopening keep their actor role, reasons, codes and versions. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void closureAndReopeningSurviveARestart() throws Exception {
+        MySQLContainer mysql = TestDatabase.shared();
+        TestTokens tokens = TestTokens.get();
+        String issueId;
+
+        try (ConfigurableApplicationContext first = start(mysql)) {
+            try (var connection = first.getBean(javax.sql.DataSource.class).getConnection()) {
+                ScriptUtils.executeSqlScript(connection, new ClassPathResource("fixtures/us01-fixtures.sql"));
+            }
+            Api api = api(first);
+            var created = api.post("/reports", tokens.token(RESIDENT_A1), UUID.randomUUID().toString(),
+                    Map.of("buildingId", BUILDING_A, "areaId", AREA_A_GARAGE, "text", "Restart check for closure."));
+            issueId = (String) created.json().get("issueId");
+            assertThat(api.postWithHeaders("/issues/" + issueId + "/closure", tokens.token(ADMIN_A),
+                    Map.of("If-Match", "\"1\"", "Idempotency-Key", UUID.randomUUID().toString()),
+                    Map.of("kind", "manual", "reason", "Restart check: fixed by the caretaker.")).status())
+                    .isEqualTo(200);
+            assertThat(api.postWithHeaders("/issues/" + issueId + "/reopening", tokens.token(ADMIN_A),
+                    Map.of("If-Match", "\"2\"", "Idempotency-Key", UUID.randomUUID().toString()),
+                    Map.of("reasonCode", "problem_returned", "reason", "Restart check: it came back.")).status())
+                    .isEqualTo(200);
+        }
+
+        try (ConfigurableApplicationContext second = start(mysql)) {
+            var issue = api(second).get("/issues/" + issueId, tokens.token(ADMIN_A));
+            assertThat(issue.json()).containsEntry("state", "in_triage").containsEntry("version", 3);
+            var items = (java.util.List<Map<String, Object>>) api(second)
+                    .get("/issues/" + issueId + "/history", tokens.token(ADMIN_A)).json().get("items");
+            assertThat(items).extracting(item -> item.get("type"))
+                    .containsExactly("report_received", "issue_resolved", "issue_reopened");
+            assertThat(items.get(1)).containsEntry("actorRole", "administrator").containsEntry("code", "manual")
+                    .containsEntry("reason", "Restart check: fixed by the caretaker.");
+            assertThat(items.get(2)).containsEntry("code", "problem_returned")
+                    .containsEntry("reason", "Restart check: it came back.");
+        }
+    }
+
     static ConfigurableApplicationContext start(MySQLContainer mysql, String... extraArgs) {
         Map<String, Object> properties = new HashMap<>();
         properties.put("server.port", "0");
