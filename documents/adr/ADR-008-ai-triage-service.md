@@ -32,7 +32,7 @@ Why not use the Flask development server or one process for both: the Flask docu
 
 **Runtime.** Python 3.14, Flask 3.1.3, Gunicorn 26.x, pika 1.4.x, prometheus-client (E20–E25; versions pinned in the lock file). One image, two entry points: `gunicorn` serves the liveness and readiness endpoints (names per [DEVOPS-02 (#42)](https://github.com/Phenriquerafael/LABDSOF_G9A/issues/42); [ADR-012](ADR-012-health-and-status-page.md)), `/metrics` and the internal `POST /classify`; `python -m triage.consumer` consumes `ai-triage.requests`. Health, `/classify` and `/metrics` are internal and never routed by Traefik. `POST /classify` exists for the AI-01 evaluation harness: it runs the same triage facade on a text and returns the result without touching the queue.
 
-**Deployment.** The AI is one service, `ai-triage`, at the same level as Issue, Dispatch and Notification. It is one image running two processes, the Flask web process and the pika consumer process; whether they run as one container or as two Compose services from the same image is spike item 7. `ai-triage` sits on the `internal` network (RabbitMQ) and on the `egress` network, which is the only way out to the internet and the provider ([ADR-004](ADR-004-deployment-contract.md)). An egress proxy with an allow-list is not adopted for the MVP; it stays open for EN-01-04.
+**Deployment.** Two Compose services share one image. `ai-triage` runs the Flask web process and `ai-triage-worker` runs the RabbitMQ consumer. The worker currently uses the `internal` bridge for RabbitMQ and outbound Gemini traffic because that bridge allows internet access. Dedicated provider egress requires isolating that bridge and checking the outbound needs of its other services. That network change and the allow-list proxy remain open under EN-01-04. See [ADR-004](ADR-004-deployment-contract.md).
 
 **Messages** (contract in [ADR-003](ADR-003-asynchronous-messaging-rabbitmq.md) and `contracts/proto/`):
 
@@ -55,7 +55,9 @@ Why not use the Flask development server or one process for both: the Flask docu
 
 **Metrics** (`/metrics`): fallback rate, provider latency, provider errors by type, requests consumed and published, consumer redeliveries, DLQ depth (from the broker). No request text in metrics or logs.
 
-**Privacy.** `TriageRequested` is the only message that carries private report text. It is point-to-point, never fanned out; messages that reach the DLQ expire after 7 days (`x-message-ttl` on the DLQ only), while retention in `ai-triage.requests` (if the consumer stays stopped) and in Issue's outbox is not specified yet (EN01-U6); payloads are never logged. The text leaves the system for the provider, so DEC-07 and [security §4](../09-security-privacy.md#4-data-lifecycle-and-minimisation) apply: development and demonstration use synthetic data only. For Gemini (E63), unpaid data may be used to improve products unless the EEA/Switzerland/UK paid-service terms apply, and users must be 18+; both points need Sandro's and the team's confirmation before any non-synthetic text is sent.
+**Privacy.** `TriageRequested` is the only message that carries private report text. It is point-to-point, never fanned out. Messages that reach the DLQ expire after 7 days (`x-message-ttl` on the DLQ only). Retention in `ai-triage.requests` and in Issue's outbox remains open under EN01-U6. Payloads stay out of logs. The text leaves the system for the provider, so DEC-07 and [security §4](../09-security-privacy.md#4-data-lifecycle-and-minimisation) apply. For Gemini (E63), unpaid data may be used to improve products unless the EEA/Switzerland/UK paid-service terms apply, and users must be 18+. Both points need Sandro's and the team's confirmation before any non-synthetic text is sent.
+
+Gemini receives only the report text and area kind. Enable Gemini only in local or shared dev environments that use synthetic reports for development and demonstration. Keep `BMC_GEMINI_*` unset in production.
 
 ## Consequences
 
@@ -67,7 +69,7 @@ Why not use the Flask development server or one process for both: the Flask docu
 
 ## Verification and review
 
-Tests to write, none exists yet (spike item 7 covers a pika consumer in the Flask image):
+Verification scenarios for this design:
 
 - AI provider stopped or unreachable → `TriageSuggested` with `origin = fallback` and the rules result.
 - Provider timeout (stub that sleeps beyond 10 s) → second attempt, then fallback.
@@ -83,6 +85,11 @@ Tests to write, none exists yet (spike item 7 covers a pika consumer in the Flas
 
 Review the working provider configuration in DEC-05/AI-01, after the evaluation, and if the 2-attempt/10 s values prove wrong in the spike.
 
+## Still open
+
+- Expose the proposed worker metrics and add a worker readiness check. The current worker records provider attempt latency and outcome in structured logs. The Flask health endpoint reports the web process only.
+- Generate and use Python Protobuf types for the worker's event payloads in the [#78](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/78) follow-up.
+
 ## Record
 
 2026-10-27 — proposed by Ricardo (Tech Lead) after a structured design interview; drafting and source checks AI-assisted (new ADR; the 2026-10-15 proposal had a Bun triage worker claiming jobs over HTTP, with a job table and `SKIP LOCKED` claiming). Reason: RabbitMQ replaces the job table and claim endpoints; the AI part becomes its own Flask service with a facade and provider adapters. Evidence: [evidence register](README.md#evidence-register-en-01-01) E01, E03, E20–E25, E62, E63. Affected documents: [technical design §1, §4.4, §4.6, §5](../07-technical-design.md#5-asynchronous-workflow-and-consistency), [responsible AI assessment](../06-responsible-ai-assessment.md), DEC-05. Final decision, date and participants: pending team review. Issue [#15](https://github.com/Phenriquerafael/LABDSOF_G9A/issues/15).
@@ -92,3 +99,5 @@ Review the working provider configuration in DEC-05/AI-01, after the evaluation,
 2026-11-01 — revised by Ricardo (Tech Lead) after Martim's review of PR #45 (2026-10-31) and the Copilot review of 2026-10-31; drafting AI-assisted. Reason: the stateless consumer acknowledged the request without waiting for its reply, so `TriageSuggested` is now published persistent and `mandatory` and the request is acknowledged only after a positive confirm with no return; the AI is one service `ai-triage` (web and consumer processes from one image, container split in spike item 7) on `internal` and the new `egress` network, with an egress allow-list proxy left open for EN-01-04; the 7-day TTL is stated as DLQ-only. Evidence: [evidence register](README.md#evidence-register-en-01-01) E84. Affected documents: [technical design §5](../07-technical-design.md#5-asynchronous-workflow-and-consistency), [ADR-003](ADR-003-asynchronous-messaging-rabbitmq.md), [ADR-004](ADR-004-deployment-contract.md), [security](../09-security-privacy.md). Final decision, date and participants: pending team review.
 
 2026-11-01 — PLAN-01/02/03 review correction, AI-assisted: align the assessment and technical design with the proposed Issue/Flask ownership split; distinguish `outputSchemaVersion` from the event-envelope version and retain missing prompt/schema specifications as open refinements. No team acceptance is recorded.
+
+2026-12-04 — US-03-01 implements spike item 7 as separate web and worker Compose services from the same image. Dedicated egress, worker metrics and readiness remain open. See [PR #194](https://github.com/LABSOFT-G9/LABDSOF_G9A/pull/194), accessed 2026-12-04.
