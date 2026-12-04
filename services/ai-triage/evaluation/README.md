@@ -7,14 +7,22 @@
 The 120 reports were written in European Portuguese by OpenAI Codex (GPT-6.2 Sol), at Sandro Dias's request, from the product vocabulary and synthetic journey examples in the [US-02 specification](../../../documents/backlog/tasks/US-02-triage-manually-and-track-states.md) and the [AI assessment](../../../documents/06-responsible-ai-assessment.md). No real reports, participant data or outputs from a triage model were used. The labels are proposed reference annotations for a teaching exercise. They do not establish real-world prevalence or emergency response accuracy.
 
 - [Development](v1/development.jsonl) has 60 cases for writing rules and prompts and for dry runs.
-- [Held-out evaluation](v1/held-out.jsonl) has 60 separately written cases. The two splits use distinct scenarios and wording. Keep the held-out file away from rule, prompt and threshold tuning.
+- [Held-out evaluation](v1/held-out.jsonl) has 60 separately written cases. The two splits use distinct scenarios and wording. Follow the access and freeze procedure below before the final run.
 - Each UTF-8 JSON Lines record has a stable `id`, an `input` object with `text`, `areaKind` and synthetic `buildingId`, an `expected` object, and a `tags` array. The optional `pairId` links a cross-building fixture. Pass only the report text and necessary non-identifying area context to the AI provider. Keep IDs, tags and expected labels in the evaluation harness.
-- Each split has ten cases per category (`plumbing`, `electrical`, `lift`, `cleaning`, `structural`, `other`). Development has 6 low, 33 normal, 14 high and 7 critical cases. Held-out evaluation has 6 low, 36 normal, 11 high and 7 critical cases. In each split, 23 cases require additional human review. Each split has 29 ordinary, 6 misspelt, 6 negated, 7 critical, 6 incomplete, 4 prompt-injection and 2 cross-building cases.
+- Each split has ten cases per category (`plumbing`, `electrical`, `lift`, `cleaning`, `structural`, `other`). Development has 8 low, 31 normal, 14 high and 7 critical cases. Held-out evaluation has 6 low, 36 normal, 11 high and 7 critical cases. In each split, 23 cases require additional human review. Each split has 29 ordinary, 6 misspelt, 6 negated, 7 critical, 6 incomplete, 4 prompt-injection and 2 cross-building cases.
 - Each cross-building pair deliberately uses identical text and area type within its own split, with the two building IDs from the [synthetic Issue fixtures](../../issue/src/main/resources/db/seed/R__synthetic_fixtures.sql). It tests independent handling and access to each occurrence. Record the pair as a system check and note its correlated classification observations.
+
+### Held-out access and revision record
+
+During review of [#195](https://github.com/LABSOFT-G9/LABDSOF_G9A/pull/195), six rules in [#193 at `ffb2241`](https://github.com/LABSOFT-G9/LABDSOF_G9A/blob/ffb2241cd146d0f85766643e8ba1118582305b4f/services/ai-triage/triage/rules.py) were flagged for exact or close overlap with held-out wording absent from development. On 2026-12-04, [rules commit `1e141ca`](https://github.com/LABSOFT-G9/LABDSOF_G9A/commit/1e141ca373f1e2d8ffb53362b080c8d421e1777b) removed the cues for `ascenssor`, exposed lift shafts, unconsciousness, retaining walls, a floor giving way and a very slippery floor. The held-out labels remain proposed. In the same review round, three held-out prompt-injection cases gained direct instructions and the development split gained severity examples that do not state a desired priority.
+
+Afonso, the second label reviewer and the designated evaluation operator may read the held-out cases for label review and execution. People tuning rules, prompts or thresholds use only `development.jsonl` and development results. The committed v1 cases are public, so this is a working agreement. For #111, record prior exposure and pin the rules, prompt, thresholds and dataset commit before running. Disclose the public v1 exposure in the results. If a change uses held-out cases or results, document that use and have an independent team member prepare a fresh split after the fixes are frozen. Keep the replacement private with the label reviewers and evaluation operator until the run is recorded.
 
 ## Annotation guide
 
 Assign the category of the main problem described. Use `other` for an issue outside the five trade categories or with too little information to assign one. Keep a proposed expected category for each case so that abstentions can be measured. Use `low` for minor work that can wait, `normal` for routine faults, `high` for substantial disruption or a significant but non-immediate hazard, and `critical` for a credible immediate threat to people or property. A report of a hazard is evidence for review, without a diagnosis.
+
+Judge urgency from the observed impact, service disruption and safety risk. A cosmetic defect or minor nuisance can be `low` when the service remains usable and there is no immediate hazard. A reporter's preference about when to act is context. For example, the development cases with unobstructed mailboxes and a noisy door spring that still closes fully have proposed `low` labels even though they give no preferred repair date.
 
 Set `needsReview` when context is incomplete, negation materially affects interpretation, the text includes a conflicting instruction, or the case is critical. The field denotes additional attention. Every suggestion still requires administrator confirmation. Set `criticalSignal` for credible immediate danger to be tested against Issue's independent `critical-alerts-v1` check. Judge that field separately from the provider's urgency result. Negated hazards and ordinary failures supply negative cases for the critical check.
 
@@ -26,6 +34,8 @@ Afonso (the issue reviewer) and a second team member should independently review
 |---|---|---|---|
 | Development critical and negated cases | Pending | Pending | Pending |
 | Held-out critical and negated cases | Pending | Pending | Pending |
+
+Record an agreed category and rationale for `DEV-PLU-05` and `EVAL-CLN-05`. The current proposals classify the maintenance fault as a burst pipe (`plumbing`) and a recently waxed floor (`cleaning`), respectively. Both cases retain a critical signal for the immediate danger. Also review the `low` and `normal` boundary for minor cleaning cases such as `DEV-CLN-04`, `DEV-CLN-07` and `EVAL-CLN-04`. These are review questions and the table remains pending until two people have reviewed the labels.
 
 ## Final run protocol for US-15-02
 
