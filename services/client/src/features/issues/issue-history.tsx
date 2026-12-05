@@ -20,6 +20,7 @@ import {
   Sparkles,
   ThumbsDown,
   ThumbsUp,
+  Undo2,
   UserCheck,
 } from "lucide-react";
 import { type HistoryEntry, KNOWN_HISTORY_TYPES, type KnownHistoryType } from "@/contracts/issue";
@@ -48,8 +49,9 @@ const ICONS: Record<KnownHistoryType, LucideIcon> = {
   rework_requested: RotateCcw,
   intervention_cancellation_pending: Hourglass,
   intervention_cancelled: Ban,
-  resolved: CircleCheck,
-  cancelled: CircleSlash,
+  issue_resolved: CircleCheck,
+  issue_cancelled: CircleSlash,
+  issue_reopened: Undo2,
 };
 
 const isKnown = (type: string): type is KnownHistoryType => (KNOWN_HISTORY_TYPES as readonly string[]).includes(type);
@@ -60,6 +62,14 @@ function describe(entry: HistoryEntry, type: KnownHistoryType | null): { label: 
     return { label: t.issues.suggestedBy[entry.origin], Icon: ORIGIN_ICONS[entry.origin] };
   }
   return { label: type ? t.issues.events[type] : t.issues.events.other, Icon: type ? ICONS[type] : Inbox };
+}
+
+/** How an issue was resolved, or why it was reopened. Only administrators receive the code (US-09-02). */
+function closureText(type: KnownHistoryType | null, code: string | null | undefined): string | null {
+  if (!code) return null;
+  const texts: Record<string, string> =
+    type === "issue_resolved" ? t.closure.kinds : type === "issue_reopened" ? t.closure.reopenReasons : {};
+  return texts[code] ?? null;
 }
 
 /**
@@ -76,6 +86,7 @@ export function IssueHistory({ entries }: { entries: readonly HistoryEntry[] }) 
       {entries.map((entry) => {
         const type = isKnown(entry.type) ? entry.type : null;
         const { label, Icon } = describe(entry, type);
+        const closure = closureText(type, entry.code);
         const late = type === "triage_suggested" && entry.applied === false;
         return (
           <li key={entry.sequence} className="flex gap-3">
@@ -87,6 +98,7 @@ export function IssueHistory({ entries }: { entries: readonly HistoryEntry[] }) 
                 <time dateTime={entry.occurredAt}>{formatDateTime(entry.occurredAt)}</time>
               </p>
               {type === "critical_alert_raised" && entry.code ? <p>{signalText(entry.code)}</p> : null}
+              {closure ? <p>{closure}</p> : null}
               {entry.category && entry.urgency ? (
                 <p>
                   {t.issues.categories[entry.category]} · {t.issues.urgency[entry.urgency]}

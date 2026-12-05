@@ -39,7 +39,7 @@ describe("the work, for the building's administrator", () => {
     expect(within(card).getByText("Report 1")).toBeInTheDocument();
     expect(card).toHaveTextContent("Reported by an administrator for the contractor");
     expect(within(card).getByText("The contractor reported it by phone.")).toBeInTheDocument();
-    expect(card).toHaveTextContent("Validating the work and closing the issue are not available on this page yet.");
+    expect(card).toHaveTextContent("To accept the work, validate it under Closure.");
 
     await user.type(within(card).getByLabelText("What still needs doing"), "The tap still drips.");
     await user.click(within(card).getByRole("button", { name: "Send back" }));
@@ -241,6 +241,24 @@ describe("the work, for the contractor", () => {
     await waitFor(() => expect(card).toHaveTextContent("You reported the work as done. The administrator checks it."));
     expect(card).toHaveTextContent("Reported by the contractor");
     expect(within(card).queryByRole("button", { name: "Report completion" })).not.toBeInTheDocument();
+  });
+
+  it("keeps what the contractor typed when they then start the work", async () => {
+    signInAs("contractor");
+    const user = userEvent.setup();
+    renderApp(`/requests/${UNIT_2B_INTERVENTION}`);
+    const card = await workCard();
+
+    await user.type(within(card).getByLabelText("What was done"), "Replaced the valve and tested for leaks.");
+    await user.click(within(card).getByRole("button", { name: "Start work" }));
+    await waitFor(() => expect(card).toHaveTextContent("The work is in progress."), { timeout: 3000 });
+    expect(within(card).getByLabelText("What was done")).toHaveValue("Replaced the valve and tested for leaks.");
+
+    // Sent on the new version, so the report is accepted rather than refused as a conflict.
+    await user.click(within(card).getByRole("button", { name: "Report completion" }));
+    await waitFor(() => expect(within(card).getByRole("status")).toHaveTextContent("Completion reported."), {
+      timeout: 3000,
+    });
   });
 
   it("shows why a report was sent back, and no administrator's reason", async () => {

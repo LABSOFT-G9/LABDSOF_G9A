@@ -281,17 +281,32 @@ keyboard pass each UI story records in its PR.
   stays requested (no calendar), which the administrator can confirm by hand. To try the whole loop in `npm run dev`:
   as Administrator A, triage "Entrance hall" as plumbing, save a draft for Synthetic Plumbing Co. and approve it; then
   sign out, sign in as the Contractor persona and answer it under Requests (the mock keeps its data until a reload).
-- US-09-03 (work and completion, first part) sends `POST /interventions/{id}/start`, `/completion` and `/rework` and
+- US-09-03 (work and completion) sends `POST /interventions/{id}/start`, `/completion` and `/rework` and
   reads `completions` on both views, as merged in Dispatch (#162, US-09-01). On the issue page a "Work" card shows the
   building's administrators where the work stands from `booked` on, every completion report (who reported it, when the
   work was done, what was done, and why one was sent back), lets them report completion for the contractor with a
   reason, and, once reported, send it back for rework. On the contractor's request page the same card lets them mark
-  the work started (optional) and report it done; they never see an administrator's reason. Not built yet: validating
-  the work, closing the issue (validated or manual) and reopening it, which call Issue (US-09-02, #106) and come once
-  its endpoints exist. The mock Dispatch applies the same checks (fields, then state and version, then a resolved or
+  the work started (optional) and report it done; they never see an administrator's reason. Validating the
+  work closes the issue, which is Issue's (next item). The mock Dispatch applies the same checks (fields, then state and version, then a resolved or
   cancelled issue); it learns the issue through the Issue port, which a contractor may not read, so for them that last
   check is skipped. To try it in `npm run dev`: as the Contractor persona open "Unit 2B" under Requests, start the work
   and report it; then as Administrator A open the issue and send it back.
+- US-09-03 (closure) sends `POST /issues/{id}/closure`, `/cancellation` and `/reopening` as built in Issue (US-09-02,
+  #182). On the issue page a "Closure" card lets the building's
+  administrators validate the reported work, close the issue manually, cancel it for good, or reopen a resolved one.
+  - Issue and Dispatch learn of each other's changes a little later, so the card compares both views. While they
+    disagree on whether the work is reported as done, it cannot be validated: the card says so, shows the time of the
+    issue's last history entry (technical design §3.3) and asks again every 10 seconds (`PROCESSING_POLL_MS`).
+    A validation form already open closes when that happens. Until Dispatch's view has loaded, or when it cannot be
+    loaded, the work cannot be validated either, so work sent back in the meantime is never closed by mistake.
+  - After a closure, it shows the intervention Dispatch has not ended yet, and asks again until it has. Reopening before
+    that is refused (`409 INTERVENTION_ENDING`), and the form says to wait.
+  - Residents see in history that the issue was resolved, cancelled or reopened, without the reason, kind or code.
+  - The mock Issue and Dispatch exchange the start, completion, rework, closure and cancellation events
+    (`adapters/mock/events.ts`), at once. The steps before a booking are not linked. A booking made by the mock calendar
+    takes 15 seconds to cancel (`MOCK_CANCELLATION_MS`), and one confirmed by hand is cancelled at once. To try it in
+    `npm run dev`: as Administrator A, report completion on "Unit 2B", then validate it and reopen it; as Administrator
+    B, close "Roof terrace" manually and watch the pending cancellation.
 - US-10-02 (in-app notifications) reads the Notification service's inbox as merged in #163 (US-10-01):
   `GET /notifications`, `/unread-count`, `POST /notifications/{id}/read` and `/read-all`, under `/api/notifications`.
   - The client writes each notification's text from its `templateKey` and `params`, and shows the service's `title` for

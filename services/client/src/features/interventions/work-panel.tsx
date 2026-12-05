@@ -5,6 +5,7 @@ import { useServices } from "@/app/context";
 import type { Assignment, Intervention } from "@/contracts/dispatch";
 import { assignmentKeys, interventionKeys, issueInterventionsQuery } from "@/features/interventions/api";
 import {
+  type CompletionDraft,
   CompletionForm,
   CompletionHistory,
   ReworkForm,
@@ -55,7 +56,7 @@ function AdministratorWork({ intervention, now }: { intervention: Intervention; 
       {intervention.state === "completion_reported" ? (
         <p className="text-muted-foreground flex items-center gap-2 text-sm">
           <Info className="size-4 shrink-0" aria-hidden />
-          {t.work.closureLater}
+          {t.work.closureHint}
         </p>
       ) : null}
 
@@ -100,8 +101,8 @@ function AdministratorWork({ intervention, now }: { intervention: Intervention; 
 /**
  * US-09: the work on the issue's intervention, for the building's administrators, once the visit is booked: where it
  * stands, every completion report and why one was sent back. While the work goes on, an administrator can report it
- * done for the contractor, with a reason; once reported, send it back for rework. Validating and closing the issue
- * belong to Issue (US-09-02) and come with its endpoints.
+ * done for the contractor, with a reason; once reported, send it back for rework. Validating the work closes the
+ * issue, which belongs to Issue: see the closure panel of the issue page.
  */
 export function WorkPanel({ issueId }: { issueId: string }) {
   const { dispatch, clock } = useServices();
@@ -131,6 +132,8 @@ export function ContractorWork({ request }: { request: Assignment }) {
   const { clock } = useServices();
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState<string | null>(null);
+  // Kept here, so what the contractor typed survives the form being mounted again when the state changes.
+  const [completionDraft, setCompletionDraft] = useState<CompletionDraft | null>(null);
   const key = assignmentKeys.detail(request.interventionId);
   const target = {
     interventionId: request.interventionId,
@@ -164,6 +167,8 @@ export function ContractorWork({ request }: { request: Assignment }) {
               target={target}
               scope={{ contractor: true }}
               byAdministrator={false}
+              savedDraft={completionDraft}
+              onDraftChange={setCompletionDraft}
             />
           </>
         ) : null}

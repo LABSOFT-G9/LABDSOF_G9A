@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createHttpClient } from "@/adapters/http/client";
 import { httpIssueApi } from "@/adapters/http/issue-api";
+import { ContractError } from "@/shared/lib/errors";
 
 const receipt = {
   reportId: "r1",
@@ -220,5 +221,53 @@ describe("httpIssueApi (US-04 shared issue)", () => {
   it("refuses an impact answer that breaks the contract", async () => {
     const { api } = setup({ count: "two", mine: true });
     await expect(api.setImpact("i1", true)).rejects.toMatchObject({ name: "ContractError" });
+  });
+});
+
+/** US-09-02 (#182): closing, cancelling and reopening an issue. */
+describe("httpIssueApi (US-09 closure)", () => {
+  function setup(body: unknown) {
+    const fetcher = vi.fn(async () => Response.json(body));
+    return { api: httpIssueApi(createHttpClient("", fetcher)), fetcher };
+  }
+  const answer = (rest: object) => ({ issueId: "i/1", version: 8, kind: null, reasonCode: null, ...rest });
+
+  function sent(fetcher: ReturnType<typeof setup>["fetcher"], path: string) {
+    const [url, init] = fetcher.mock.lastCall as unknown as [string, RequestInit];
+    const headers = new Headers(init.headers);
+    expect(url).toBe(`/api/issue/issues/i%2F1/${path}`);
+    expect(init.method).toBe("POST");
+    expect(headers.get("If-Match")).toBe('"7"');
+    expect(headers.get("Idempotency-Key")).toBe("key-1");
+    expect(headers.get("X-BMC-CSRF")).toBeTruthy();
+    return JSON.parse(init.body as string) as unknown;
+  }
+
+  it("validates without a reason, and closes manually with one", async () => {
+    const validated = answer({ state: "resolved", kind: "validated" });
+    const { api, fetcher } = setup(validated);
+    await expect(api.closeIssue("i/1", 7, { kind: "validated" }, "key-1")).resolves.toEqual(validated);
+    expect(sent(fetcher, "closure")).toEqual({ kind: "validated" });
+
+    await api.closeIssue("i/1", 7, { kind: "manual", reason: "Fixed by the caretaker." }, "key-1");
+    expect(sent(fetcher, "closure")).toEqual({ kind: "manual", reason: "Fixed by the caretaker." });
+  });
+
+  it("cancels with a reason", async () => {
+    const { api, fetcher } = setup(answer({ state: "cancelled" }));
+    await api.cancelIssue("i/1", 7, "A duplicate.", "key-1");
+    expect(sent(fetcher, "cancellation")).toEqual({ reason: "A duplicate." });
+  });
+
+  it("reopens with a code and a reason", async () => {
+    const { api, fetcher } = setup(answer({ state: "in_triage", reasonCode: "problem_returned" }));
+    const reopening = { reasonCode: "problem_returned", reason: "It leaks again." } as const;
+    await expect(api.reopenIssue("i/1", 7, reopening, "key-1")).resolves.toMatchObject({ state: "in_triage" });
+    expect(sent(fetcher, "reopening")).toEqual(reopening);
+  });
+
+  it("refuses a resolution kind it does not know", async () => {
+    const { api } = setup(answer({ state: "resolved", kind: "automatic" }));
+    await expect(api.closeIssue("i/1", 7, { kind: "validated" }, "key-1")).rejects.toBeInstanceOf(ContractError);
   });
 });

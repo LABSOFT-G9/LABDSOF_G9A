@@ -11,6 +11,7 @@ RUN apt-get update \
  && pip install --no-cache-dir -r requirements.txt \
  && pip uninstall -y pip
 COPY app.py .
+COPY triage ./triage
 RUN useradd --system --no-create-home --uid 10001 app
 USER 10001
 EXPOSE 8080

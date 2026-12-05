@@ -102,7 +102,7 @@ class TriageSuggestionsTest {
                 new FieldViolation("data.issueId", "required"),
                 new FieldViolation("data.issueVersion", "required"));
         assertThat(violations(event("{\"issueId\": \"%s\", \"issueVersion\": 1.5}".formatted(ISSUE))))
-                .containsExactly(new FieldViolation("data.issueVersion", "invalid_type"));
+                .containsExactly(new FieldViolation("data.issueVersion", "invalid_format"));
     }
 
     @Test

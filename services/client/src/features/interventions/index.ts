@@ -1,4 +1,5 @@
 export {
+  activeIntervention,
   assignmentKeys,
   assignmentQuery,
   assignmentsQuery,

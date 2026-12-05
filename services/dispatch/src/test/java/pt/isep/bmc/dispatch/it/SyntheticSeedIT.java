@@ -44,6 +44,7 @@ class SyntheticSeedIT {
         api = new Api(context.getEnvironment().getRequiredProperty("local.server.port", Integer.class));
         // What Issue publishes for its seed: the memberships, then a triaged plumbing issue in Building A.
         RestartIT.issueEvents(context).granted(MEMBERSHIP_ADMIN_A, ADMIN_A, BUILDING_A, "administrator", 1);
+        RestartIT.issueEvents(context).granted(MEMBERSHIP_ADMIN_B, ADMIN_B, BUILDING_B, "administrator", 1);
         RestartIT.issueEvents(context).issueStateChanged(ISSUE, BUILDING_A, "triaged", 2, true, "plumbing");
     }
 
@@ -58,7 +59,8 @@ class SyntheticSeedIT {
     void theProjectionsHoldOnlyWhatIssuesEventsWrote() {
         var jdbc = context.getBean(JdbcClient.class);
         assertThat(jdbc.sql("SELECT membership_id FROM membership_projection").query(String.class).list())
-                .as("none of the old stand-in memberships").containsExactly(MEMBERSHIP_ADMIN_A);
+                .as("none of the old stand-in memberships")
+                .containsExactlyInAnyOrder(MEMBERSHIP_ADMIN_A, MEMBERSHIP_ADMIN_B);
         assertThat(jdbc.sql("SELECT issue_id FROM issue_projection").query(String.class).list())
                 .as("no stand-in issue ...f001").containsExactly(ISSUE);
     }
@@ -107,6 +109,7 @@ class SyntheticSeedIT {
 
     @Test
     void administratorBDoesNotSeeBuildingAsIssue() {
+        // B administers Building B, so the 404 is about the building, not about B administering nothing.
         assertThat(api.get("/contractors?issueId=" + ISSUE, TestTokens.get().token(ADMIN_B)).status())
                 .isEqualTo(404);
     }

@@ -1,5 +1,6 @@
 import type { MockIdentity } from "@/adapters/mock/auth-session";
 import { BUILDINGS, seedIssues } from "@/adapters/mock/data";
+import { createMockEvents, type MockEvent, type MockEvents } from "@/adapters/mock/events";
 import type { MockRuntime } from "@/adapters/mock/runtime";
 import {
   type Assignment,
@@ -40,6 +41,9 @@ import { ApiError } from "@/shared/lib/errors";
  * An intervention as the mock Dispatch service stores it: with what the administrator's answer does not carry, its
  * building, the work the contractor is shown, and whether the request was ever sent to the contractor.
  */
+/** How long the mock calendar takes to cancel a booking: long enough to see the pending cancellation. */
+export const MOCK_CANCELLATION_MS = 15_000;
+
 interface InterventionRecord extends Intervention {
   readonly buildingId: string;
   readonly work: Assignment["work"];
@@ -359,10 +363,63 @@ export function mockDispatchApi(
   /** Auth is mocked too: no persona means no session, as a real service would answer 401. */
   authIsMocked: boolean,
   lookupIssue: IssueLookup = seedLookup(clock.now()),
+  /** Issue's closures in, and the events Issue shows out. */
+  events: MockEvents = createMockEvents(),
 ): DispatchApi {
   const interventions: InterventionRecord[] = seedInterventions(clock.now());
   const replays = new Map<string, { body: string; answer: unknown }>();
   let drafted = 0;
+
+  /** Replaces an intervention and the latest booking it carries. */
+  function end(record: InterventionRecord, changes: Partial<Intervention>, booking?: Partial<Booking>) {
+    const updatedAt = clock.now().toISOString();
+    const latest = record.booking && booking ? { ...record.booking, ...booking, updatedAt } : record.booking;
+    interventions[interventions.findIndex((i) => i.interventionId === record.interventionId)] = {
+      ...record,
+      ...changes,
+      version: record.version + 1,
+      booking: latest,
+      bookings: record.bookings.map((b) => (latest && b.bookingId === latest.bookingId ? latest : b)),
+      updatedAt,
+    };
+  }
+
+  // `IssueClosureService`: reported work is closed with no event; anything earlier is cancelled, through
+  // `cancellation_pending` while a booking that exists, or may exist, is cancelled at the calendar.
+  events.subscribe(({ type, issueId: closed }) => {
+    if (type !== "IssueResolved" && type !== "IssueCancelled") return;
+    const record = interventions.find((i) => i.issueId === closed && !TERMINAL_INTERVENTION_STATES.includes(i.state));
+    if (!record || record.state === "cancellation_pending") return;
+    if (record.state === "completion_reported") {
+      end(record, { state: "closed" });
+      return;
+    }
+    const cancellation = { reasonCode: type === "IssueResolved" ? "issue_resolved" : "issue_cancelled", note: null };
+    const { booking } = record;
+    const atTheCalendar =
+      !!booking &&
+      (["requested", "uncertain"].includes(booking.state) ||
+        (booking.state === "confirmed" && booking.source === "calendar") ||
+        booking.pendingAction !== null);
+    if (atTheCalendar) {
+      end(record, { state: "cancellation_pending", cancellation }, { pendingAction: "cancel" });
+      events.publish({ type: "InterventionCancellationPending", issueId: closed });
+    } else {
+      const active = booking?.state === "confirmed" || booking?.state === "discrepancy";
+      end(record, { state: "cancelled", cancellation }, active ? { state: "cancelled" } : undefined);
+      events.publish({ type: "InterventionCancelled", issueId: closed });
+    }
+  });
+
+  /** The booking worker, in place of a timer: a pending cancellation ends once the calendar had time to answer. */
+  function settleCancellations() {
+    for (const record of interventions) {
+      if (record.state !== "cancellation_pending") continue;
+      if (clock.now().getTime() - Date.parse(record.updatedAt) < MOCK_CANCELLATION_MS) continue;
+      end(record, { state: "cancelled" }, { state: "cancelled", pendingAction: null });
+      events.publish({ type: "InterventionCancelled", issueId: record.issueId });
+    }
+  }
 
   function caller(): Session | null {
     const me = identity.current();
@@ -485,9 +542,16 @@ export function mockDispatchApi(
     }
   }
 
-  /** Saves the intervention's next state and version, and remembers the answer for its key. */
-  function executed(index: number, next: InterventionRecord, scopedKey: string, body: string): ExecutionResult {
+  /** Saves the intervention's next state and version, tells Issue, and remembers the answer for its key. */
+  function executed(
+    index: number,
+    next: InterventionRecord,
+    scopedKey: string,
+    body: string,
+    event: Exclude<MockEvent["type"], "IssueResolved" | "IssueCancelled">,
+  ): ExecutionResult {
     interventions[index] = next;
+    events.publish({ type: event, issueId: next.issueId });
     const answer: ExecutionResult = { interventionId: next.interventionId, state: next.state, version: next.version };
     replays.set(scopedKey, { body, answer });
     return answer;
@@ -939,6 +1003,7 @@ export function mockDispatchApi(
     listInterventions: (issue) =>
       runtime.call(() => {
         const me = caller();
+        settleCancellations();
         const items = interventions.filter((i) => i.issueId === issue);
         if (items.length === 0 || !administers(me, items[0]!.buildingId)) throw notFound();
         return { items: items.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(project) };
@@ -1038,6 +1103,7 @@ export function mockDispatchApi(
           { ...current, state: "in_progress", version: current.version + 1, updatedAt: now },
           scopedKey,
           body,
+          "InterventionStarted",
         );
       }),
 
@@ -1096,6 +1162,7 @@ export function mockDispatchApi(
           },
           scopedKey,
           body,
+          "CompletionReported",
         );
       }),
 
@@ -1132,6 +1199,7 @@ export function mockDispatchApi(
           },
           scopedKey,
           body,
+          "ReworkRequested",
         );
       }),
   };
