@@ -1,16 +1,21 @@
 import type { MockIdentity } from "@/adapters/mock/auth-session";
 import { AREAS, BUILDINGS, type MockIssueRecord, seedIssues } from "@/adapters/mock/data";
+import { createMockEvents, type MockEvent, type MockEvents } from "@/adapters/mock/events";
 import type { MockRuntime } from "@/adapters/mock/runtime";
 import {
   type BuildingRole,
+  type ClosureResult,
+  closureReasonViolation,
   type HistoryEntry,
   type Issue,
   type IssueState,
   type PublicationResult,
   PublicationRequestSchema,
+  ReopenReasonSchema,
   type Report,
   type ReportReceipt,
   type ReportSummary,
+  ResolutionKindSchema,
   SubmitReportSchema,
   type TriageResult,
   TriageRequestSchema,
@@ -24,6 +29,22 @@ import { randomId } from "@/shared/lib/id";
 const PAGE_SIZE = 20;
 /** Manual triage is allowed from these states (technical design §3.1). */
 const TRIAGEABLE: readonly IssueState[] = ["received", "in_triage", "triaged"];
+
+const isOpen = (state: IssueState) => state !== "resolved" && state !== "cancelled";
+
+/** How Issue records each Dispatch event, and the state it gives an open issue (technical design §3.3). */
+const DISPATCH_EVENTS: Readonly<
+  Record<
+    Exclude<MockEvent["type"], "IssueResolved" | "IssueCancelled">,
+    { readonly entry: string; readonly actorRole: HistoryEntry["actorRole"]; readonly state?: IssueState }
+  >
+> = {
+  InterventionStarted: { entry: "intervention_started", actorRole: "contractor", state: "in_progress" },
+  CompletionReported: { entry: "completion_reported", actorRole: "contractor", state: "awaiting_validation" },
+  ReworkRequested: { entry: "rework_requested", actorRole: "administrator", state: "in_progress" },
+  InterventionCancellationPending: { entry: "intervention_cancellation_pending", actorRole: "system" },
+  InterventionCancelled: { entry: "intervention_cancelled", actorRole: "system", state: "triaged" },
+};
 
 interface StoredReport extends Omit<Report, "issue"> {
   readonly authorId: string;
@@ -50,10 +71,37 @@ export function mockIssueApi(
   clock: Clock,
   /** Auth is mocked too: no persona means no session, as a real service would answer 401. */
   authIsMocked: boolean,
+  /** Dispatch's events in, and the closures Dispatch acts on out. */
+  events: MockEvents = createMockEvents(),
 ): IssueApi {
   const issues: IssueRecord[] = seedIssues(clock.now()).map((issue) => ({ ...issue }));
   const reports: StoredReport[] = [];
   const replays = new Map<string, { body: string; answer: unknown }>();
+  /** Issues whose intervention Dispatch is still cancelling: they cannot be reopened yet. */
+  const ending = new Set<string>();
+
+  const record = (issue: IssueRecord, entry: Omit<HistoryEntry, "sequence" | "occurredAt">) => {
+    issue.history = [
+      ...issue.history,
+      { sequence: issue.history.length + 1, occurredAt: clock.now().toISOString(), ...entry },
+    ];
+  };
+
+  // A resolved or cancelled issue never moves: the event is shown in its history only.
+  events.subscribe((event) => {
+    if (event.type === "IssueResolved" || event.type === "IssueCancelled") return;
+    const issue = issues.find((i) => i.issueId === event.issueId);
+    if (!issue) return;
+    if (event.type === "InterventionCancellationPending") ending.add(issue.issueId);
+    if (event.type === "InterventionCancelled") ending.delete(issue.issueId);
+    const { entry, actorRole, state } = DISPATCH_EVENTS[event.type];
+    const applied = isOpen(issue.state);
+    if (applied && state && state !== issue.state) {
+      issue.state = state;
+      issue.version += 1;
+    }
+    record(issue, { type: entry, visibility: "public", actorRole, applied });
+  });
 
   /** The signed-in persona; `null` when sign-in is real and this port is mocked (no persona to apply rules to). */
   function caller(): Session | null {
@@ -125,6 +173,83 @@ export function mockIssueApi(
     const answer = run();
     replays.set(scopedKey, { body: serialized, answer });
     return answer;
+  }
+
+  /**
+   * `IssueClosing`: who may act (404, then 403), every field at once (400), then the version and the state (409). A
+   * refused decision changes nothing; a repeated key replays the first answer.
+   */
+  function decideClosure(
+    action: "closure" | "cancellation" | "reopening",
+    issueId: string,
+    version: number,
+    key: string,
+    input: { kind?: string; reasonCode?: string; reason?: string },
+    reasonRequired: boolean,
+  ): ClosureResult {
+    const me = caller();
+    const issue = findIssue(me, issueId);
+    if (!administers(me, issue.buildingId)) {
+      throw new ApiError(403, "FORBIDDEN", "Only the building's administrators may do this.", "mock-correlation-id");
+    }
+    const kind = ResolutionKindSchema.safeParse(input.kind).data ?? null;
+    const reasonCode = ReopenReasonSchema.safeParse(input.reasonCode).data ?? null;
+    const violations: { path: string[]; message: string }[] = [];
+    if (action === "closure" && !kind)
+      violations.push({ path: ["kind"], message: input.kind ? "invalid" : "required" });
+    if (action === "reopening" && !reasonCode) {
+      violations.push({ path: ["reasonCode"], message: input.reasonCode ? "invalid" : "required" });
+    }
+    const reasonProblem = closureReasonViolation(input.reason, reasonRequired);
+    if (reasonProblem) violations.push({ path: ["reason"], message: reasonProblem });
+    if (violations.length > 0) throw validationError(violations);
+
+    return idempotent(me, `${action}:${issueId}`, key, { version, ...input }, (): ClosureResult => {
+      const conflict = { currentVersion: issue.version, currentState: issue.state };
+      if (version !== issue.version) {
+        throw new ApiError(
+          409,
+          "VERSION_CONFLICT",
+          "The issue changed since you loaded it.",
+          "mock-correlation-id",
+          conflict,
+        );
+      }
+      const allowed =
+        action === "reopening"
+          ? issue.state === "resolved"
+          : kind === "validated"
+            ? issue.state === "awaiting_validation"
+            : isOpen(issue.state);
+      if (!allowed) {
+        throw new ApiError(409, "INVALID_TRANSITION", "Not allowed in this state.", "mock-correlation-id", {
+          currentState: issue.state,
+        });
+      }
+      if (action === "reopening" && ending.has(issueId)) {
+        throw new ApiError(
+          409,
+          "INTERVENTION_ENDING",
+          "An earlier intervention has not ended yet.",
+          "mock-correlation-id",
+        );
+      }
+      issue.state = action === "closure" ? "resolved" : action === "cancellation" ? "cancelled" : "in_triage";
+      issue.version += 1;
+      record(issue, {
+        type:
+          action === "closure" ? "issue_resolved" : action === "cancellation" ? "issue_cancelled" : "issue_reopened",
+        visibility: "public",
+        actorRole: "administrator",
+        reason: input.reason?.trim() || null,
+        code: kind ?? reasonCode,
+      });
+      const result = { issueId, state: issue.state, version: issue.version, kind, reasonCode };
+      if (action !== "reopening") {
+        events.publish({ type: action === "closure" ? "IssueResolved" : "IssueCancelled", issueId });
+      }
+      return result;
+    });
   }
 
   return {
@@ -255,7 +380,7 @@ export function mockIssueApi(
         const issue = findIssue(me, issueId);
         const items: HistoryEntry[] = administers(me, issue.buildingId)
           ? [...issue.history]
-          : issue.history.filter((e) => e.visibility === "public").map((e) => ({ ...e, reason: null }));
+          : issue.history.filter((e) => e.visibility === "public").map((e) => ({ ...e, reason: null, code: null }));
         return { items };
       }),
 
@@ -358,6 +483,15 @@ export function mockIssueApi(
           return { issueId, version: issue.version, summary: issue.summary };
         });
       }),
+
+    closeIssue: (issueId, version, closure, key) =>
+      runtime.call(() => decideClosure("closure", issueId, version, key, { ...closure }, closure.kind !== "validated")),
+
+    cancelIssue: (issueId, version, reason, key) =>
+      runtime.call(() => decideClosure("cancellation", issueId, version, key, { reason }, true)),
+
+    reopenIssue: (issueId, version, reopening, key) =>
+      runtime.call(() => decideClosure("reopening", issueId, version, key, { ...reopening }, true)),
 
     setImpact: (issueId, affected) =>
       runtime.call(() => {

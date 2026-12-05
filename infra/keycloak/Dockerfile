@@ -11,10 +11,43 @@ FROM quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7
 ENV KC_DB=mysql \
     KC_HTTP_RELATIVE_PATH=/auth \
     KC_HEALTH_ENABLED=true
+# CVE-2026-102554: Keycloak 26.8.2 (and its nightly on 2026-11-30) bundles
+# Guava 33.6.0; the fix is Guava 33.7.2. Its jar replaces the bundled one under
+# the same file name, because Keycloak's startup index names that path (a new
+# name fails `kc.sh build`); Trivy reads the version inside the jar. The
+# checksum is Maven Central's (its .sha1 matched on 2026-12-03). Remove when
+# Keycloak ships Guava 33.7.2 or later.
+ADD --chown=1000:0 --checksum=sha256:b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b8ce98912e077ea606c \
+    https://repo1.maven.org/maven2/com/google/guava/guava/33.7.2-jre/guava-33.7.2-jre.jar \
+    /opt/keycloak/lib/lib/main/com.google.guava.guava-33.6.0-jre.jar
 RUN /opt/keycloak/bin/kc.sh build
+
+# sqlite-libs: stock Keycloak 26.8.2 ships 3.34.1-11.el9_8 (CVE-2026-119373,
+# -119379, -119586), and its image has no package manager. Upgrade it in a
+# copy of the image's root with UBI 9's dnf; the final stage takes only the
+# library and the package database, so Trivy sees the version that runs.
+# The build asks for that exact build, so a newer one in UBI's repository
+# changes nothing, and it fails if dnf changed any other package: the copied
+# database would then list a version whose files are not in the image.
+# Remove when a Keycloak image ships 3.34.1-12.el9_9 or later.
+FROM quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 AS stock
+FROM registry.access.redhat.com/ubi9/ubi@sha256:7e9e550cff08de263c70e4808b5d93d3cc9efd371e23e5ef2700919896696609 AS sqlite
+COPY --from=stock / /mnt/rootfs
+RUN rpm --root /mnt/rootfs -qa > /tmp/before \
+    && dnf upgrade -y --installroot /mnt/rootfs --releasever 9 --setopt install_weak_deps=false --nodocs \
+        sqlite-libs-3.34.1-12.el9_9 \
+    && dnf clean all --installroot /mnt/rootfs \
+    && test "$(rpm --root /mnt/rootfs -q sqlite-libs)" = sqlite-libs-3.34.1-12.el9_9.x86_64 \
+    && rpm --root /mnt/rootfs -qa > /tmp/after \
+    && sort -o /tmp/before /tmp/before && sort -o /tmp/after /tmp/after \
+    && comm -3 /tmp/before /tmp/after > /tmp/changed \
+    && cat /tmp/changed \
+    && ! grep -v -e '^[[:space:]]*sqlite-libs-' -e '^[[:space:]]*gpg-pubkey-' /tmp/changed
 
 FROM quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
 COPY --from=build /opt/keycloak/ /opt/keycloak/
+COPY --from=sqlite /mnt/rootfs/usr/lib64/libsqlite3.so.0.8.6 /usr/lib64/libsqlite3.so.0.8.6
+COPY --from=sqlite /mnt/rootfs/var/lib/rpm/ /var/lib/rpm/
 # The realm, without users and without secrets (placeholders are filled from
 # the environment at import). Imported once: an existing realm is skipped.
 COPY --chown=1000:0 realm/bmc-realm.json /opt/keycloak/data/import/bmc-realm.json

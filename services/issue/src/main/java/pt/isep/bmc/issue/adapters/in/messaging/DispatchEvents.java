@@ -213,7 +213,7 @@ public final class DispatchEvents {
     private static Payload common(ProtoPayloads.Read<?> read, String issueId, String interventionState,
                                   List<FieldViolation> violations) {
         Optional<UUID> issue = text(read, "issueId", issueId, violations)
-                .flatMap(raw -> uuid(raw, "data.issueId", violations));
+                .flatMap(raw -> EventIds.uuid(raw, "data.issueId", violations));
         Optional<InterventionState> state = text(read, "interventionState", interventionState, violations)
                 .flatMap(raw -> known(InterventionState.fromValue(raw), "data.interventionState", violations));
         return new Payload(issue, state, Optional.empty(), Optional.empty(), false, Optional.empty());
@@ -314,21 +314,7 @@ public final class DispatchEvents {
     }
 
     private static Optional<UUID> uuid(JsonNode node, String field, String path, List<FieldViolation> violations) {
-        return text(node, field, path, violations).flatMap(raw -> uuid(raw, path, violations));
-    }
-
-    private static Optional<UUID> uuid(String raw, String path, List<FieldViolation> violations) {
-        try {
-            UUID parsed = UUID.fromString(raw);
-            // UUID.fromString accepts short groups ("1-2-3-4-5"); only the canonical form is an ID.
-            if (parsed.toString().equals(raw.toLowerCase())) {
-                return Optional.of(parsed);
-            }
-        } catch (IllegalArgumentException invalid) {
-            // reported below
-        }
-        violations.add(new FieldViolation(path, "invalid_format"));
-        return Optional.empty();
+        return text(node, field, path, violations).flatMap(raw -> EventIds.uuid(raw, path, violations));
     }
 
     private static Optional<Instant> instant(JsonNode node, String field, String path,

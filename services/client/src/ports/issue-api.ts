@@ -1,11 +1,14 @@
 import type {
   Area,
+  ClosureRequest,
+  ClosureResult,
   History,
   Impact,
   Issue,
   IssuePage,
   PublicationRequest,
   PublicationResult,
+  ReopeningRequest,
   Report,
   ReportPage,
   ReportReceipt,
@@ -72,6 +75,26 @@ export interface IssueApi {
     publication: PublicationRequest,
     idempotencyKey: string,
   ): Promise<PublicationResult>;
+
+  /**
+   * Resolve the issue (US-09): `validated` once the completion report reached it, or `manual` with a justification.
+   * Dispatch then ends an intervention that is still active. `version` is sent as `If-Match`, like a triage decision.
+   */
+  closeIssue(issueId: string, version: number, closure: ClosureRequest, idempotencyKey: string): Promise<ClosureResult>;
+
+  /** Cancel an open issue, with a reason (US-09). Final: a cancelled issue cannot be reopened. */
+  cancelIssue(issueId: string, version: number, reason: string, idempotencyKey: string): Promise<ClosureResult>;
+
+  /**
+   * Send a resolved issue back to triage (US-09). Refused with `409 INTERVENTION_ENDING` while an earlier
+   * intervention has not ended yet.
+   */
+  reopenIssue(
+    issueId: string,
+    version: number,
+    reopening: ReopeningRequest,
+    idempotencyKey: string,
+  ): Promise<ClosureResult>;
 
   /**
    * Say the issue affects the caller (`true`) or withdraw that (`false`). Only the caller's own contribution changes;
