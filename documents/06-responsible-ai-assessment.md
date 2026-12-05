@@ -37,7 +37,7 @@ Contractor ranking uses rules. Duplicate detection is Should: compare filters/co
 
 ## 3. Proposed dataset and protocol
 
-The [US-15-01 dataset and protocol](../services/ai-triage/evaluation/README.md) contain 120 synthetic cases: 60 development and 60 held-out, with ten per category in each split and normal, adverse and critical examples. The reference labels await independent review. The illustrative cases below and journey JSON examples remain design examples. This small balanced teaching dataset does not establish real-world representativeness. If US-05 proceeds, prepare a separate set of positive/negative pairs with documented sizes and balance.
+The [US-15-01 dataset and protocol](../services/ai-triage/evaluation/README.md) contain 120 synthetic cases: 60 development and 60 originally held out, with ten per category in each split and normal, adverse and critical examples. The reference labels await independent review. Rule changes used the public held-out cases, so the formal evaluation will use a fresh, private split prepared independently after the rules, prompt and thresholds are frozen. The illustrative cases below and journey JSON examples remain design examples. This small balanced teaching dataset does not establish real-world representativeness. If US-05 proceeds, prepare a separate set of positive/negative pairs with documented sizes and balance.
 
 1. Define labels, annotation instructions and ambiguity criteria.
 2. Create synthetic data without real identities; identify author/tool and assumptions.

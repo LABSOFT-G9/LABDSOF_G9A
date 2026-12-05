@@ -39,7 +39,7 @@ Avoid using the final test cases to tune the system, changing targets after seei
 
 ## Ready / Done
 
-US-15-01 prepared the [synthetic dataset, annotation guide and evaluation protocol](../../../services/ai-triage/evaluation/README.md). Review the vocabulary, labels, split and targets before freezing the dataset. Final execution requires the US-03/14 increment and verified provider access; record the exact dataset/model/prompt versions used.
+US-15-01 prepared the [synthetic dataset, annotation guide and evaluation protocol](../../../services/ai-triage/evaluation/README.md). Formal execution in [US-15-02](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/111) requires a fresh, private held-out split prepared independently after the rules, prompt and thresholds are frozen. Review its labels before running. Final execution requires the US-03/14 increment and verified provider access. Record the exact dataset, model and prompt versions used.
 
 - [ ] Ready: estimate recorded, blocking decisions resolved and [DoR](../../governance/definition-of-ready.md) reviewed by the team.
 - [ ] Done: acceptance criteria met, report reviewed, PR and results.
