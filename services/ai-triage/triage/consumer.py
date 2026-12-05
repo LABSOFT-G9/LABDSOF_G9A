@@ -1,6 +1,6 @@
 """Separate RabbitMQ process for triage requests."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 import json
 import logging
@@ -14,6 +14,7 @@ import pika
 from pika.adapters.thread_safe_connection import Channel, Connection
 from pika.exceptions import AMQPError
 
+from triage.classification import with_provider
 from triage.events import (
     CONTENT_TYPE,
     EXCHANGE,
@@ -23,6 +24,7 @@ from triage.events import (
     read_request,
     suggestion_event,
 )
+from triage.gemini import configured_provider
 from triage.model import TriageRequest, TriageSuggestion
 from triage.rules import classify_with_rules
 
@@ -106,7 +108,7 @@ def rules_only(request: TriageRequest) -> TriageSuggestion | None:
     return classify_with_rules(request.text)
 
 
-def run_worker(parameters: pika.URLParameters, classify: Classifier, stop: Event) -> None:
+def run_worker(parameters: pika.ConnectionParameters | pika.URLParameters, classify: Classifier, stop: Event) -> None:
     restart = Event()
     with Connection(parameters) as connection:
         inbox = connection.channel()
@@ -131,12 +133,19 @@ def run_worker(parameters: pika.URLParameters, classify: Classifier, stop: Event
         raise RuntimeError("Triage broker connection interrupted")
 
 
+def broker_parameters(environment: Mapping[str, str]) -> pika.ConnectionParameters | pika.URLParameters:
+    if url := environment.get("BMC_AMQP_URL"):
+        return pika.URLParameters(url)
+    if password := environment.get("BMC_AMQP_PASSWORD"):
+        return pika.ConnectionParameters(
+            host="rabbitmq", credentials=pika.PlainCredentials("ai-triage", password),
+        )
+    raise SystemExit("Set BMC_AMQP_URL or BMC_AMQP_PASSWORD to run the triage consumer.")
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
     logging.getLogger("pika").setLevel(logging.ERROR)
-    url = os.environ.get("BMC_AMQP_URL")
-    if not url:
-        raise SystemExit("Set BMC_AMQP_URL to run the triage consumer.")
     stop = Event()
 
     def stop_worker(_signal, _frame):
@@ -145,7 +154,8 @@ def main() -> None:
     signal.signal(signal.SIGINT, stop_worker)
     signal.signal(signal.SIGTERM, stop_worker)
     try:
-        run_worker(pika.URLParameters(url), rules_only, stop)
+        provider = configured_provider(os.environ)
+        run_worker(broker_parameters(os.environ), rules_only if provider is None else with_provider(provider), stop)
     except (AMQPError, TimeoutError, ValueError, RuntimeError) as error:
         _LOGGER.error("Triage worker stopped kind=%s", type(error).__name__)
         raise SystemExit(1) from None

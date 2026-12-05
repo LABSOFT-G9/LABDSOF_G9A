@@ -1,0 +1,3 @@
+infra/keycloak/entrypoint.sh text eol=lf
+infra/rabbitmq/entrypoint.sh text eol=lf
+local/mysql/init.sh text eol=lf

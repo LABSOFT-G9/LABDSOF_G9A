@@ -102,6 +102,9 @@ services:
   ai-triage:
     build: services/ai-triage
 
+  ai-triage-worker:
+    build: services/ai-triage
+
   rabbitmq:
     build: infra/rabbitmq
 
