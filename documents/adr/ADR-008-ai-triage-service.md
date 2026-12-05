@@ -88,7 +88,6 @@ Review the working provider configuration in DEC-05/AI-01, after the evaluation,
 ## Still open
 
 - Expose the proposed worker metrics and add a worker readiness check. The current worker records provider attempt latency and outcome in structured logs. The Flask health endpoint reports the web process only.
-- Generate and use Python Protobuf types for the worker's event payloads in the [#78](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/78) follow-up.
 
 ## Record
 

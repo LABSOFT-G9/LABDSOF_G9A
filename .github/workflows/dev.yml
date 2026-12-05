@@ -149,8 +149,9 @@ jobs:
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          # Issue, Dispatch and Notification build from the repository root
-          # (`context` in services.json), for the messaging starter in platform/.
+          # Issue, Dispatch, Notification and ai-triage build from the repository
+          # root (`context` in services.json), for the messaging starter in
+          # platform/ and the event contracts in contracts/proto.
           context: ${{ matrix.service.context || matrix.service.dir }}
           file: ${{ matrix.service.dir }}/Dockerfile
           platforms: linux/amd64
