@@ -35,7 +35,7 @@ public final class TriageSuggestions {
 
     public static RecordTriageSuggestionCommand parse(CloudEvent event) {
         List<FieldViolation> violations = new ArrayList<>();
-        Optional<UUID> eventId = uuid(event.id(), "id", violations);
+        Optional<UUID> eventId = EventIds.uuid(event.id(), "id", violations);
         if (!CORRELATION_ID.matcher(event.correlationId()).matches()) {
             violations.add(new FieldViolation("correlationid", "invalid_format"));
         }
@@ -51,7 +51,7 @@ public final class TriageSuggestions {
         if (!read.has("issueId")) {
             violations.add(new FieldViolation("data.issueId", "required"));
         } else if (read.read("issueId")) {
-            issueId = uuid(message.getIssueId(), "data.issueId", violations);
+            issueId = EventIds.uuid(message.getIssueId(), "data.issueId", violations);
         }
         if (!read.has("issueVersion")) {
             violations.add(new FieldViolation("data.issueVersion", "required"));
@@ -77,19 +77,5 @@ public final class TriageSuggestions {
     /** A plain proto3 string, or {@code null} when the JSON left it out. */
     private static String text(ProtoPayloads.Read<TriageSuggested> read, String field, String value) {
         return read.has(field) ? value : null;
-    }
-
-    private static Optional<UUID> uuid(String raw, String path, List<FieldViolation> violations) {
-        try {
-            UUID parsed = UUID.fromString(raw);
-            // UUID.fromString accepts short groups ("1-2-3-4-5"); only the canonical form is an ID.
-            if (parsed.toString().equals(raw.toLowerCase())) {
-                return Optional.of(parsed);
-            }
-        } catch (IllegalArgumentException invalid) {
-            // reported below
-        }
-        violations.add(new FieldViolation(path, "invalid_format"));
-        return Optional.empty();
     }
 }
