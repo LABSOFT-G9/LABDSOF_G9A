@@ -264,8 +264,8 @@ export type HistoryActor = z.infer<typeof HistoryActorSchema>;
 /**
  * Entry types the client explains. The first three exist in the service (#140), `critical_alert_raised` comes with
  * US-14-02 (#96), `summary_published` with US-04-01 (#147), and the Dispatch ones with US-07-03 (#109): one entry per
- * Dispatch event, with `applied: false` when it came late. `resolved` and `cancelled` are ASSUMPTION names for
- * US-09-02 (#106). Any other type is still shown, as a generic update, so a new type never breaks the page.
+ * Dispatch event, with `applied: false` when it came late. `issue_resolved`, `issue_cancelled` and `issue_reopened`
+ * come with US-09-02 (#106). Any other type is still shown, as a generic update, so a new type never breaks the page.
  */
 export const KNOWN_HISTORY_TYPES = [
   "report_received",
@@ -286,8 +286,9 @@ export const KNOWN_HISTORY_TYPES = [
   "rework_requested",
   "intervention_cancellation_pending",
   "intervention_cancelled",
-  "resolved",
-  "cancelled",
+  "issue_resolved",
+  "issue_cancelled",
+  "issue_reopened",
 ] as const;
 export type KnownHistoryType = (typeof KNOWN_HISTORY_TYPES)[number];
 
@@ -311,7 +312,8 @@ export const HistoryEntrySchema = z.object({
   applied: z.boolean().nullish(),
   /**
    * `critical_alert_raised`: the matched rule's code (agreed on #96), worded by the client. Dispatch entries: the
-   * decision, the reason code or the booking state. Administrators only.
+   * decision, the reason code or the booking state. `issue_resolved`: the resolution kind; `issue_reopened`: the
+   * reason code (US-09-02). Administrators only.
    */
   code: z.string().nullish(),
   /** `booking_confirmed` and `booking_confirmed_manually`: the booked window. */
@@ -359,6 +361,53 @@ export const TriageResultSchema = z.object({
   decisionSource: z.literal("human"),
 });
 export type TriageResult = z.infer<typeof TriageResultSchema>;
+
+/*
+ * Closing, cancelling and reopening (US-09-02, #106, as built in #182): `POST /issues/{id}/closure`, `/cancellation`
+ * and `/reopening`. Administrators of the building only, with `If-Match` and an `Idempotency-Key`. A `409` is
+ * `VERSION_CONFLICT`, `INVALID_TRANSITION` (for example, validating before the completion report reached the issue) or
+ * `INTERVENTION_ENDING` (reopening while an earlier intervention has not ended yet).
+ */
+
+/** `validated`: the reported work was checked, from `awaiting_validation` only. `manual`: justified, from any open state. */
+export const ResolutionKindSchema = z.enum(["validated", "manual"]);
+export type ResolutionKind = z.infer<typeof ResolutionKindSchema>;
+
+/** Why a resolved issue is reopened. */
+export const ReopenReasonSchema = z.enum(["problem_returned", "work_incomplete", "closed_by_mistake", "other"]);
+export type ReopenReason = z.infer<typeof ReopenReasonSchema>;
+
+export const CLOSURE_REASON_MAX = 500;
+
+/** What the service would refuse in a closure reason (1-500 characters, trimmed), or `null`. Internal text. */
+export function closureReasonViolation(raw: string | null | undefined, required: boolean): string | null {
+  const reason = raw?.trim() ?? "";
+  if (reason === "") return required ? "required" : null;
+  if (codePointLength(reason) > CLOSURE_REASON_MAX) return "too_long";
+  return hasForbiddenCharacter(reason) ? "invalid_characters" : null;
+}
+
+/** Body of `POST /issues/{id}/closure`. The reason is optional for `validated` and required for `manual`. */
+export interface ClosureRequest {
+  readonly kind: ResolutionKind;
+  readonly reason?: string;
+}
+
+/** Body of `POST /issues/{id}/reopening`: both are required. */
+export interface ReopeningRequest {
+  readonly reasonCode: ReopenReason;
+  readonly reason: string;
+}
+
+/** `200` of the three: `kind` on a closure, `reasonCode` on a reopening, `null` otherwise. */
+export const ClosureResultSchema = z.object({
+  issueId: z.string(),
+  state: IssueStateSchema,
+  version: z.number().int(),
+  kind: ResolutionKindSchema.nullable(),
+  reasonCode: ReopenReasonSchema.nullable(),
+});
+export type ClosureResult = z.infer<typeof ClosureResultSchema>;
 
 /*
  * Reports (US-01-01, implemented: services/issue README "API"). Paths under /api/issue.

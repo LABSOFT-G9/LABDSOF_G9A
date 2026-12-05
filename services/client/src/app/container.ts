@@ -5,6 +5,7 @@ import { httpIssueApi } from "@/adapters/http/issue-api";
 import { httpNotificationApi } from "@/adapters/http/notification-api";
 import { createMockIdentity, mockAuthSession } from "@/adapters/mock/auth-session";
 import { type IssueLookup, mockDispatchApi } from "@/adapters/mock/dispatch-api";
+import { createMockEvents } from "@/adapters/mock/events";
 import { mockIssueApi } from "@/adapters/mock/issue-api";
 import { mockNotificationApi } from "@/adapters/mock/notification-api";
 import { createMockRuntime } from "@/adapters/mock/runtime";
@@ -41,6 +42,7 @@ export function createContainer(
   const runtime = createMockRuntime({ latencyMs: config.mockLatencyMs, allowFailures: config.dev });
   const identity = createMockIdentity();
   const mockAuth = mockAuthSession(identity, runtime);
+  const events = createMockEvents();
 
   const authIsMocked = modeOf("auth") === "mock";
   const auth = authIsMocked
@@ -49,7 +51,7 @@ export function createContainer(
 
   const issues =
     overrides.issues ??
-    (modeOf("issues") === "mock" ? mockIssueApi(identity, runtime, clock, authIsMocked) : httpIssueApi(http));
+    (modeOf("issues") === "mock" ? mockIssueApi(identity, runtime, clock, authIsMocked, events) : httpIssueApi(http));
   // The mock Dispatch learns issues from the Issue port, in place of Issue's events: one triaged on screen can then be
   // dispatched. A 404 is an issue it does not know.
   const lookupIssue: IssueLookup = async (issueId) => {
@@ -73,7 +75,7 @@ export function createContainer(
     issues,
     dispatch:
       modeOf("dispatch") === "mock"
-        ? mockDispatchApi(identity, runtime, clock, authIsMocked, lookupIssue)
+        ? mockDispatchApi(identity, runtime, clock, authIsMocked, lookupIssue, events)
         : httpDispatchApi(http),
     notifications:
       modeOf("notifications") === "mock"

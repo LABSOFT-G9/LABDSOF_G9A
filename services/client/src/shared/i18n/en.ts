@@ -217,8 +217,9 @@ export const en = {
       rework_requested: "Work to be redone",
       intervention_cancellation_pending: "Cancellation in progress",
       intervention_cancelled: "Request cancelled",
-      resolved: "Resolved",
-      cancelled: "Cancelled",
+      issue_resolved: "Issue resolved",
+      issue_cancelled: "Issue cancelled",
+      issue_reopened: "Issue reopened",
       other: "Update",
     },
     suggestedBy: {
@@ -699,7 +700,7 @@ export const en = {
         "The contractor reported the work as done. Check it: if something still needs doing, send it back with a reason.",
       closed: "The intervention is closed.",
     } as Record<string, string>,
-    closureLater: "Validating the work and closing the issue are not available on this page yet.",
+    closureHint: "To accept the work, validate it under Closure. Reporting it does not close the issue.",
     history: "Completion reports",
     reportTitle: (n: number) => `Report ${n}`,
     byContractor: "Reported by the contractor",
@@ -769,6 +770,106 @@ export const en = {
       conflictBody: "Someone changed it before you. Nothing was sent. Reload to see it as it is now.",
       notAllowedTitle: "Not possible now",
       notAllowed: (state: string) => `It is now “${state}”. Nothing was sent.`,
+    },
+  },
+  closure: {
+    title: "Closure",
+    openHint:
+      "Close the issue once it is solved, or cancel it when it needs no work. An active request to a contractor ends with it, and so does its booking.",
+    resolvedHint: "This issue is resolved. If the problem is back or was not solved, reopen it: it returns to triage.",
+    cancelledHint: "This issue was cancelled, and that is final. If there is a fault, make a new report.",
+    kinds: {
+      validated: "Validated after the completion report",
+      manual: "Closed manually",
+    } as Record<string, string>,
+    reopenReasons: {
+      problem_returned: "The problem came back",
+      work_incomplete: "The work was not finished",
+      closed_by_mistake: "It was closed by mistake",
+      other: "Another reason",
+    } as Record<string, string>,
+    // One entry per action: its button, its form and what is announced once it is done.
+    actions: {
+      validate: {
+        open: "Validate and close",
+        title: "Validate the work and close the issue",
+        intro: "Confirm that the reported work solves the problem. The issue is resolved and the intervention closed.",
+        submit: "Validate and close",
+        submitting: "Closing…",
+        done: "Work validated. The issue is resolved.",
+      },
+      manual: {
+        open: "Close manually",
+        title: "Close the issue manually",
+        intro:
+          "No completion report is needed. An active request is cancelled with its booking; work already reported as done is kept.",
+        submit: "Close the issue",
+        submitting: "Closing…",
+        done: "The issue is resolved.",
+      },
+      cancel: {
+        open: "Cancel the issue",
+        title: "Cancel the issue",
+        intro:
+          "For an issue that needs no work, such as a duplicate. This is final: a cancelled issue cannot be reopened. An active request is cancelled with its booking.",
+        submit: "Cancel the issue for good",
+        submitting: "Cancelling…",
+        done: "The issue is cancelled.",
+      },
+      reopen: {
+        open: "Reopen the issue",
+        title: "Reopen the issue",
+        intro:
+          "The issue returns to triage with its history. Earlier interventions stay ended, so more work needs a new request.",
+        submit: "Reopen the issue",
+        submitting: "Reopening…",
+        done: "The issue is back in triage.",
+      },
+    },
+    back: "Back",
+    reopenReasonLabel: "Why it is reopened",
+    chooseReopenReason: "Choose why",
+    reasonLabel: "Reason",
+    optionalReasonLabel: "Reason (optional)",
+    reasonHint: "Up to 500 characters. Visible to the building's administrators only.",
+    reasonCount: (count: number, max: number) => `${count} of ${max} characters`,
+    reportOnItsWayTitle: "The completion report is on its way",
+    reportOnItsWay:
+      "The work was reported as done, but the report has not reached this issue yet. You can validate it once it does.",
+    updateOnItsWayTitle: "An update is on its way",
+    updateOnItsWay:
+      "The work is no longer reported as done, but this issue is not up to date yet, so it cannot be validated.",
+    dispatchUnknownTitle: "The work's status could not be loaded",
+    dispatchUnknown:
+      "The work can be validated once its status is known, so that work sent back in the meantime is not closed by mistake.",
+    lastUpdate: (when: string) => `Last update of this issue: ${when}`,
+    checkAgain: "Check again",
+    endingTitle: "The intervention has not ended yet",
+    ending: (state: string) =>
+      `Its status is “${state}”. The issue can be reopened once the intervention and its booking are cancelled.`,
+    endingCancelled: (state: string) =>
+      `Its status is “${state}”. It ends once the intervention and its booking are cancelled.`,
+    errors: {
+      summary: "Nothing was changed. Check the highlighted fields.",
+      reasonCode: {
+        required: "Choose why it is reopened.",
+        invalid: "This reason is not known. Choose one from the list.",
+      } as Record<string, string>,
+      reason: {
+        required: "Give a reason.",
+        too_long: "Use at most 500 characters.",
+        invalid_characters: "Remove control characters from the reason.",
+      } as Record<string, string>,
+      unknown: "This value was not accepted.",
+      conflictBody: "Another change was saved first, so nothing was done. Reload to see it; what you wrote stays here.",
+      changedMeanwhileBody:
+        "Continuing now would be refused, so nothing is overwritten. Reload to see the change; what you wrote stays here.",
+      notAllowedTitle: "Not possible now",
+      notAllowed: (state: string) => `This issue is now “${state}”. Nothing was changed.`,
+      notReportedYet: (state: string) =>
+        `The completion report has not reached this issue, which is now “${state}”. Nothing was changed.`,
+      endingTitle: "Wait for the intervention to end",
+      ending: "An earlier intervention has not ended yet. Nothing was changed. Try again once it has ended.",
     },
   },
   notifications: {

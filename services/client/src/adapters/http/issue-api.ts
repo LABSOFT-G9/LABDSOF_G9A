@@ -1,6 +1,7 @@
 import type { HttpClient } from "@/adapters/http/client";
 import {
   AreaListSchema,
+  ClosureResultSchema,
   HistorySchema,
   IssuePageSchema,
   ImpactSchema,
@@ -48,6 +49,27 @@ export function httpIssueApi(http: HttpClient): IssueApi {
       http.request("POST", `${PREFIX}/issues/${segment(issueId)}/publication`, {
         schema: PublicationResultSchema,
         body: publication,
+        ifMatch: version,
+        idempotencyKey,
+      }),
+    closeIssue: (issueId, version, closure, idempotencyKey) =>
+      http.request("POST", `${PREFIX}/issues/${segment(issueId)}/closure`, {
+        schema: ClosureResultSchema,
+        body: closure,
+        ifMatch: version,
+        idempotencyKey,
+      }),
+    cancelIssue: (issueId, version, reason, idempotencyKey) =>
+      http.request("POST", `${PREFIX}/issues/${segment(issueId)}/cancellation`, {
+        schema: ClosureResultSchema,
+        body: { reason },
+        ifMatch: version,
+        idempotencyKey,
+      }),
+    reopenIssue: (issueId, version, reopening, idempotencyKey) =>
+      http.request("POST", `${PREFIX}/issues/${segment(issueId)}/reopening`, {
+        schema: ClosureResultSchema,
+        body: reopening,
         ifMatch: version,
         idempotencyKey,
       }),
