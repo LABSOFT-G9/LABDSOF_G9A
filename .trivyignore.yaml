@@ -4,18 +4,6 @@
 # `paths` would hide the finding in every image, so always give the path.
 # Review every addition (DevOps approval).
 vulnerabilities:
-  # Found by the local Trivy run for EN-02-04 on 2026-11-24; accepted by DevOps
-  # on PR #139 (2026-11-25). The jar cannot be swapped without breaking
-  # Keycloak's build index.
-  - id: CVE-2026-102554
-    paths:
-      - "opt/keycloak/lib/lib/main/com.google.guava.guava-33.6.0-jre.jar"
-    statement: >-
-      Guava 33.6.0 bundled in stock Keycloak 26.8.2 (infra/keycloak); no fixed
-      Keycloak release yet. Denial of service on deserialising untrusted data,
-      not a data leak. Remove when Keycloak ships Guava 33.7.2 or later.
-    expired_at: 2026-12-22
-
   # Found by dev.yml on 2026-12-01 (run 46600455998, Publish (keycloak)).
   # OS packages have no file path, so these are limited by `purls` to the exact
   # sqlite-libs build in the stock Keycloak image. A fixed build is not ignored.
