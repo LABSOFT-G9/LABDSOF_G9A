@@ -5,6 +5,10 @@ from datetime import UTC, datetime
 import json
 from uuid import UUID
 
+from google.protobuf import json_format
+
+from bmc.aitriage.v1.triage_suggested_pb2 import TriageSuggested
+from bmc.issue.v1.triage_requested_pb2 import TriageRequested
 from triage.model import TriageRequest, TriageSuggestion
 
 
@@ -27,7 +31,12 @@ class TriageDelivery:
 
 
 def read_request(routing_key: str, body: bytes) -> TriageDelivery:
-    """Read the v1 envelope and proto3 JSON fields used by Issue's outbox."""
+    """Read the v1 envelope, and its data with the type generated from the contract.
+
+    The data is proto3 JSON, so an integer may also arrive as `"1"` or `1.0`.
+    Fields this version does not know are ignored. A missing field takes its
+    proto3 default, which `TriageRequest` refuses.
+    """
     if routing_key != REQUEST_ROUTING_KEY or len(body) > _MAX_REQUEST_BYTES:
         raise InvalidEvent("Unexpected triage routing key or message size")
     try:
@@ -40,16 +49,16 @@ def read_request(routing_key: str, body: bytes) -> TriageDelivery:
             or envelope["schemaversion"] != 1
         ):
             raise InvalidEvent("Unsupported triage event envelope")
-        data = envelope["data"]
+        data = json_format.ParseDict(envelope["data"], TriageRequested(), ignore_unknown_fields=True)
         request = TriageRequest(
             event_id=UUID(envelope["id"]),
-            issue_id=UUID(data["issueId"]),
-            issue_version=data["issueVersion"],
+            issue_id=UUID(data.issue_id),
+            issue_version=data.issue_version,
             correlation_id=envelope["correlationid"],
-            area_kind=data["areaKind"],
-            text=data["text"],
+            area_kind=data.area_kind,
+            text=data.text,
         )
-        building_id = UUID(data["buildingId"])
+        building_id = UUID(data.building_id)
         if (
             UUID(envelope["subject"]) != request.issue_id
             or UUID(envelope["buildingid"]) != building_id
@@ -59,7 +68,7 @@ def read_request(routing_key: str, body: bytes) -> TriageDelivery:
             raise InvalidEvent("Triage event metadata disagrees with its data")
     except InvalidEvent:
         raise
-    except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
+    except (AttributeError, KeyError, TypeError, ValueError, RecursionError, json_format.ParseError):
         raise InvalidEvent("Malformed triage request") from None
     return TriageDelivery(request, building_id)
 
@@ -67,27 +76,27 @@ def read_request(routing_key: str, body: bytes) -> TriageDelivery:
 def suggestion_event(
     delivery: TriageDelivery, suggestion: TriageSuggestion, *, occurred_at: datetime,
 ) -> dict[str, object]:
-    """Build the v1 suggestion, omitting absent optional fields."""
+    """Build the v1 suggestion with the generated type, omitting absent optional fields."""
     if occurred_at.utcoffset() is None:
         raise ValueError("Expected a timestamp with a time zone")
     request = delivery.request
-    data = {
-        "issueId": str(request.issue_id),
-        "issueVersion": request.issue_version,
-        "category": suggestion.category,
-        "urgency": suggestion.urgency,
-        "rationale": suggestion.rationale,
-        "needsReview": suggestion.needs_review,
-        "origin": suggestion.origin,
-    }
     optional = {
-        "rulesVersion": suggestion.rules_version,
-        "failureCode": suggestion.failure_code,
-        "modelVersion": suggestion.model_version,
-        "promptVersion": suggestion.prompt_version,
-        "outputSchemaVersion": suggestion.output_schema_version,
+        "rules_version": suggestion.rules_version,
+        "failure_code": suggestion.failure_code,
+        "model_version": suggestion.model_version,
+        "prompt_version": suggestion.prompt_version,
+        "output_schema_version": suggestion.output_schema_version,
     }
-    data.update({key: value for key, value in optional.items() if value is not None})
+    data = TriageSuggested(
+        issue_id=str(request.issue_id),
+        issue_version=request.issue_version,
+        category=suggestion.category,
+        urgency=suggestion.urgency,
+        rationale=suggestion.rationale,
+        needs_review=suggestion.needs_review,
+        origin=suggestion.origin,
+        **{name: value for name, value in optional.items() if value is not None},
+    )
     return {
         "specversion": "1.0",
         "id": str(request.suggestion_event_id),
@@ -100,5 +109,6 @@ def suggestion_event(
         "aggregateversion": request.issue_version,
         "buildingid": str(delivery.building_id),
         "correlationid": request.correlation_id,
-        "data": data,
+        # Prints `needsReview: false`; an unset `optional` field stays out.
+        "data": json_format.MessageToDict(data, always_print_fields_with_no_presence=True),
     }

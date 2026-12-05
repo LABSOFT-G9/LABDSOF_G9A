@@ -100,10 +100,15 @@ services:
       mysql: { condition: service_healthy }
 
   ai-triage:
-    build: services/ai-triage
+    # From the repository root, for the event contracts (contracts/proto).
+    build:
+      context: .
+      dockerfile: services/ai-triage/Dockerfile
 
   ai-triage-worker:
-    build: services/ai-triage
+    build:
+      context: .
+      dockerfile: services/ai-triage/Dockerfile
 
   rabbitmq:
     build: infra/rabbitmq

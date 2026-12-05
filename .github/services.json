@@ -3,7 +3,7 @@
   { "name": "issue",        "dir": "services/issue",        "language": "maven", "context": ".", "also": ["platform/", "infra/rabbitmq/", "contracts/proto/"] },
   { "name": "dispatch",     "dir": "services/dispatch",     "language": "maven", "context": ".", "also": ["platform/", "infra/rabbitmq/"] },
   { "name": "calendar-sim", "dir": "services/calendar-sim", "language": "maven" },
-  { "name": "ai-triage",    "dir": "services/ai-triage",    "language": "python" },
+  { "name": "ai-triage",    "dir": "services/ai-triage",    "language": "python", "context": ".", "also": ["contracts/proto/"] },
   { "name": "client",       "dir": "services/client",       "language": "node" },
   { "name": "keycloak",     "dir": "infra/keycloak",        "language": "image" },
   { "name": "rabbitmq",     "dir": "infra/rabbitmq",        "language": "image" }
