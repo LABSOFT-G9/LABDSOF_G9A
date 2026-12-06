@@ -60,9 +60,9 @@ class ReportSubmissionIT extends IntegrationTestSupport {
                         "aggregateId", rs.getString(4), "payload", rs.getString(5)))
                 .list();
         assertThat(rows).extracting(r -> r.get("type")).containsExactly("ReportSubmitted", "TriageRequested");
-        // The author's receipt (US-10-03) names the report by ID only.
+        // The author's receipt and the administrator's issue.reported (US-10-03) name the report by ID only.
         assertThat(jdbc.sql("SELECT payload FROM outbox WHERE event_type = 'NotificationRequested'")
-                .query(String.class).single()).doesNotContain(TEXT);
+                .query(String.class).list()).hasSize(2).allSatisfy(payload -> assertThat(payload).doesNotContain(TEXT));
         assertThat(rows).extracting(r -> r.get("routingKey"))
                 .containsExactly("issue.ReportSubmitted", "issue.TriageRequested");
         assertThat(rows).allSatisfy(r -> {
