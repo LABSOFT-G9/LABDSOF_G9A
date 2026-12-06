@@ -184,10 +184,11 @@ class UseCaseConfig {
             IssueProjectionRepository issues,
             InterventionRepository interventions,
             BookingRepository bookings,
+            ContractorCatalogue catalogue,
             EventOutbox outbox,
             IdGenerator ids,
             Clock clock) {
-        return new IssueClosureService(transactions, issues, interventions, bookings, outbox, ids, clock);
+        return new IssueClosureService(transactions, issues, interventions, bookings, catalogue, outbox, ids, clock);
     }
 
     @Bean

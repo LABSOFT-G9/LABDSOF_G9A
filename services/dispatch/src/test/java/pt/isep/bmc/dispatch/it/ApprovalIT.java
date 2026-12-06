@@ -41,7 +41,7 @@ class ApprovalIT extends IntegrationTestSupport {
         assertThat(response.json()).isEqualTo(Map.of("interventionId", interventionId, "state", "sent",
                 "version", 2, "approvedProposalVersion", 1));
 
-        Map<String, Object> event = outboxEvents().getFirst();
+        Map<String, Object> event = event("InterventionApproved");
         assertThat(event).containsEntry("specversion", "1.0").containsEntry("type", "InterventionApproved")
                 .containsEntry("source", "dispatch").containsEntry("subject", interventionId)
                 .containsEntry("aggregateversion", 2).containsEntry("buildingid", BUILDING_A);
@@ -52,8 +52,23 @@ class ApprovalIT extends IntegrationTestSupport {
         data.put("approvedProposalVersion", 1);
         data.put("interventionState", "sent");
         assertThat(event.get("data")).isEqualTo(data);
-        assertThat(jdbc.sql("SELECT CONCAT(routing_key, '|', status, '|', aggregate_id) FROM outbox")
-                .query(String.class).single()).isEqualTo("dispatch.InterventionApproved|pending|" + interventionId);
+        assertThat(jdbc.sql("SELECT CONCAT(routing_key, '|', status, '|', aggregate_id) FROM outbox ORDER BY routing_key")
+                .query(String.class).list()).containsExactly(
+                        "dispatch.InterventionApproved|pending|" + interventionId,
+                        "dispatch.NotificationRequested|pending|" + interventionId);
+        // US-10-03: the contractor's notification, in the same transaction, by intervention ID and area only.
+        Map<String, Object> notification = event("NotificationRequested");
+        assertThat(notification).containsEntry("source", "dispatch").containsEntry("subject", interventionId)
+                .containsEntry("aggregateversion", 2).containsEntry("buildingid", BUILDING_A);
+        Map<String, Object> requested = Api.map(notification.get("data"));
+        assertThat(requested).containsOnlyKeys("notificationId", "sourceEventId", "recipientUserIds", "templateKey",
+                "params", "priority");
+        assertThat(requested).containsEntry("templateKey", "contractor.request_sent")
+                .containsEntry("recipientUserIds", List.of(CONTRACTOR))
+                .containsEntry("sourceEventId", event.get("id"))
+                .containsEntry("priority", "normal");
+        assertThat(Api.map(requested.get("params"))).containsOnlyKeys("interventionId", "areaLabel")
+                .containsEntry("interventionId", interventionId);
         assertThat(outboxEvents().toString()).as("no free text in events").doesNotContain(SCOPE, TERMS);
 
         var reloaded = api.get("/interventions/" + interventionId, tokens.token(ADMIN_A));
@@ -72,7 +87,7 @@ class ApprovalIT extends IntegrationTestSupport {
 
         assertThat(again.status()).isEqualTo(200);
         assertThat(again.json()).isEqualTo(first.json());
-        assertThat(count("outbox")).isEqualTo(1);
+        assertThat(count("outbox")).as("InterventionApproved and the contractor's notification, once").isEqualTo(2);
         assertThat(approve(ADMIN_A, interventionId, 1, key, 2).status()).as("same key, other body").isEqualTo(422);
         assertThat(approve(ADMIN_A, interventionId, 2, 1).json()).as("a second approval")
                 .containsEntry("code", "INVALID_TRANSITION").containsEntry("currentState", "sent");
@@ -99,7 +114,7 @@ class ApprovalIT extends IntegrationTestSupport {
         List<Api.Response> responses = List.of(first.get(), second.get());
 
         assertThat(responses).extracting(Api.Response::status).containsExactlyInAnyOrder(200, 409);
-        assertThat(count("outbox")).as("one request sent").isEqualTo(1);
+        assertThat(count("outbox")).as("one request sent, and its notification").isEqualTo(2);
     }
 
     @Test

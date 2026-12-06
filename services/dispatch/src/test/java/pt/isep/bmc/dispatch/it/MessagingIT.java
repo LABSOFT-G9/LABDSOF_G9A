@@ -145,6 +145,15 @@ class MessagingIT extends IntegrationTestSupport {
         await().atMost(WAIT).untilAsserted(() -> assertThat(jdbc.sql(
                 "SELECT status FROM outbox WHERE event_type = 'InterventionApproved'").query(String.class).single())
                 .isEqualTo("sent"));
+
+        // US-10-03: the contractor's notification reaches Notification's queue, not Issue's.
+        JsonNode notification = next("notification.inbox");
+        assertThat(notification.get("type").asString()).isEqualTo("NotificationRequested");
+        assertThat(notification.get("source").asString()).isEqualTo("dispatch");
+        assertThat(notification.at("/data/templateKey").asString()).isEqualTo("contractor.request_sent");
+        await().atMost(WAIT).untilAsserted(() -> assertThat(jdbc.sql(
+                "SELECT status FROM outbox WHERE event_type = 'NotificationRequested'").query(String.class).single())
+                .isEqualTo("sent"));
     }
 
     @Test

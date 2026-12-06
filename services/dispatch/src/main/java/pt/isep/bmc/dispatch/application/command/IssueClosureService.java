@@ -6,6 +6,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import pt.isep.bmc.dispatch.application.port.in.ApplyIssueClosureUseCase;
 import pt.isep.bmc.dispatch.application.port.out.BookingRepository;
+import pt.isep.bmc.dispatch.application.port.out.ContractorCatalogue;
 import pt.isep.bmc.dispatch.application.port.out.EventOutbox;
 import pt.isep.bmc.dispatch.application.port.out.IdGenerator;
 import pt.isep.bmc.dispatch.application.port.out.InterventionRepository;
@@ -49,6 +50,7 @@ public final class IssueClosureService implements ApplyIssueClosureUseCase {
     private final BookingRepository bookings;
     private final EventOutbox outbox;
     private final IdGenerator ids;
+    private final ContractorNotificationRequests contractorNotifications;
     private final Clock clock;
 
     public IssueClosureService(
@@ -56,6 +58,7 @@ public final class IssueClosureService implements ApplyIssueClosureUseCase {
             IssueProjectionRepository issues,
             InterventionRepository interventions,
             BookingRepository bookings,
+            ContractorCatalogue catalogue,
             EventOutbox outbox,
             IdGenerator ids,
             Clock clock) {
@@ -65,6 +68,7 @@ public final class IssueClosureService implements ApplyIssueClosureUseCase {
         this.bookings = bookings;
         this.outbox = outbox;
         this.ids = ids;
+        this.contractorNotifications = new ContractorNotificationRequests(catalogue, outbox, ids);
         this.clock = clock;
     }
 
@@ -99,9 +103,10 @@ public final class IssueClosureService implements ApplyIssueClosureUseCase {
             start.map(Booking.CancellationStart::booking).ifPresent(bookings::update);
             switch (next.state()) {
                 case CANCELLATION_PENDING -> append(new InterventionCancellationPending(next.id().value(),
-                        next.version(), next.buildingId(), now, next.issueId(), reason, next.state()), closure);
+                        next.version(), next.buildingId(), now, next.issueId(), reason, next.state()), current,
+                        closure);
                 case CANCELLED -> append(new InterventionCancelled(next.id().value(), next.version(),
-                        next.buildingId(), now, next.issueId(), reason, next.state()), closure);
+                        next.buildingId(), now, next.issueId(), reason, next.state()), current, closure);
                 default -> {
                     // closed: no event.
                 }
@@ -110,7 +115,10 @@ public final class IssueClosureService implements ApplyIssueClosureUseCase {
         });
     }
 
-    private void append(pt.isep.bmc.dispatch.domain.event.DomainEvent event, IssueClosure closure) {
-        outbox.append(new OutboxEvent(ids.newId(), event, closure.correlationId()));
+    private void append(pt.isep.bmc.dispatch.domain.event.DomainEvent event, Intervention before,
+                        IssueClosure closure) {
+        OutboxEvent written = new OutboxEvent(ids.newId(), event, closure.correlationId());
+        outbox.append(written);
+        contractorNotifications.after(written, before, null);
     }
 }
