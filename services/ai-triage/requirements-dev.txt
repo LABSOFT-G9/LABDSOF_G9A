@@ -1,2 +1,4 @@
 -r requirements.txt
 pytest>=8
+# ADR-009 layer contract (.importlinter, tests/test_architecture.py).
+import-linter==2.15
