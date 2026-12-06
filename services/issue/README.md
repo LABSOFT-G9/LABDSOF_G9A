@@ -152,6 +152,7 @@ Paths are service-relative. The edge serves them under `/api/issue` and strips t
     | Event | Template | Told |
     |---|---|---|
     | `ReportSubmitted` | `report.received` | the report's author |
+    | `ReportSubmitted` | `issue.reported` | administrators, except one who filed it on a resident's behalf |
     | `IssueTriaged` | `issue.triaged` | followers |
     | `IssueSummaryPublished` | `issue.summary_published` | residents and followers |
     | `ContractorResponded`, `InterventionDeclined` | `intervention.contractor_responded` (`response` is `accept`, `counterpropose` or `decline`) | administrators |

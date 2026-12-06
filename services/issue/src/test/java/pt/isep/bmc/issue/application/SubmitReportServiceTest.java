@@ -94,6 +94,30 @@ class SubmitReportServiceTest {
         assertThat(ports.keys).hasSize(1);
     }
 
+    @Test
+    void theBuildingsAdministratorsAreToldOfTheNewIssueWithItsArea() {
+        UserId admin = new UserId("admin-a");
+        UserId otherBuildingsAdmin = new UserId("admin-b");
+        ports.memberships.add(new Membership(new MembershipId(UUID.randomUUID()), admin, A,
+                MembershipRole.ADMINISTRATOR, MembershipStatus.ACTIVE, NOW.minusSeconds(3600), null, 1));
+        ports.memberships.add(new Membership(new MembershipId(UUID.randomUUID()), otherBuildingsAdmin, B,
+                MembershipRole.ADMINISTRATOR, MembershipStatus.ACTIVE, NOW.minusSeconds(3600), null, 1));
+
+        ReportReceipt receipt = service.submit(command("k1", GARAGE_A, TEXT));
+
+        assertThat(ports.outbox).extracting(e -> e.event().type())
+                .containsExactly("ReportSubmitted", "NotificationRequested", "NotificationRequested", "TriageRequested");
+        assertThat(ports.notificationRequests()).extracting(r -> r.templateKey())
+                .containsExactly("report.received", "issue.reported");
+        assertThat(ports.notificationRequests().get(1)).satisfies(request -> {
+            assertThat(request.recipients()).containsExactly(admin);
+            assertThat(request.params()).containsOnly(entry("issueId", receipt.issueId().toString()),
+                    entry("areaLabel", "Garage"));
+            assertThat(request.params().values()).doesNotContain(TEXT);
+            assertThat(request.sourceEventId()).isEqualTo(ports.outbox.get(0).eventId().toString());
+        });
+    }
+
     static final String DANGER = "There is smoke in the garage and a smell of gas.";
 
     @Test

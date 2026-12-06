@@ -68,6 +68,7 @@ public final class BookingService implements BookingUseCases {
     private final IdempotencyStore idempotency;
     private final IdempotentExecutor idempotent;
     private final IdGenerator ids;
+    private final ContractorNotificationRequests contractorNotifications;
     private final Clock clock;
 
     public BookingService(
@@ -91,6 +92,7 @@ public final class BookingService implements BookingUseCases {
         this.idempotency = idempotency;
         this.idempotent = new IdempotentExecutor(transactions, idempotency);
         this.ids = ids;
+        this.contractorNotifications = new ContractorNotificationRequests(catalogue, outbox, ids);
         this.clock = clock;
     }
 
@@ -170,7 +172,9 @@ public final class BookingService implements BookingUseCases {
                             next.issueId(), request.reason(), next.state())
                     : new InterventionCancelled(next.id().value(), next.version(), next.buildingId(), now,
                             next.issueId(), request.reason(), next.state());
-            append(event, command.correlationId());
+            OutboxEvent written = new OutboxEvent(ids.newId(), event, command.correlationId());
+            outbox.append(written);
+            contractorNotifications.after(written, locked.intervention(), null);
             return result(next, outcome.booking().or(locked::latest), false);
         }, record -> replay(command.actor(), command.interventionId(), record));
     }

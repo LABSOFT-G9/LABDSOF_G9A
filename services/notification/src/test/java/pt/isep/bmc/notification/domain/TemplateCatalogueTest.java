@@ -30,6 +30,15 @@ class TemplateCatalogueTest {
     }
 
     @Test
+    void administratorsAreToldOfANewIssueWithItsAreaAndALinkToIt() {
+        Template reported = TemplateCatalogue.find("issue.reported").orElseThrow();
+        assertThat(reported.required()).containsOnlyKeys("issueId");
+        assertThat(reported.optional()).containsEntry("areaLabel", ParamKind.LABEL).hasSize(1);
+        assertThat(inbox("issue.reported", Map.of("issueId", ISSUE, "areaLabel", "Garage")).link())
+                .contains("/issues/" + ISSUE);
+    }
+
+    @Test
     void everyContractorNotificationOfTheDesignHasATemplate() {
         // Technical design 4.4: Dispatch events that carry a contractorUserId, so Issue can address the contractor.
         assertThat(TemplateCatalogue.all()).extracting(Template::key).contains(

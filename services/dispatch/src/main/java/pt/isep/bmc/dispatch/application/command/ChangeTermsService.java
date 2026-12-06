@@ -53,6 +53,7 @@ public final class ChangeTermsService implements ChangeTermsUseCase {
     private final IdempotencyStore idempotency;
     private final IdempotentExecutor idempotent;
     private final IdGenerator ids;
+    private final ContractorNotificationRequests contractorNotifications;
     private final Clock clock;
 
     public ChangeTermsService(
@@ -73,6 +74,7 @@ public final class ChangeTermsService implements ChangeTermsUseCase {
         this.idempotency = idempotency;
         this.idempotent = new IdempotentExecutor(transactions, idempotency);
         this.ids = ids;
+        this.contractorNotifications = new ContractorNotificationRequests(catalogue, outbox, ids);
         this.clock = clock;
     }
 
@@ -108,8 +110,10 @@ public final class ChangeTermsService implements ChangeTermsUseCase {
         Intervention next = outcome.intervention();
         interventions.update(next);
         interventions.addProposal(outcome.proposal());
-        outbox.append(new OutboxEvent(ids.newId(), event(current, superseded, next, outcome.proposal(), now),
-                command.correlationId()));
+        OutboxEvent written = new OutboxEvent(ids.newId(), event(current, superseded, next, outcome.proposal(), now),
+                command.correlationId());
+        outbox.append(written);
+        contractorNotifications.after(written, current, null);
         return new TermsChanged(next.id(), next.state(), next.version(), outcome.proposal().number(), false);
     }
 

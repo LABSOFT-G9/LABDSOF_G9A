@@ -36,6 +36,7 @@ import pt.isep.bmc.dispatch.domain.booking.BookingAction;
 import pt.isep.bmc.dispatch.domain.booking.BookingId;
 import pt.isep.bmc.dispatch.domain.contractor.Contractor;
 import pt.isep.bmc.dispatch.domain.contractor.ContractorId;
+import pt.isep.bmc.dispatch.domain.event.NotificationRequested;
 import pt.isep.bmc.dispatch.domain.intervention.CompletionReport;
 import pt.isep.bmc.dispatch.domain.intervention.ContractorResponse;
 import pt.isep.bmc.dispatch.domain.intervention.Intervention;
@@ -64,7 +65,10 @@ public final class InMemoryPorts implements TransactionRunner, IssueProjectionRe
     public final Map<InterventionId, Intervention> interventions = new HashMap<>();
     public final List<ProposalVersion> proposals = new ArrayList<>();
     public final List<ContractorResponse> responses = new ArrayList<>();
+    /** The events for Issue. A {@code NotificationRequested} for the contractor goes to {@link #notifications}. */
     public final List<OutboxEvent> outbox = new ArrayList<>();
+    /** The {@code NotificationRequested} rows written (US-10-03), in order; rolled back with the transaction too. */
+    public final List<OutboxEvent> notifications = new ArrayList<>();
     public final Map<BookingId, Booking> bookings = new LinkedHashMap<>();
     public final List<String> calls = new ArrayList<>();
     public final Map<ContractorId, String> calendarRefs = new HashMap<>();
@@ -367,8 +371,14 @@ public final class InMemoryPorts implements TransactionRunner, IssueProjectionRe
 
     @Override
     public void append(OutboxEvent event) {
-        outbox.add(event);
-        journal(() -> outbox.remove(event));
+        List<OutboxEvent> rows = event.event() instanceof NotificationRequested ? notifications : outbox;
+        rows.add(event);
+        journal(() -> rows.remove(event));
+    }
+
+    /** The contractor notifications written so far. */
+    public List<NotificationRequested> notificationRequests() {
+        return notifications.stream().map(e -> (NotificationRequested) e.event()).toList();
     }
 
     // Idempotency keys

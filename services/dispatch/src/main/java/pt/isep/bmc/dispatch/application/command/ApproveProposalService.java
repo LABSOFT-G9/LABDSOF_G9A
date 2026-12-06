@@ -54,6 +54,7 @@ public final class ApproveProposalService implements ApproveProposalUseCase {
     private final IdempotencyStore idempotency;
     private final IdempotentExecutor idempotent;
     private final IdGenerator ids;
+    private final ContractorNotificationRequests contractorNotifications;
     private final Clock clock;
 
     public ApproveProposalService(
@@ -76,6 +77,7 @@ public final class ApproveProposalService implements ApproveProposalUseCase {
         this.idempotency = idempotency;
         this.idempotent = new IdempotentExecutor(transactions, idempotency);
         this.ids = ids;
+        this.contractorNotifications = new ContractorNotificationRequests(catalogue, outbox, ids);
         this.clock = clock;
     }
 
@@ -111,9 +113,11 @@ public final class ApproveProposalService implements ApproveProposalUseCase {
         Intervention approved = outcome.intervention();
         interventions.update(approved);
         interventions.recordApproval(outcome.approvedProposal());
-        outbox.append(new OutboxEvent(ids.newId(), new InterventionApproved(approved.id().value(), approved.version(),
-                approved.buildingId(), now, approved.issueId(), outcome.contractorUserId(),
-                outcome.contractorDisplayName(), proposalVersion, approved.state()), command.correlationId()));
+        OutboxEvent written = new OutboxEvent(ids.newId(), new InterventionApproved(approved.id().value(),
+                approved.version(), approved.buildingId(), now, approved.issueId(), outcome.contractorUserId(),
+                outcome.contractorDisplayName(), proposalVersion, approved.state()), command.correlationId());
+        outbox.append(written);
+        contractorNotifications.after(written, current, issue.areaLabel());
         AgreedBookings.requestIfAgreed(approved, proposal.window(), issue, catalogue, bookings, outbox, ids,
                 command.correlationId(), now);
         return new ProposalApproved(approved.id(), approved.state(), approved.version(), proposalVersion, false);

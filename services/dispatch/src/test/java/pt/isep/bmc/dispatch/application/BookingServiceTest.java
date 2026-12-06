@@ -152,6 +152,12 @@ class BookingServiceTest {
             assertThat(e.reasonCode()).isEqualTo(CancelReason.NO_LONGER_NEEDED);
             assertThat(e.toString()).doesNotContain("residents fixed");
         });
+        // US-10-03: the contractor who had the request is told it was withdrawn, without the note.
+        assertThat(f.ports.notificationRequests().getLast()).satisfies(request -> {
+            assertThat(request.templateKey()).isEqualTo("contractor.request_cancelled");
+            assertThat(request.sourceEventId()).isEqualTo(f.ports.outbox.getLast().eventId().toString());
+            assertThat(request.toString()).doesNotContain("residents fixed");
+        });
         assertThat(f.ports.findActiveForIssue(f.issueId)).isEmpty();
     }
 
@@ -164,6 +170,9 @@ class BookingServiceTest {
 
         assertThat(result.state()).isEqualTo(InterventionState.CANCELLATION_PENDING);
         assertThat(f.ports.outbox.getLast().event()).isInstanceOf(InterventionCancellationPending.class);
+        // US-10-03: the contractor is told the booked visit is off, once, when the cancellation starts.
+        assertThat(f.ports.notificationRequests().getLast().templateKey()).isEqualTo("contractor.booking_cancelled");
+        int told = f.ports.notifications.size();
         calendar.cancels.add(new CalendarReply.Unavailable());
         f.clock.advance(Duration.ofSeconds(1));
         worker.runDue();
@@ -177,6 +186,7 @@ class BookingServiceTest {
         assertThat(calendar.calls).filteredOn(c -> c.startsWith("cancel")).containsOnly("cancel SIM-BK-1");
         assertThat(f.ports.outbox.getLast().event()).isInstanceOfSatisfying(InterventionCancelled.class,
                 e -> assertThat(e.reasonCode()).isEqualTo(CancelReason.RESCHEDULING));
+        assertThat(f.ports.notifications).as("the calendar's cancellation tells nothing new").hasSize(told);
     }
 
     @Test
