@@ -120,6 +120,16 @@ Paths are service-relative. The edge serves them under `/api/dispatch` and strip
   - a terminal or pending intervention does not change, so a repeated event has no effect;
   - only an intervention created before the closure changes: its `projected_issue_version` is older than the event's `aggregateversion`. A closure that arrives after the issue was reopened, for example replayed from the dead-letter queue, leaves the new intervention alone.
 - **Events.** Each change writes one outbox row in its transaction, as CloudEvents JSON with the proto3 JSON `data` of `contracts/proto/bmc/dispatch/v1` and routing key `dispatch.<type>`. They carry IDs, versions, codes and the new `interventionState`, never the scope, terms or note. A repeated command writes nothing again.
+- **Contractor notifications** (US-10-03, ADR-007). Next to the event, in the same transaction, Dispatch writes a `NotificationRequested` (routing key `dispatch.NotificationRequested`, read by Notification) for the contractor, whom only Dispatch knows. `domain/notification/ContractorNotifications` decides:
+
+  | Event | Template | When |
+  |---|---|---|
+  | `InterventionApproved` | `contractor.request_sent`, with the area label | always |
+  | `InterventionTermsChanged` | `contractor.terms_changed` | the event names the contractor (request withdrawn, or their counterproposal superseded) |
+  | `InterventionCancellationPending`, `InterventionCancelled` | `contractor.booking_cancelled` from `booked` or `in_progress`, else `contractor.request_cancelled` | the contractor had been contacted; once, when the cancellation starts |
+  | `ReworkRequested` | `contractor.rework_requested` | always |
+
+  The params are the intervention ID and, for a new request, the area label. A contractor without a login is not told. The notification ID is derived from the event's ID and the template, so a replay is deduplicated by Notification.
 - **One active intervention per issue.** Saving a draft locks the issue's projection row, and so does applying an Issue event (technical design 4.3 step 8). A unique key on the active intervention per issue backs this up.
 - **Idempotency.** Same as Issue: the key is scoped per user and operation and kept for 24 hours. A replay re-checks the caller's permissions. The same key with a different body gets `422 IDEMPOTENCY_KEY_REUSED`.
 - **Errors** are `application/problem+json` with `code` and `correlationId`, as in Issue. A deadlock between concurrent transactions answers `503 DEPENDENCY_UNAVAILABLE` with `Retry-After`; nothing was saved.

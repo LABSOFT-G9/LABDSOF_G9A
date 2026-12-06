@@ -65,6 +65,7 @@ public final class ExecutionService implements ExecutionUseCases {
     private final IdempotencyStore idempotency;
     private final IdempotentExecutor idempotent;
     private final IdGenerator ids;
+    private final ContractorNotificationRequests contractorNotifications;
     private final Clock clock;
 
     public ExecutionService(
@@ -87,6 +88,7 @@ public final class ExecutionService implements ExecutionUseCases {
         this.idempotency = idempotency;
         this.idempotent = new IdempotentExecutor(transactions, idempotency);
         this.ids = ids;
+        this.contractorNotifications = new ContractorNotificationRequests(catalogue, outbox, ids);
         this.clock = clock;
     }
 
@@ -151,8 +153,11 @@ public final class ExecutionService implements ExecutionUseCases {
                     Intervention reworked = outcome.intervention();
                     interventions.update(reworked);
                     completions.recordRework(outcome.report());
-                    append(new ReworkRequested(reworked.id().value(), reworked.version(), reworked.buildingId(), now,
-                            reworked.issueId(), reworked.state()), command.correlationId());
+                    OutboxEvent written = new OutboxEvent(ids.newId(), new ReworkRequested(reworked.id().value(),
+                            reworked.version(), reworked.buildingId(), now, reworked.issueId(), reworked.state()),
+                            command.correlationId());
+                    outbox.append(written);
+                    contractorNotifications.after(written, locked.intervention(), null);
                     return reworked;
                 });
     }

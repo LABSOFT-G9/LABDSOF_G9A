@@ -233,7 +233,8 @@ class ContractorResponseIT extends IntegrationTestSupport {
         assertThat(respond(CONTRACTOR, interventionId, 1, accept(1)).json())
                 .containsEntry("code", "VERSION_CONFLICT").containsEntry("currentVersion", 2);
         assertThat(count("contractor_responses")).isZero();
-        assertThat(count("outbox")).isEqualTo(1);
+        // Only the approval's InterventionApproved and the contractor's notification of it (US-10-03).
+        assertThat(count("outbox")).isEqualTo(2);
     }
 
     @Test
@@ -246,7 +247,8 @@ class ContractorResponseIT extends IntegrationTestSupport {
 
         assertThat(again.status()).isEqualTo(200);
         assertThat(again.json()).isEqualTo(first.json());
-        assertThat(count("outbox")).isEqualTo(2);
+        // The approval's two rows (its event and the contractor's notification) and one ContractorResponded.
+        assertThat(count("outbox")).isEqualTo(3);
         assertThat(count("proposal_versions")).isEqualTo(2);
         assertThat(command(CONTRACTOR, "/interventions/" + interventionId + "/response", 2, key, accept(1)).status())
                 .isEqualTo(422);

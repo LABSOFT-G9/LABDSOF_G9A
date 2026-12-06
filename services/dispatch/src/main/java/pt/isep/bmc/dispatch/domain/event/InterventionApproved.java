@@ -9,8 +9,8 @@ import pt.isep.bmc.dispatch.domain.shared.UserId;
 
 /**
  * {@code bmc.dispatch.v1.InterventionApproved}: one proposal version was
- * approved and the request sent. {@code contractorUserId} lets Issue address
- * the contractor's notification; it grants no read access in Issue.
+ * approved and the request sent. {@code contractorUserId} names the contractor Dispatch tells (US-10-03);
+ * it grants no read access in Issue.
  */
 public record InterventionApproved(
         UUID aggregateId,

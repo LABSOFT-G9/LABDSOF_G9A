@@ -107,6 +107,13 @@ class ExecutionServiceTest {
         assertThat(f.ports.completions).singleElement().satisfies(r -> assertThat(r.rework())
                 .hasValueSatisfying(w -> assertThat(w.reason()).isEqualTo("The light still flickers.")));
         assertThat(f.ports.outbox.getLast().event()).isInstanceOf(ReworkRequested.class);
+        // US-10-03: the contractor is told, without the administrator's reason.
+        assertThat(f.ports.notificationRequests().getLast()).satisfies(request -> {
+            assertThat(request.templateKey()).isEqualTo("contractor.rework_requested");
+            assertThat(request.recipients()).containsExactly(CONTRACTOR_LOGIN);
+            assertThat(request.params()).containsOnlyKeys("interventionId");
+            assertThat(request.sourceEventId()).isEqualTo(f.ports.outbox.getLast().eventId().toString());
+        });
 
         service.reportCompletion(completion(CONTRACTOR_LOGIN, "c2", 6, null));
         assertThat(f.ports.completions).extracting(CompletionReport::number).containsExactly(1, 2);

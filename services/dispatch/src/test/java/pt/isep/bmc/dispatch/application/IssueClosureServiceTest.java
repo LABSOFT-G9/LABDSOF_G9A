@@ -25,7 +25,7 @@ class IssueClosureServiceTest {
 
     AgreementFixtures f = new AgreementFixtures();
     FakeCalendar calendar = new FakeCalendar();
-    IssueClosureService service = new IssueClosureService(f.ports, f.ports, f.ports, f.ports, f.ports, f.ports, f.clock);
+    IssueClosureService service = new IssueClosureService(f.ports, f.ports, f.ports, f.ports, f.ports, f.ports, f.ports, f.clock);
     BookingWorker worker = new BookingWorker(f.ports, f.ports, f.ports, calendar, f.ports, f.ports, f.clock);
 
     /** The closure of the issue the intervention was created for: its next version. */
@@ -47,7 +47,11 @@ class IssueClosureServiceTest {
         assertThat(f.stored().cancelReason()).contains(CancelReason.ISSUE_CANCELLED);
         assertThat(f.ports.outbox.getLast().event()).isInstanceOfSatisfying(InterventionCancelled.class,
                 e -> assertThat(e.reasonCode()).isEqualTo(CancelReason.ISSUE_CANCELLED));
+        // US-10-03: the contractor who had the request is told it was withdrawn, once.
+        assertThat(f.ports.notificationRequests()).extracting(r -> r.templateKey())
+                .containsExactly("contractor.request_sent", "contractor.request_cancelled");
         assertThat(service.apply(closure(IssueClosure.Kind.CANCELLED))).as("a repeated event").isZero();
+        assertThat(f.ports.notifications).hasSize(2);
     }
 
     @Test
@@ -61,9 +65,12 @@ class IssueClosureServiceTest {
         assertThat(f.stored().state()).isEqualTo(InterventionState.CANCELLATION_PENDING);
         assertThat(f.ports.outbox.getLast().event()).isInstanceOfSatisfying(InterventionCancellationPending.class,
                 e -> assertThat(e.reasonCode()).isEqualTo(CancelReason.ISSUE_RESOLVED));
+        assertThat(f.ports.notificationRequests().getLast().templateKey()).isEqualTo("contractor.booking_cancelled");
+        int told = f.ports.notifications.size();
         f.clock.advance(Duration.ofSeconds(1));
         worker.runDue();
         assertThat(f.stored().state()).isEqualTo(InterventionState.CANCELLED);
+        assertThat(f.ports.notifications).as("the calendar's cancellation tells nothing new").hasSize(told);
         assertThat(calendar.count("cancel")).isEqualTo(1);
         assertThat(service.apply(closure(IssueClosure.Kind.RESOLVED))).isZero();
     }
