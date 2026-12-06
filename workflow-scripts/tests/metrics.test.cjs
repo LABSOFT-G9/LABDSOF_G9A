@@ -27,7 +27,7 @@ const row = (rows, date) => rows.find(row => row.date === date);
 
 test('presets use confirmed dates, including the year boundary', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(context.periodFor('A'))), {start:'2026-10-10',end:'2026-10-31'});
-  assert.deepEqual(JSON.parse(JSON.stringify(context.periodFor('B'))), {start:'2026-11-01',end:'2026-12-05'});
+  assert.deepEqual(JSON.parse(JSON.stringify(context.periodFor('B'))), {start:'2026-11-15',end:'2026-12-05'});
   const rows=build([snapshot('2026-12-06',[issue(1,'Ready','C')]),snapshot('2027-01-03',[issue(1,'Done','C')])],'C');
   assert.equal(rows.length,29);assert.equal(rows.at(-1).remaining,0);assert.equal(rows.at(-1).ideal,0);
 });
@@ -176,7 +176,7 @@ test('Sprint B reconstructed baseline shows 13 Backlog planned issues plus 2 car
   assert.equal(new Set(snapshot.issues.map(i=>i.id)).size,snapshot.issues.length);
   assert.equal(snapshot.reconstruction.kind,'planned-scope');
  }
- const rows=build(history,'B');
+ const rows=context.buildBurndown(history,'custom','Done','B','all',{start:'2026-11-01',end:'2026-11-05'});
  for(const date of ['2026-11-01','2026-11-02']){
   const day=row(rows,date);assert.equal(day.scope,15);assert.equal(day.remaining,15);assert.equal(day.done,0);
   assert.equal(day.reconstructed,true);assert.match(day.quality,/not observed/);assert.match(day.quality,/sprint assignment backfilled/);
@@ -213,7 +213,7 @@ test('burndown filters by Epic, Story & Task, Sub-Task; unrecorded labels are ga
  const history=[snapshot('2026-10-10',[{id:1,status:'Ready',sprint:'A'}]),snapshot('2026-10-11',[typed(1,['Epic']),typed(2,['Story'],'Done'),typed(3,['Task']),typed(4,['Sub-Task']),typed(5,['bug'])])];
  const rows=(type)=>build(history,'A','Done','A',type);
  assert.equal(rows('all')[1].scope,5);assert.equal(rows('all')[0].scope,1);
- assert.equal(rows('epic')[1].scope,1);assert.equal(rows('story-task')[1].scope,2);assert.equal(rows('story-task')[1].remaining,1);assert.equal(rows('sub-task')[1].scope,1);
+ assert.equal(rows('epic')[1].scope,1);assert.equal(rows('story')[1].scope,1);assert.equal(rows('story')[1].remaining,0);assert.equal(rows('story-task')[1].scope,2);assert.equal(rows('story-task')[1].remaining,1);assert.equal(rows('sub-task')[1].scope,1);
  assert.equal(rows('epic')[0].scope,null);assert.match(rows('epic')[0].quality,/Labels were not recorded/);
  assert.throws(()=>rows('bug'),/issue type/);
 });
@@ -258,12 +258,12 @@ test('CFD date window keeps snapshots by UTC day, syncs presets and rejects reve
  const charts=[];
  const ctx=vm.createContext({document:{getElementById:get},location:{protocol:'file:'},Chart:function(canvas,config){charts.push(config);this.destroy=()=>{};}});
  vm.runInContext(script.replace(/main\(\);\s*$/, ''),ctx);
- const history=['2026-10-31T21:00:00Z','2026-11-01T00:00:00Z','2026-11-05T12:00:00Z','2026-12-06T00:00:00Z'].map((date,i)=>({date,issues:Array.from({length:i+1},(_,n)=>({id:n+1,status:'Ready',sprint:'B',labels:['Task']}))}));
- assert.deepEqual(Array.from(ctx.filterWindow(history,'2026-11-01','2026-12-05'),s=>s.date),['2026-11-01T00:00:00Z','2026-11-05T12:00:00Z']);
- assert.equal(ctx.filterWindow(history,'','').length,4);assert.equal(ctx.filterWindow(history,'2026-11-05','').length,2);
- assert.throws(()=>ctx.filterWindow(history,'2026-11-05','2026-11-01'),/must not be after/);
+ const history=['2026-10-31T21:00:00Z','2026-11-15T00:00:00Z','2026-11-20T12:00:00Z','2026-12-06T00:00:00Z'].map((date,i)=>({date,issues:Array.from({length:i+1},(_,n)=>({id:n+1,status:'Ready',sprint:'B',labels:['Task']}))}));
+ assert.deepEqual(Array.from(ctx.filterWindow(history,'2026-11-15','2026-12-05'),s=>s.date),['2026-11-15T00:00:00Z','2026-11-20T12:00:00Z']);
+ assert.equal(ctx.filterWindow(history,'','').length,4);assert.equal(ctx.filterWindow(history,'2026-11-16','').length,2);
+ assert.throws(()=>ctx.filterWindow(history,'2026-11-16','2026-11-15'),/must not be after/);
  ctx.testHistory=history;vm.runInContext('loadedHistory = testHistory',ctx);
- get('window').value='B';ctx.syncWindowInputs();assert.equal(get('date-from').value,'2026-11-01');assert.equal(get('date-to').value,'2026-12-05');
+ get('window').value='B';ctx.syncWindowInputs();assert.equal(get('date-from').value,'2026-11-15');assert.equal(get('date-to').value,'2026-12-05');
  ctx.render();assert.deepEqual(Array.from(charts.at(-1).data.datasets.find(d=>d.label==='Ready').data),[2,3]);
  get('window').value='custom';get('date-from').value='2026-12-01';get('date-to').value='2026-12-31';ctx.render();
  assert.deepEqual(Array.from(charts.at(-1).data.datasets.find(d=>d.label==='Ready').data),[4]);
@@ -287,18 +287,18 @@ test('burndown custom date range sets the period, validates dates and syncs pres
  for(const script of inlineScripts(html))vm.runInContext(script.body,ctx);
  get('history-file').files=[{text:async()=>JSON.stringify([snapshot('2026-10-20',[issue(1)])])}];await get('history-file').listeners.change();
  get('calendar').value='B';get('calendar').listeners.change();
- assert.equal(get('date-from').value,'2026-11-01');assert.equal(get('date-to').value,'2026-12-05');
+ assert.equal(get('date-from').value,'2026-11-15');assert.equal(get('date-to').value,'2026-12-05');
  get('date-from').value='2026-10-19';get('date-to').value='2026-10-23';get('date-to').listeners.change();
  assert.equal(get('calendar').value,'custom');assert.equal(get('rows').children.length,5);assert.match(get('period').textContent,/Custom range.*2026-10-19 to 2026-10-23/);
  get('date-from').value='2026-10-24';get('date-from').listeners.change();
  assert.equal(get('message').className,'error');assert.match(get('message').textContent,/must not be after/);assert.equal(get('export').disabled,true);
 });
 test('burndown labels a filled missed collection as not observed and names its source', () => {
-  const rows = build([snapshot('2026-11-08', [issue(1, 'Ready', 'B')]),
-    { date: '2026-11-09T00:00:00.000Z', issues: [issue(1, 'Ready', 'B')], reconstruction: { kind: 'missed-collection', syntheticSnapshot: true, copiedFrom: '2026-11-08T12:00:00Z' } },
-    snapshot('2026-11-10', [issue(1, 'Done', 'B')])], 'B');
-  const day = row(rows, '2026-11-09');
+  const rows = build([snapshot('2026-11-15', [issue(1, 'Ready', 'B')]),
+    { date: '2026-11-16T00:00:00.000Z', issues: [issue(1, 'Ready', 'B')], reconstruction: { kind: 'missed-collection', syntheticSnapshot: true, copiedFrom: '2026-11-15T12:00:00Z' } },
+    snapshot('2026-11-17', [issue(1, 'Done', 'B')])], 'B');
+  const day = row(rows, '2026-11-16');
   assert.equal(day.remaining, 1); assert.equal(day.reconstructed, true);
-  assert.match(day.quality, /^Filled missed collection \(not observed\): 2026-11-09; issues copied from 2026-11-08T12:00:00Z$/);
-  assert.doesNotMatch(row(rows, '2026-11-10').quality, /not observed/);
+  assert.match(day.quality, /^Filled missed collection \(not observed\): 2026-11-16; issues copied from 2026-11-15T12:00:00Z$/);
+  assert.doesNotMatch(row(rows, '2026-11-17').quality, /not observed/);
 });

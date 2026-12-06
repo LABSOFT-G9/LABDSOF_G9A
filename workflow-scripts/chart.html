@@ -30,6 +30,7 @@
     <select id="issue-type" aria-describedby="type-help">
       <option value="all">All types</option>
       <option value="epic">Epic</option>
+      <option value="story">Story</option>
       <option value="story-task">Story &amp; Task</option>
       <option value="sub-task">Sub-Task</option>
     </select>
@@ -38,7 +39,7 @@
     <select id="window" aria-describedby="window-help">
       <option value="full">Full calendar · 10 Oct 2026–3 Jan 2027</option>
       <option value="A">Sprint A · 10–31 Oct 2026</option>
-      <option value="B">Sprint B · 1 Nov–5 Dec 2026</option>
+      <option value="B">Sprint B · 15 Nov–5 Dec 2026</option>
       <option value="C">Sprint C · 6 Dec 2026–3 Jan 2027</option>
       <option value="custom">Custom range</option>
     </select>
@@ -55,12 +56,12 @@
 const historyUrls = ['./data/history-sprint-a.json', './data/history-sprint-b.json', './data/history-sprint-c.json'];
 const SPRINTS = {
   A: { start: '2026-10-10', end: '2026-10-31' },
-  B: { start: '2026-11-01', end: '2026-12-05' },
+  B: { start: '2026-11-15', end: '2026-12-05' },
   C: { start: '2026-12-06', end: '2027-01-03' }
 };
 const TYPE_LABELS = ['Epic', 'Story', 'Task', 'Sub-Task'];
-const TYPE_FILTERS = { all: null, epic: ['Epic'], 'story-task': ['Story', 'Task'], 'sub-task': ['Sub-Task'] };
-const TYPE_NAMES = { all: 'All types', epic: 'Epic', 'story-task': 'Story & Task', 'sub-task': 'Sub-Task' };
+const TYPE_FILTERS = { all: null, epic: ['Epic'], story: ['Story'], 'story-task': ['Story', 'Task'], 'sub-task': ['Sub-Task'] };
+const TYPE_NAMES = { all: 'All types', epic: 'Epic', story: 'Story', 'story-task': 'Story & Task', 'sub-task': 'Sub-Task' };
 let chart = null;
 let loadVersion = 0;
 let loadedHistory = null;

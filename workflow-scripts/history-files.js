@@ -6,7 +6,7 @@ const path = require('node:path');
 // Inclusive UTC dates; keep aligned with burndown.html (a regression test checks this).
 const SPRINTS = {
   A: { start: '2026-10-10', end: '2026-10-31' },
-  B: { start: '2026-11-01', end: '2026-12-05' },
+  B: { start: '2026-11-15', end: '2026-12-05' },
   C: { start: '2026-12-06', end: '2027-01-03' },
 };
 const SPRINT_KEYS = Object.keys(SPRINTS);
