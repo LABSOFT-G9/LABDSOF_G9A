@@ -21,6 +21,7 @@ import pt.isep.bmc.issue.application.port.out.MembershipRepository;
 import pt.isep.bmc.issue.application.port.out.OutboxEvent;
 import pt.isep.bmc.issue.application.port.out.ReportRepository;
 import pt.isep.bmc.issue.application.port.out.TransactionRunner;
+import pt.isep.bmc.issue.domain.building.Area;
 import pt.isep.bmc.issue.domain.event.DomainEvent;
 import pt.isep.bmc.issue.domain.issue.CriticalRules;
 import pt.isep.bmc.issue.domain.issue.CriticalSignal;
@@ -151,10 +152,13 @@ public final class SubmitReportService implements SubmitReportUseCase {
         }
         submission.critical().failure()
                 .ifPresent(failure -> afterCommit.add(() -> criticalCheckLog.checkFailed(issue.id(), failure)));
+        // ReportIntake has already refused an area outside the building, so it exists.
+        String areaLabel = buildings.findArea(issue.areaId()).map(Area::label)
+                .orElseThrow(() -> new IllegalStateException("issue points at a missing area"));
         for (DomainEvent event : submission.events()) {
             OutboxEvent written = new OutboxEvent(ids.newId(), event, command.correlationId());
             outbox.append(written);
-            notifications.afterIssueEvent(written, issue, command.actor(), null, now);
+            notifications.afterIssueEvent(written, issue, command.actor(), areaLabel, now);
         }
         return new ReportReceipt(report.id(), issue.id(), issue.state(), issue.version(), report.submittedAt(), false);
     }

@@ -18,6 +18,7 @@ export function notificationText({ templateKey, params, title }: Notification): 
   switch (templateKey) {
     case "intervention.contractor_responded":
       return templates[templateKey](params["response"]);
+    case "issue.reported":
     case "issue.summary_published":
     case "contractor.request_sent":
       return templates[templateKey](params["areaLabel"]);

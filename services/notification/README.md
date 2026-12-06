@@ -74,6 +74,7 @@ Retries have one owner each. A conflict between concurrent deliveries is run aga
   | `templateKey` | Required params | Optional params | Link |
   |---|---|---|---|
   | `report.received` | `reportId` | | `/reports/{reportId}` |
+  | `issue.reported` | `issueId` | `areaLabel` | `/issues/{issueId}` |
   | `issue.triaged` | `issueId` | `category`, `urgency` | `/issues/{issueId}` |
   | `issue.summary_published` | `issueId` | `areaLabel` | `/issues/{issueId}` |
   | `intervention.contractor_responded` | `issueId`, `interventionId`, `response` | | `/issues/{issueId}` |
