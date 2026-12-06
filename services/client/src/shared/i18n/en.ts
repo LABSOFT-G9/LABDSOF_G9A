@@ -890,6 +890,8 @@ export const en = {
     markFailed: "It could not be marked as read. Try again.",
     templates: {
       "report.received": "Your report was received.",
+      "issue.reported": (area: string | undefined) =>
+        area ? `A new issue was reported in ${area}.` : "A new issue was reported in a building you administer.",
       "issue.triaged": "An issue you follow was triaged.",
       "issue.summary_published": (area: string | undefined) =>
         area ? `A shared summary was published for ${area}.` : "A shared summary was published for an issue.",

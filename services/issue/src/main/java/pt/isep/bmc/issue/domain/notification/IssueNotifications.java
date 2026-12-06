@@ -33,7 +33,8 @@ import pt.isep.bmc.issue.domain.membership.UserId;
  * <table>
  *   <caption>Recipients by template</caption>
  *   <tr><th>Event</th><th>Template</th><th>Recipients</th></tr>
- *   <tr><td>{@code ReportSubmitted}</td><td>{@code report.received}</td><td>the report's author</td></tr>
+ *   <tr><td rowspan="2">{@code ReportSubmitted}</td><td>{@code report.received}</td><td>the report's author</td></tr>
+ *   <tr><td>{@code issue.reported}</td><td>administrators</td></tr>
  *   <tr><td>{@code IssueTriaged}</td><td>{@code issue.triaged}</td><td>followers</td></tr>
  *   <tr><td>{@code IssueSummaryPublished}</td><td>{@code issue.summary_published}</td>
  *       <td>residents and followers</td></tr>
@@ -67,6 +68,7 @@ import pt.isep.bmc.issue.domain.membership.UserId;
 public final class IssueNotifications {
 
     public static final String REPORT_RECEIVED = "report.received";
+    public static final String ISSUE_REPORTED = "issue.reported";
     public static final String ISSUE_TRIAGED = "issue.triaged";
     public static final String SUMMARY_PUBLISHED = "issue.summary_published";
     public static final String CONTRACTOR_RESPONDED = "intervention.contractor_responded";
@@ -105,8 +107,18 @@ public final class IssueNotifications {
         Objects.requireNonNull(event, "event");
         Objects.requireNonNull(actor, "actor");
         return switch (event) {
-            case ReportSubmitted e -> requests(sourceEventId, issue, REPORT_RECEIVED, NORMAL,
-                    Map.of("reportId", e.reportId().toString()), List.of(actor), now);
+            case ReportSubmitted e -> {
+                // The author gets the receipt; the building's administrators learn there is a new issue to
+                // triage, except the one who filed it (an administrator reporting on a resident's behalf).
+                List<NotificationRequested> all = new ArrayList<>(requests(sourceEventId, issue, REPORT_RECEIVED,
+                        NORMAL, Map.of("reportId", e.reportId().toString()), List.of(actor), now));
+                Map<String, String> params = new LinkedHashMap<>();
+                params.put("issueId", issue.id().toString());
+                label(areaLabel).ifPresent(label -> params.put("areaLabel", label));
+                all.addAll(requests(sourceEventId, issue, ISSUE_REPORTED, NORMAL, params,
+                        Audience.union(actor, List.of(audience.get().administrators())), now));
+                yield List.copyOf(all);
+            }
             case IssueTriaged e -> requests(sourceEventId, issue, ISSUE_TRIAGED, NORMAL,
                     params("issueId", issue.id().toString(), "category", e.category().value(),
                             "urgency", e.urgency().value()),

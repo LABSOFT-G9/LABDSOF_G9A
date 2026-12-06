@@ -71,7 +71,8 @@ class CriticalCheckFailureIT extends IntegrationTestSupport {
 
         // Triage was still requested, and manual triage works.
         assertThat(jdbc.sql("SELECT event_type FROM outbox").query(String.class).list())
-                .containsExactlyInAnyOrder("ReportSubmitted", "NotificationRequested", "TriageRequested");
+                .containsExactlyInAnyOrder("ReportSubmitted", "NotificationRequested", "NotificationRequested",
+                        "TriageRequested");
         assertThat(triage(ADMIN_A, issueId, 1, "electrical", "critical", "Smoke reported: treat as critical.")
                 .status()).isEqualTo(200);
 
