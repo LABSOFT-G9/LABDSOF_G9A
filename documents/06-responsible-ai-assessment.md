@@ -1,6 +1,6 @@
 # Responsible AI Opportunity Assessment
 
-**Status:** initial proposal · Sprint 1, deliverable 6 · workflow wording aligned with the EN-01-01 proposal on 2026-10-27 ([ADR-008](adr/ADR-008-ai-triage-service.md)) · **No dataset or evaluation results produced**
+**Status:** initial proposal · Sprint 1, deliverable 6 · workflow wording aligned with the EN-01-01 proposal on 2026-10-27 ([ADR-008](adr/ADR-008-ai-triage-service.md)) · synthetic dataset and protocol prepared under US-15-01, with label review and evaluation pending
 
 ## 1. Need and workflow
 
@@ -37,7 +37,7 @@ Contractor ranking uses rules. Duplicate detection is Should: compare filters/co
 
 ## 3. Proposed dataset and protocol
 
-Prepare at least 120 synthetic cases: 60 development and 60 held-out, with ten held-out per category and normal/adverse/critical cases. All dataset creation and label review remain **US-15 work**; no seed dataset or reviewed labels exist in this repository. The illustrative cases below and journey JSON examples are contract/design examples, not a labelled evaluation dataset. This is a small balanced teaching evaluation; its size does not establish real-world representativeness. If US-05 proceeds, prepare a separate set of positive/negative pairs with documented sizes and balance.
+The [US-15-01 dataset and protocol](../services/ai-triage/evaluation/README.md) contain 120 synthetic cases: 60 development and 60 originally held out, with ten per category in each split and normal, adverse and critical examples. The reference labels await independent review. Rule changes used the public held-out cases, so the formal evaluation will use a fresh, private split prepared independently after the rules, prompt and thresholds are frozen. The illustrative cases below and journey JSON examples remain design examples. This small balanced teaching dataset does not establish real-world representativeness. If US-05 proceeds, prepare a separate set of positive/negative pairs with documented sizes and balance.
 
 1. Define labels, annotation instructions and ambiguity criteria.
 2. Create synthetic data without real identities; identify author/tool and assumptions.
