@@ -25684,7 +25684,7 @@
       },
       {
         "id": 75,
-        "status": "Backlog",
+        "status": "Done",
         "sprint": "Sprint C",
         "labels": [
           "devops",
@@ -26064,7 +26064,19 @@
           "Task"
         ]
       }
-    ]
+    ],
+    "reconstruction": {
+      "kind": "story-status-correction",
+      "documentedOn": "2026-12-06",
+      "syntheticSnapshot": false,
+      "originalSnapshot": "2026-11-28T15:19:08.928Z",
+      "issueIds": [
+        75
+      ],
+      "assumptions": [
+        "Story #75 was recorded as Backlog in this snapshot, but both its sub-tasks (#114, #115) were Done from the 2026-11-28 snapshot. Status set to Done at the user's request on 6 December 2026; it was not observed as Done. Snapshots from 2026-12-06 onwards are left as observed."
+      ]
+    }
   },
   {
     "date": "2026-11-29T15:21:07.964Z",
@@ -26547,7 +26559,7 @@
       },
       {
         "id": 75,
-        "status": "Backlog",
+        "status": "Done",
         "sprint": "Sprint C",
         "labels": [
           "devops",
@@ -26927,7 +26939,19 @@
           "Task"
         ]
       }
-    ]
+    ],
+    "reconstruction": {
+      "kind": "story-status-correction",
+      "documentedOn": "2026-12-06",
+      "syntheticSnapshot": false,
+      "originalSnapshot": "2026-11-29T15:21:07.964Z",
+      "issueIds": [
+        75
+      ],
+      "assumptions": [
+        "Story #75 was recorded as Backlog in this snapshot, but both its sub-tasks (#114, #115) were Done from the 2026-11-28 snapshot. Status set to Done at the user's request on 6 December 2026; it was not observed as Done. Snapshots from 2026-12-06 onwards are left as observed."
+      ]
+    }
   },
   {
     "date": "2026-11-30T18:50:44.511Z",
@@ -27410,7 +27434,7 @@
       },
       {
         "id": 75,
-        "status": "Backlog",
+        "status": "Done",
         "sprint": "Sprint C",
         "labels": [
           "devops",
@@ -27807,12 +27831,14 @@
       "originalSnapshot": "2026-11-30T18:50:44.511Z",
       "issueIds": [
         3,
-        59
+        59,
+        75
       ],
       "assumptions": [
         "Stories #3 and #59 were recorded as Ready in this snapshot and as Done only from 2026-12-01T14:04:09.790Z.",
         "Every sub-task of each story was already Done in this snapshot: #3 has #89 and #90; #59 has #101, #102 and #109. Sub-task statuses are as observed.",
-        "Story status changed from Ready to Done at the user's request on 6 December 2026, so the burndown shows each story as done once its last sub-task was done. The status was not observed as Done on this day."
+        "Story status changed from Ready to Done at the user's request on 6 December 2026, so the burndown shows each story as done once its last sub-task was done. The status was not observed as Done on this day.",
+        "Story #75 was recorded as Backlog in this snapshot, but both its sub-tasks (#114, #115) were Done from the 2026-11-28 snapshot. Status set to Done at the user's request on 6 December 2026; it was not observed as Done. Snapshots from 2026-12-06 onwards are left as observed."
       ]
     }
   },
@@ -28297,7 +28323,7 @@
       },
       {
         "id": 75,
-        "status": "Backlog",
+        "status": "Done",
         "sprint": "Sprint C",
         "labels": [
           "devops",
@@ -28695,7 +28721,19 @@
           "Task"
         ]
       }
-    ]
+    ],
+    "reconstruction": {
+      "kind": "story-status-correction",
+      "documentedOn": "2026-12-06",
+      "syntheticSnapshot": false,
+      "originalSnapshot": "2026-12-01T14:04:09.790Z",
+      "issueIds": [
+        75
+      ],
+      "assumptions": [
+        "Story #75 was recorded as Backlog in this snapshot, but both its sub-tasks (#114, #115) were Done from the 2026-11-28 snapshot. Status set to Done at the user's request on 6 December 2026; it was not observed as Done. Snapshots from 2026-12-06 onwards are left as observed."
+      ]
+    }
   },
   {
     "date": "2026-12-02T01:49:30.713Z",
@@ -29178,7 +29216,7 @@
       },
       {
         "id": 75,
-        "status": "Backlog",
+        "status": "Done",
         "sprint": "Sprint C",
         "labels": [
           "devops",
@@ -29576,7 +29614,19 @@
           "Task"
         ]
       }
-    ]
+    ],
+    "reconstruction": {
+      "kind": "story-status-correction",
+      "documentedOn": "2026-12-06",
+      "syntheticSnapshot": false,
+      "originalSnapshot": "2026-12-02T01:49:30.713Z",
+      "issueIds": [
+        75
+      ],
+      "assumptions": [
+        "Story #75 was recorded as Backlog in this snapshot, but both its sub-tasks (#114, #115) were Done from the 2026-11-28 snapshot. Status set to Done at the user's request on 6 December 2026; it was not observed as Done. Snapshots from 2026-12-06 onwards are left as observed."
+      ]
+    }
   },
   {
     "date": "2026-12-03T06:45:53.613Z",
@@ -30059,7 +30109,7 @@
       },
       {
         "id": 75,
-        "status": "Backlog",
+        "status": "Done",
         "sprint": "Sprint C",
         "labels": [
           "devops",
@@ -30457,7 +30507,19 @@
           "Task"
         ]
       }
-    ]
+    ],
+    "reconstruction": {
+      "kind": "story-status-correction",
+      "documentedOn": "2026-12-06",
+      "syntheticSnapshot": false,
+      "originalSnapshot": "2026-12-03T06:45:53.613Z",
+      "issueIds": [
+        75
+      ],
+      "assumptions": [
+        "Story #75 was recorded as Backlog in this snapshot, but both its sub-tasks (#114, #115) were Done from the 2026-11-28 snapshot. Status set to Done at the user's request on 6 December 2026; it was not observed as Done. Snapshots from 2026-12-06 onwards are left as observed."
+      ]
+    }
   },
   {
     "date": "2026-12-04T14:34:50.258Z",
@@ -30940,7 +31002,7 @@
       },
       {
         "id": 75,
-        "status": "Backlog",
+        "status": "Done",
         "sprint": "Sprint C",
         "labels": [
           "devops",
@@ -31338,7 +31400,19 @@
           "Task"
         ]
       }
-    ]
+    ],
+    "reconstruction": {
+      "kind": "story-status-correction",
+      "documentedOn": "2026-12-06",
+      "syntheticSnapshot": false,
+      "originalSnapshot": "2026-12-04T14:34:50.258Z",
+      "issueIds": [
+        75
+      ],
+      "assumptions": [
+        "Story #75 was recorded as Backlog in this snapshot, but both its sub-tasks (#114, #115) were Done from the 2026-11-28 snapshot. Status set to Done at the user's request on 6 December 2026; it was not observed as Done. Snapshots from 2026-12-06 onwards are left as observed."
+      ]
+    }
   },
   {
     "date": "2026-12-05T15:25:53.317Z",
@@ -31821,7 +31895,7 @@
       },
       {
         "id": 75,
-        "status": "Backlog",
+        "status": "Done",
         "sprint": "Sprint C",
         "labels": [
           "devops",
@@ -32219,6 +32293,18 @@
           "Task"
         ]
       }
-    ]
+    ],
+    "reconstruction": {
+      "kind": "story-status-correction",
+      "documentedOn": "2026-12-06",
+      "syntheticSnapshot": false,
+      "originalSnapshot": "2026-12-05T15:25:53.317Z",
+      "issueIds": [
+        75
+      ],
+      "assumptions": [
+        "Story #75 was recorded as Backlog in this snapshot, but both its sub-tasks (#114, #115) were Done from the 2026-11-28 snapshot. Status set to Done at the user's request on 6 December 2026; it was not observed as Done. Snapshots from 2026-12-06 onwards are left as observed."
+      ]
+    }
   }
 ]
