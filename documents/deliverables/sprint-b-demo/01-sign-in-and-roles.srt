@@ -1,0 +1,27 @@
+1
+00:00:00,408 --> 00:00:06,268
+BMC runs on the team’s AWS dev environment. Every account and every text in this video is synthetic.
+
+2
+00:00:06,308 --> 00:00:15,030
+Sign-in is handled by Keycloak, behind the Traefik edge. The app itself never sees a password.
+
+3
+00:00:15,070 --> 00:00:20,788
+Resident A1 lands on the dashboard: one building, Synthetic Building A, with the role “Resident”.
+
+4
+00:00:20,828 --> 00:00:26,931
+The menu follows the role. A resident gets Reports and Issues; nothing for contractors or platform staff.
+
+5
+00:00:26,971 --> 00:00:34,005
+The account menu shows who is signed in. Signing out ends the session.
+
+6
+00:00:34,900 --> 00:00:39,560
+Every role signs in the same way, and each one gets its own menu.
+
+7
+00:00:39,600 --> 00:00:46,560
+Residents and administrators work on the reports and issues of their building. A contractor gets Requests. Platform staff get Admin.

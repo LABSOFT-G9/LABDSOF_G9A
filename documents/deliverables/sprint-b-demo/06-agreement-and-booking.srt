@@ -1,0 +1,63 @@
+1
+00:00:00,410 --> 00:00:06,896
+Synthetic Plumbing Co. signs in with its own account. A contractor has no building: the menu shows only Requests.
+
+2
+00:00:06,936 --> 00:00:13,913
+The bell shows the new work request.
+
+3
+00:00:13,953 --> 00:00:18,998
+“Requests” lists the work sent to this contractor. This one is awaiting a response.
+
+4
+00:00:19,038 --> 00:00:25,233
+The contractor sees the work: area, category, urgency and the terms. Never the residents, nor their report.
+
+5
+00:00:25,273 --> 00:00:35,499
+There are three answers: accept, decline, or propose other terms. Here the contractor proposes a later window and a price.
+
+6
+00:00:35,539 --> 00:00:41,688
+The counterproposal becomes version 2 of the terms. Nothing is agreed until the administrator approves it.
+
+7
+00:00:42,467 --> 00:00:49,251
+Administrator A is told that the contractor proposed other terms.
+
+8
+00:00:49,291 --> 00:00:56,452
+Version 2 is shown next to the version it replaces: a later window, other terms and a proposed cost of 120 EUR.
+
+9
+00:00:56,492 --> 00:01:02,856
+Approving the contractor’s own terms agrees them. Dispatch then asks the contractor’s calendar for the booking.
+
+10
+00:01:02,896 --> 00:01:12,557
+While the calendar has not answered, the booking is “Pending”, and a visit agreed by phone or email can be confirmed by hand.
+
+11
+00:01:12,597 --> 00:01:17,457
+This time the answer is “Rejected”: the contractor’s calendar is busy at that time.
+
+12
+00:01:18,209 --> 00:01:25,155
+The calendar refused: the contractor already has a visit in that window, booked in an earlier run. Nothing was booked.
+
+13
+00:01:25,195 --> 00:01:31,442
+The booking is “Rejected” and says why. What happens next is a person’s decision, not a guess by the system.
+
+14
+00:01:31,482 --> 00:01:41,614
+The administrator phones the contractor, agrees another time, and records it by hand: when, how it was agreed, and why.
+
+15
+00:01:41,654 --> 00:01:55,505
+The booking is confirmed, marked as manual and agreed by phone, and the automatic attempts stop.
+
+16
+00:01:55,545 --> 00:02:02,173
+Dispatch told Issue through RabbitMQ: the issue is now “Scheduled”, and the history records the manual confirmation.

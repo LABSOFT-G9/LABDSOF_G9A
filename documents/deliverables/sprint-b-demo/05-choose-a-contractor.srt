@@ -1,0 +1,31 @@
+1
+00:00:00,414 --> 00:00:06,658
+Back to Administrator A. The triage decision travelled from Issue to Dispatch as an event, through RabbitMQ.
+
+2
+00:00:06,698 --> 00:00:13,761
+Dispatch lists the contractors that are active, specialise in plumbing and cover this building, in a fixed order it explains.
+
+3
+00:00:13,801 --> 00:00:19,041
+It also says what it does not know: price, distance and availability are not estimated.
+
+4
+00:00:19,081 --> 00:00:27,785
+The administrator picks the first one and prepares a draft: the work, a proposed window and the terms.
+
+5
+00:00:27,825 --> 00:00:32,628
+Saving the draft sends nothing. The request only goes out once it is approved.
+
+6
+00:00:32,668 --> 00:00:38,721
+Approving it is refused: Synthetic Aqua Plumbers has no BMC account, so nobody could answer the request.
+
+7
+00:00:38,761 --> 00:00:45,237
+Nothing was sent. The administrator changes the contractor instead.
+
+8
+00:00:45,277 --> 00:00:51,569
+Synthetic Plumbing Co. has an account. Approving version 1 sends the request, and the contractor is notified.

@@ -1,0 +1,23 @@
+1
+00:00:00,411 --> 00:00:05,551
+The last role is platform staff: no building, and an extra “Admin” entry in the menu.
+
+2
+00:00:05,591 --> 00:00:12,652
+In Sprint B this page is a placeholder for validating contractor registrations. Any other account gets “Page not found” here.
+
+3
+00:00:13,449 --> 00:00:18,542
+Finally, the shell every role shares. Settings holds the preferences of this device.
+
+4
+00:00:18,582 --> 00:00:22,550
+The theme can follow the system, or be set to light or dark.
+
+5
+00:00:22,590 --> 00:00:27,130
+The same issue list, in the dark theme.
+
+6
+00:00:27,170 --> 00:00:33,840
+The sidebar collapses to give the content more room.
