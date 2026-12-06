@@ -12,7 +12,7 @@ These rules use simple text cues. Language variation, implied negation or multip
 
 ## RabbitMQ worker
 
-Run `python -m triage.consumer` from `services/ai-triage`, or use that command with the same image that runs Gunicorn. Set `BMC_AMQP_URL` in the worker environment with the service's broker credentials. The broker deployment declares `ai-triage.requests` and its dead-letter queue, the exchange `bmc.events` and the bindings in the [shared contracts](../../../contracts/README.md). The worker uses those bindings without declaring them.
+Run `python generate_contracts.py`, then `python -m triage.consumer`, from `services/ai-triage`, or use that command with the same image that runs Gunicorn. Set `BMC_AMQP_URL` in the worker environment with the service's broker credentials. The broker deployment declares `ai-triage.requests` and its dead-letter queue, the exchange `bmc.events` and the bindings in the [shared contracts](../../../contracts/README.md). The worker uses those bindings without declaring them.
 
 With rules only, a recognised report publishes a persistent `TriageSuggested` and a message left for manual review is acknowledged without publishing a suggestion. The request is acknowledged after a positive publisher confirm with no return. The worker rejects malformed requests without requeue and returns failed publications to the broker for retry. A repeated delivery uses the same suggestion ID for the same issue and request version. RabbitMQ delivery is at least once and Issue deduplicates by event ID.
 

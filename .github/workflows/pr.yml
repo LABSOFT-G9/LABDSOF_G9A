@@ -206,8 +206,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Issue, Dispatch and Notification are built from the repository root
-      # (`context` in services.json), for the messaging starter in platform/.
+      # Issue, Dispatch, Notification and ai-triage are built from the
+      # repository root (`context` in services.json), for the messaging starter
+      # in platform/ and the event contracts in contracts/proto.
       - env:
           NAME: ${{ matrix.service.name }}
           DIR: ${{ matrix.service.dir }}

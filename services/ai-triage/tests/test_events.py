@@ -5,6 +5,8 @@ import pytest
 
 from triage.events import InvalidEvent, read_request, suggestion_event
 from triage.classification import with_provider
+from triage.model import TriageSuggestion
+from triage.provider import FailureCode
 from test_provider import FixtureProvider, GOOD_RESPONSE, REQUEST
 
 
@@ -90,3 +92,59 @@ def test_event_from_wrong_routing_key_is_refused():
 def test_invalid_or_oversized_delivery_body_is_refused(body):
     with pytest.raises(InvalidEvent):
         read_request(ROUTING_KEY, body)
+
+
+@pytest.mark.parametrize("version", ["1", 1.0, 1e0])
+def test_issue_version_accepts_every_proto3_json_integer_form(version):
+    body = json.dumps({**ENVELOPE, "data": {**ENVELOPE["data"], "issueVersion": version}}).encode()
+    assert read_request(ROUTING_KEY, body).request.issue_version == 1
+
+
+@pytest.mark.parametrize(
+    "data", [
+        {**ENVELOPE["data"], "issueVersion": 1.5},
+        {**ENVELOPE["data"], "issueVersion": True},
+        {**ENVELOPE["data"], "issueVersion": "one"},
+        {**ENVELOPE["data"], "issueVersion": 2**31},
+        {**ENVELOPE["data"], "text": 12345678901},
+        {**ENVELOPE["data"], "areaKind": None, "text": None},
+        ["not", "an", "object"],
+        "not an object",
+    ],
+)
+def test_data_that_does_not_parse_as_triage_requested_is_refused(data):
+    with pytest.raises(InvalidEvent):
+        read_request(ROUTING_KEY, json.dumps({**ENVELOPE, "data": data}).encode())
+
+
+@pytest.mark.parametrize("missing", ["issueId", "issueVersion", "buildingId", "areaKind", "text"])
+def test_a_missing_field_takes_its_default_and_is_refused(missing):
+    data = {key: value for key, value in ENVELOPE["data"].items() if key != missing}
+    with pytest.raises(InvalidEvent):
+        read_request(ROUTING_KEY, json.dumps({**ENVELOPE, "data": data}).encode())
+
+
+def test_rules_suggestion_prints_false_and_leaves_out_absent_optional_fields():
+    delivery = read_request(ROUTING_KEY, json.dumps(ENVELOPE).encode())
+    suggestion = TriageSuggestion(
+        category="lift",
+        urgency="normal",
+        rationale="O relato descreve um problema com um elevador.",
+        needs_review=False,
+        origin="fallback",
+        rules_version="rules-v1",
+        failure_code=FailureCode.TIMEOUT,
+    )
+    wire = suggestion_event(delivery, suggestion, occurred_at=datetime(2026, 11, 25, 9, 1, tzinfo=UTC))
+
+    assert wire["data"] == {
+        "issueId": str(REQUEST.issue_id),
+        "issueVersion": 1,
+        "category": "lift",
+        "urgency": "normal",
+        "rationale": "O relato descreve um problema com um elevador.",
+        "needsReview": False,
+        "origin": "fallback",
+        "rulesVersion": "rules-v1",
+        "failureCode": "timeout",
+    }
