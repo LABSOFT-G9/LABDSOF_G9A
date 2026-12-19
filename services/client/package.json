@@ -64,5 +64,10 @@
     "vite-plugin-pwa": "2.0.0",
     "vitest": "4.1.12",
     "vitest-axe": "0.1.0"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "14.0.6"
+    }
   }
 }
