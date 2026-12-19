@@ -1,11 +1,15 @@
 name: Dev
 
-# Merge to main = deploy to dev (CICD.md §3):
+# Merge to main = check the new images in a throwaway stack (CICD.md §3):
 #   repo-wide:   secrets scan, CodeQL (keeps the Security tab baseline for PRs)
 #   per service: build and test, then build, push, scan, attest and sign
-#   deploy-dev:  deploy.yml (verifies signatures; deploys only when the `dev`
-#                environment variable DEPLOY_ENABLED is true)
-#   dast:        ZAP baseline, only if the deploy really happened
+#   dast:        on this runner, no AWS: verify the signatures, start the whole
+#                stack from the pushed dev-<commit> images (compose.yaml +
+#                compose.local.yaml, throwaway secrets, local MySQL), run the
+#                sign-in end to end and the ZAP baseline against it, then
+#                discard it. There are no dev hosts: the AWS account's vCPU
+#                quota fits one environment, and that is prod (labdsof-infra
+#                README "Environments"). prod.yml requires this job to pass.
 # hadolint, buf and the unscanned image build already ran on the PR.
 #
 # SIGNING IDENTITY: the `publish` job below signs, so cosign's certificate
@@ -198,36 +202,79 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: docker buildx imagetools create -t "${IMAGE}:dev" "${IMAGE}@${DIGEST}"
 
-  deploy-dev:
-    name: Deploy to dev
+  # The job name must keep starting with "DAST": prod.yml looks for it.
+  dast:
+    name: DAST (ZAP baseline, stack in CI)
     needs: [publish, secrets-scan, codeql]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
     permissions:
       contents: read
-      packages: write # deploy.yml asks for it (release retag); dev never retags
-    uses: ./.github/workflows/deploy.yml
-    # A reusable workflow gets no secrets unless the caller passes them: the
-    # deploy needs the environment's AWS key (bmc-deploy-dev).
-    secrets: inherit
-    with:
-      environment: dev
-      tag: dev-${{ github.sha }}
-
-  dast:
-    name: DAST (ZAP baseline)
-    needs: deploy-dev
-    if: needs.deploy-dev.outputs.deployed == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+      packages: read
+    env:
+      COMPOSE: docker compose -f compose.yaml -f compose.local.yaml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Passive baseline against the dev URL only. `-I` stops warnings from
-      # failing the scan; the next step fails the run on High alerts.
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The same check deploy.yml makes before a deploy.
+      - name: Verify the signature of every image
+        env:
+          TAG: dev-${{ github.sha }}
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          for name in $(jq -r '.[].name' .github/services.json); do
+            cosign verify "ghcr.io/${owner}/labdsof-${name}:${TAG}" \
+              --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/dev.yml@refs/heads/main" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null
+          done
+          echo "All signatures valid for ${TAG}"
+
+      # As pr.yml's sign-in job, but the images are the pushed ones.
+      - name: Write .env with throwaway secrets
+        env:
+          TAG: dev-${{ github.sha }}
+        run: |
+          secret() { openssl rand -hex "$1"; }
+          sed -E \
+            -e "s|^(BMC_TAG)=.*|\1=${TAG}|" \
+            -e "s|^(MYSQL_ROOT_PASSWORD)=.*|\1=$(secret 16)|" \
+            -e "s|^([A-Z]+_DB_PASSWORD)=.*|\1=$(secret 16)|" \
+            -e "s|^(RABBITMQ_ADMIN_PASSWORD\|[A-Z_]+_BROKER_PASSWORD)=.*|\1=$(secret 16)|" \
+            -e "s|^(KEYCLOAK_ADMIN_PASSWORD)=.*|\1=$(secret 16)|" \
+            -e "s|^(BMC_EDGE_CLIENT_SECRET)=.*|\1=$(secret 24)|" \
+            -e "s|^(OIDC_PLUGIN_SECRET)=.*|\1=$(secret 16)|" \
+            -e "s|^(BMC_SYNTHETIC_USER_PASSWORD)=.*|\1=$(secret 12)|" \
+            .env.example >.env
+          # No value is printed; fail if a placeholder survived.
+          ! grep -q 'change-me' .env
+          grep -q "^BMC_TAG=${TAG}$" .env
+
+      # Pull, never build: what is tested is what prod.yml will release.
+      - name: Start the stack from the pushed images
+        run: |
+          $COMPOSE pull --quiet
+          $COMPOSE up --no-build --detach --wait --wait-timeout 600 || $COMPOSE ps --all
+          curl --fail --silent --show-error --retry 20 --retry-delay 6 --retry-all-errors --max-time 20 http://localhost/ >/dev/null
+
+      - name: Sign in through the edge
+        run: |
+          set -a; . ./.env; set +a
+          scripts/e2e-signin.sh
+
+      # Passive baseline. `-I` stops warnings from failing the scan; the next
+      # step fails the run on High alerts.
       # ZAP image ghcr.io/zaproxy/zaproxy 2.17.0, digest read 2026-11-15.
       - uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
         with:
-          target: ${{ needs.deploy-dev.outputs.url }}
+          target: http://localhost
           docker_name: ghcr.io/zaproxy/zaproxy@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af
           cmd_options: -I
           allow_issue_writing: false
@@ -237,3 +284,9 @@ jobs:
           high=$(jq '[.site[]?.alerts[]? | select(.riskcode == "3")] | length' report_json.json)
           echo "High-risk alerts: ${high}"
           [ "${high}" -eq 0 ]
+
+      - name: Container state and logs
+        if: failure()
+        run: |
+          $COMPOSE ps --all
+          $COMPOSE logs --no-color --tail 200
