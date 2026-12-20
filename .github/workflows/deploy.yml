@@ -138,7 +138,7 @@ jobs:
       # secrets), copy compose.yaml to the application host and run
       # bmc-app-deploy <tag> there; it reads the database passwords from
       # Parameter Store and runs docker compose pull + up. No SSH.
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         if: vars.DEPLOY_ENABLED == 'true'
         with:
           aws-region: ${{ vars.AWS_REGION }}
