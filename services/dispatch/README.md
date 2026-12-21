@@ -27,7 +27,7 @@ Implemented so far:
 
 Messaging (EN-02-02, [#78](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/78)): the shared starter publishes the outbox to RabbitMQ and reads `dispatch.inbox` (see [Projections and events](#projections-and-events)).
 
-Not yet: costs (US-11). The Google Calendar adapter (US-13) is built and tested against a local stand-in only; it has not been run against Google, and switching an existing deployment between calendars is not safe yet (see Configuration).
+Not yet: costs (US-11). The Google Calendar adapter (US-13) is built and tested against a local stand-in only; it has not been run against Google.
 
 ## Architecture
 
@@ -175,7 +175,7 @@ Every answer from Google becomes one of the outcomes above:
 - To stop using Google: set `CALENDAR_PROVIDER=simulator`, restart, then delete the key and remove the calendar's share.
 - To rotate the key: create a new one, replace the file, restart, delete the old one.
 
-**Not yet:** bookings do not record which calendar made them. Switching an existing deployment from one calendar to the other would look up earlier bookings in the wrong one, so switch only on a fresh database until that is added.
+**Switching calendar:** each booking records the calendar it was sent to (`calendar_provider`, migration V8), set when the worker first takes it and before any call. The worker only takes bookings of the active calendar, or not yet sent anywhere. A booking of the other calendar keeps its state, reference and pending action (a lookup, a check or a cancellation) and waits until that calendar is active again, so switching never recreates a booking. The API shows it as `booking.calendar` (`simulator`, `google`, or null while nothing was sent). An intervention cancelled meanwhile stays `cancellation_pending`. The migration marks every booking saved before it as the simulator's, the only calendar until then.
 
 ## Build and test
 

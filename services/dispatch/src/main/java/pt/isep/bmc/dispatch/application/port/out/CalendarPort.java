@@ -2,6 +2,7 @@ package pt.isep.bmc.dispatch.application.port.out;
 
 import java.util.Objects;
 import pt.isep.bmc.dispatch.domain.booking.BookingId;
+import pt.isep.bmc.dispatch.domain.booking.CalendarProvider;
 import pt.isep.bmc.dispatch.domain.booking.CalendarReply;
 import pt.isep.bmc.dispatch.domain.intervention.TimeWindow;
 
@@ -11,6 +12,9 @@ import pt.isep.bmc.dispatch.domain.intervention.TimeWindow;
  * failure is a {@link CalendarReply}.
  */
 public interface CalendarPort {
+
+    /** Which calendar this is: the worker only calls it for bookings sent to it, or not yet sent (US-13). */
+    CalendarProvider provider();
 
     /** {@code POST /bookings} with the booking ID as idempotency key. */
     CalendarReply create(BookingCall call);

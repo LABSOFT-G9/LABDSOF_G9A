@@ -139,12 +139,13 @@ The list only returns events tagged with this booking's ID, so the adapter never
 - **Manual confirmation** is unchanged: it is never shown as provider synchronisation, and the request still outstanding is looked up until Google answers (`found_after_manual`).
 - **Manual edits in Google Calendar.** A moved event becomes `Mismatched` (`window_mismatch`) at the next check. A deleted event becomes `Cancelled`, which is a `discrepancy` (`missing_at_provider`) for a confirmed booking. Neither is ever recreated.
 
-## 7. Switching provider (proposal, implementation item)
+## 7. Switching provider
 
-A booking made with one provider must not be sent or looked up through the other. Otherwise a switch from the simulator to Google would find every earlier booking absent and re-create it. The proposal:
-- Add a `provider` column to bookings, set when the booking is saved.
-- The worker calls the active adapter only for bookings of the active provider.
-- A booking of another provider keeps its state, reference and reconciliation needs. It is listed as "booked with the simulator, not checked" until someone switches back or handles it by hand.
+A booking made with one provider must not be sent or looked up through the other. Otherwise a switch from the simulator to Google would find every earlier booking absent and re-create it. Implemented as follows (Dispatch migration V8):
+- A `calendar_provider` column on bookings, set when the worker first takes the booking, before any call. It stays empty while nothing has been sent anywhere, so a booking saved but never sent goes to whichever provider is active. This differs from the first proposal (set when the booking is saved), which would have held such bookings back for no reason.
+- The worker takes only bookings of the active provider, or not yet sent, and never claims a booking for another provider.
+- A booking of another provider keeps its state, reference and pending action (lookup, check or cancellation) until someone switches back or handles it by hand. The API shows the provider as `booking.calendar`. An intervention cancelled meanwhile stays `cancellation_pending`.
+- The migration marks every existing booking as the simulator's, the only provider until then.
 
 Switching configuration therefore never recreates a booking (US-13, criterion 8). To disable Google safely:
 1. Set `CALENDAR_PROVIDER=simulator`.
@@ -183,7 +184,7 @@ Quota is not a concern at this size: 600 requests per minute per user per projec
    - a cancellation;
    - revoked access.
 3. **Live test.** `GoogleCalendarAdapterIT`, run only when the calendar ID and the key file are set, like `SimulatorCalendarAdapterIT`. Never run in CI.
-4. **Provider column.** The `provider` column and the worker filter (section 7), with a Flyway migration.
+4. **Provider column.** The `calendar_provider` column and the worker filter (section 7), with a Flyway migration. Done.
 5. **Documentation.**
    - The Dispatch README: configuration, disabling Google, removing test access.
    - A short "selected / deferred" record in US-13.

@@ -6,6 +6,7 @@ import java.util.Deque;
 import java.util.List;
 import pt.isep.bmc.dispatch.application.port.out.CalendarPort;
 import pt.isep.bmc.dispatch.domain.booking.BookingId;
+import pt.isep.bmc.dispatch.domain.booking.CalendarProvider;
 import pt.isep.bmc.dispatch.domain.booking.CalendarReply;
 import pt.isep.bmc.dispatch.domain.intervention.TimeWindow;
 
@@ -20,6 +21,13 @@ public class FakeCalendar implements CalendarPort {
     public final Deque<CalendarReply> finds = new ArrayDeque<>();
     public final Deque<CalendarReply> cancels = new ArrayDeque<>();
     public final List<String> calls = new ArrayList<>();
+    /** The calendar this one stands for; tests switch it to check that a booking stays with its calendar. */
+    public CalendarProvider provider = CalendarProvider.SIMULATOR;
+
+    @Override
+    public CalendarProvider provider() {
+        return provider;
+    }
 
     @Override
     public CalendarReply create(BookingCall call) {

@@ -19,6 +19,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import pt.isep.bmc.dispatch.application.port.out.CalendarPort;
 import pt.isep.bmc.dispatch.domain.booking.BookingId;
+import pt.isep.bmc.dispatch.domain.booking.CalendarProvider;
 import pt.isep.bmc.dispatch.domain.booking.CalendarReply;
 import pt.isep.bmc.dispatch.domain.intervention.TimeWindow;
 import tools.jackson.databind.json.JsonMapper;
@@ -69,6 +70,11 @@ class GoogleCalendarAdapter implements CalendarPort {
     /** The event ID for a booking: its UUID in lowercase hex, which is base32hex (E87). */
     static String eventId(BookingId id) {
         return id.value().toString().replace("-", "");
+    }
+
+    @Override
+    public CalendarProvider provider() {
+        return CalendarProvider.GOOGLE;
     }
 
     @Override

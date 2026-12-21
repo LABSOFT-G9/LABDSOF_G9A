@@ -15,6 +15,7 @@ import pt.isep.bmc.dispatch.domain.booking.BookingId;
 import pt.isep.bmc.dispatch.domain.booking.BookingSource;
 import pt.isep.bmc.dispatch.domain.booking.BookingState;
 import pt.isep.bmc.dispatch.domain.booking.BookingStep;
+import pt.isep.bmc.dispatch.domain.booking.CalendarProvider;
 import pt.isep.bmc.dispatch.domain.booking.CalendarReply;
 import pt.isep.bmc.dispatch.domain.booking.ManualConfirmation;
 import pt.isep.bmc.dispatch.domain.booking.ManualSource;
@@ -35,7 +36,7 @@ class BookingTest {
     }
 
     static BookingStep reply(Booking booking, CalendarReply reply) {
-        Booking claimed = booking.claim(NOW, Duration.ofSeconds(60));
+        Booking claimed = booking.claim(NOW, Duration.ofSeconds(60), CalendarProvider.SIMULATOR);
         return claimed.afterReply(claimed.action().orElseThrow(), reply, NOW);
     }
 
@@ -103,7 +104,7 @@ class BookingTest {
         Booking booking = requested(WINDOW);
         Instant at = NOW;
         for (int wait : new int[] {5, 10, 20, 40}) {
-            Booking claimed = booking.claim(at, Duration.ofSeconds(60));
+            Booking claimed = booking.claim(at, Duration.ofSeconds(60), CalendarProvider.SIMULATOR);
             BookingStep step = claimed.afterReply(BookingAction.CREATE, new CalendarReply.Unavailable(), at);
             assertThat(step.booking().state()).isEqualTo(BookingState.REQUESTED);
             assertThat(step.effect()).isEqualTo(BookingStep.Effect.NONE);
@@ -111,7 +112,7 @@ class BookingTest {
             booking = step.booking();
             at = at.plusSeconds(wait);
         }
-        BookingStep fifth = booking.claim(at, Duration.ofSeconds(60))
+        BookingStep fifth = booking.claim(at, Duration.ofSeconds(60), CalendarProvider.SIMULATOR)
                 .afterReply(BookingAction.CREATE, new CalendarReply.Unavailable(), at);
 
         assertThat(fifth.booking().attempts()).isZero();
@@ -271,8 +272,26 @@ class BookingTest {
     }
 
     @Test
+    void aBookingRecordsItsCalendarWhenFirstTakenAndIsNeverTakenForAnother() {
+        Booking requested = requested(WINDOW);
+        assertThat(requested.calendar()).as("nothing sent yet").isEmpty();
+        assertThat(requested.handledBy(CalendarProvider.GOOGLE)).isTrue();
+
+        Booking claimed = requested.claim(NOW, Duration.ofSeconds(60), CalendarProvider.SIMULATOR);
+        Booking uncertain = claimed.afterReply(BookingAction.CREATE, new CalendarReply.Unknown(), NOW).booking();
+
+        assertThat(claimed.calendar()).contains(CalendarProvider.SIMULATOR);
+        assertThat(uncertain.calendar()).as("kept by every later step").contains(CalendarProvider.SIMULATOR);
+        assertThat(uncertain.handledBy(CalendarProvider.SIMULATOR)).isTrue();
+        assertThat(uncertain.handledBy(CalendarProvider.GOOGLE)).isFalse();
+        assertThatThrownBy(() -> uncertain.claim(NOW, Duration.ofSeconds(60), CalendarProvider.GOOGLE))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(uncertain.confirmManually(manual(), NOW).calendar()).contains(CalendarProvider.SIMULATOR);
+    }
+
+    @Test
     void aLookupStartedByCancellingOrConfirmingWaitsForACallStillInFlight() {
-        Booking inFlight = requested(WINDOW).claim(NOW, Duration.ofSeconds(60));
+        Booking inFlight = requested(WINDOW).claim(NOW, Duration.ofSeconds(60), CalendarProvider.SIMULATOR);
 
         Booking cancelling = inFlight.startCancellation(NOW.plusSeconds(1)).booking();
         Booking manual = inFlight.confirmManually(manual(), NOW.plusSeconds(1));

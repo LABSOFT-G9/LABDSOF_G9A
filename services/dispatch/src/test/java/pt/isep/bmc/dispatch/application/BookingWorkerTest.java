@@ -10,6 +10,7 @@ import pt.isep.bmc.dispatch.application.command.BookingWorker;
 import pt.isep.bmc.dispatch.domain.booking.Booking;
 import pt.isep.bmc.dispatch.domain.booking.BookingSource;
 import pt.isep.bmc.dispatch.domain.booking.BookingState;
+import pt.isep.bmc.dispatch.domain.booking.CalendarProvider;
 import pt.isep.bmc.dispatch.domain.booking.CalendarReply;
 import pt.isep.bmc.dispatch.domain.event.BookingConfirmed;
 import pt.isep.bmc.dispatch.domain.event.BookingStateChanged;
@@ -204,7 +205,7 @@ class BookingWorkerTest {
     @Test
     void aClaimedBookingIsNotDueAgainUntilItsLeaseEnds() {
         Booking claimed = booking().claim(f.clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS),
-                Duration.ofSeconds(60));
+                Duration.ofSeconds(60), CalendarProvider.SIMULATOR);
         f.ports.bookings.put(claimed.id(), claimed);
 
         assertThat(worker.runDue()).isZero();
@@ -244,5 +245,37 @@ class BookingWorkerTest {
         assertThat(calendar.count("create")).as("never recreated").isEqualTo(1);
         assertThat(lastEvent()).isInstanceOfSatisfying(BookingStateChanged.class,
                 e -> assertThat(e.bookingState()).isEqualTo(BookingState.DISCREPANCY));
+    }
+
+    @Test
+    void aBookingNotYetSentIsTakenByTheActiveCalendar() {
+        calendar.provider = CalendarProvider.GOOGLE;
+
+        assertThat(worker.runDue()).isEqualTo(1);
+
+        assertThat(booking().calendar()).contains(CalendarProvider.GOOGLE);
+        assertThat(booking().state()).isEqualTo(BookingState.CONFIRMED);
+    }
+
+    @Test
+    void switchingCalendarNeverRecreatesABookingSentToTheOtherOne() {
+        calendar.creates.add(new CalendarReply.Unknown());
+        worker.runDue();
+        assertThat(booking().state()).isEqualTo(BookingState.UNCERTAIN);
+        Booking uncertain = booking();
+
+        calendar.provider = CalendarProvider.GOOGLE;
+        later(600);
+
+        assertThat(worker.runDue()).as("the simulator's booking waits").isZero();
+        assertThat(booking()).isEqualTo(uncertain);
+        assertThat(calendar.calls).hasSize(1);
+
+        calendar.provider = CalendarProvider.SIMULATOR;
+        calendar.finds.add(new CalendarReply.Booked("SIM-BK-55821"));
+
+        assertThat(worker.runDue()).as("handled again once the simulator is active").isEqualTo(1);
+        assertThat(booking().state()).isEqualTo(BookingState.CONFIRMED);
+        assertThat(calendar.count("create")).as("never sent twice").isEqualTo(1);
     }
 }

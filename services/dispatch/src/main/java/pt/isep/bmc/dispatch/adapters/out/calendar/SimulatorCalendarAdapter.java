@@ -20,6 +20,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import pt.isep.bmc.dispatch.application.port.out.CalendarPort;
 import pt.isep.bmc.dispatch.domain.booking.BookingId;
+import pt.isep.bmc.dispatch.domain.booking.CalendarProvider;
 import pt.isep.bmc.dispatch.domain.booking.CalendarReply;
 import pt.isep.bmc.dispatch.domain.intervention.TimeWindow;
 import tools.jackson.databind.json.JsonMapper;
@@ -46,6 +47,11 @@ class SimulatorCalendarAdapter implements CalendarPort {
         this.properties = properties;
         this.json = json;
         this.http = HttpClient.newBuilder().connectTimeout(properties.timeout()).build();
+    }
+
+    @Override
+    public CalendarProvider provider() {
+        return CalendarProvider.SIMULATOR;
     }
 
     @Override
