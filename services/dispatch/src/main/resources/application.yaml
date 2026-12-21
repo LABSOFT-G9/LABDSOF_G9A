@@ -81,9 +81,15 @@ bmc:
     csrf-header: ${CSRF_HEADER:X-BMC-CSRF}
   seed-synthetic: ${BMC_SEED_SYNTHETIC:false}
   # US-08: the calendar simulator (ADR-006) and the booking worker, which
-  # runs with the other scheduled jobs (bmc.scheduling.enabled).
+  # runs with the other scheduled jobs (bmc.scheduling.enabled). US-13:
+  # CALENDAR_PROVIDER=google books into one Google calendar instead, with a
+  # service account's key mounted as a secret file (never in Git or an image).
   calendar:
+    provider: ${CALENDAR_PROVIDER:simulator}
     base-url: ${CALENDAR_BASE_URL:http://calendar-sim:8080}
+    google:
+      calendar-id: ${CALENDAR_GOOGLE_CALENDAR_ID:}
+      credentials-file: ${CALENDAR_GOOGLE_CREDENTIALS_FILE:}
     timeout: PT5S
     worker-interval: PT1S
   idempotency:
