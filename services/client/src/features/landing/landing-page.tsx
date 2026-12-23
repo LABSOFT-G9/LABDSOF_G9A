@@ -4,6 +4,7 @@ import {
   Bell,
   Building2,
   Contrast,
+  GraduationCap,
   HardHat,
   House,
   LockKeyhole,
@@ -23,6 +24,15 @@ import { t } from "@/shared/i18n";
 import { buildingLayout, floorOf } from "@/shared/lib/building";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
+// The team's GitHub pictures, copied here because the CSP allows images from 'self' only. To refresh one:
+// curl -L "https://github.com/<handle>.png?size=192" -o x && sips -s format png -Z 192 x --out team/<handle>.png
+import avatar1201244 from "@/features/landing/team/1201244.png";
+import avatarAfOliveira from "@/features/landing/team/Af-Oliveira.png";
+import avatarIsepMartimOliveira from "@/features/landing/team/IsepMartimOliveira.png";
+import avatarPhenriquerafael from "@/features/landing/team/Phenriquerafael.png";
+import avatarRmotafreitas from "@/features/landing/team/rmotafreitas.png";
+// ISEP's current logo (www.isep.ipp.pt/img/logo_20261007.png), scaled to 930 px wide.
+import isepLogo from "@/features/landing/isep-logo.png";
 
 const L = t.landing;
 const DEMO_FLOOR = floorOf(L.workflow.demo.area);
@@ -52,6 +62,7 @@ export function LandingPage() {
         <Workflow />
         <Roles />
         <Trust />
+        <About />
         <Close />
       </main>
       <footer className="border-t py-8">
@@ -83,6 +94,9 @@ function Header() {
           </a>
           <a href="#trust" className="hover:text-foreground underline-offset-4 hover:underline">
             {L.nav.trust}
+          </a>
+          <a href="#about" className="hover:text-foreground underline-offset-4 hover:underline">
+            {L.nav.about}
           </a>
         </nav>
         <div className="flex items-center gap-1">
@@ -313,6 +327,111 @@ function Trust() {
         </ul>
       </div>
     </section>
+  );
+}
+
+const REPOSITORY = "https://github.com/LABSOFT-G9/LABDSOF_G9A";
+const ISEP = "https://www.isep.ipp.pt/";
+/** ISEP's page for the Master's in Informatics Engineering, whose curriculum lists LABDSOF. */
+const MASTER = "https://www.isep.ipp.pt/Course/Course/87";
+
+type Member = (typeof L.about.members)[number];
+
+const AVATARS: Record<Member["github"], string> = {
+  Phenriquerafael: avatarPhenriquerafael,
+  rmotafreitas: avatarRmotafreitas,
+  "Af-Oliveira": avatarAfOliveira,
+  "1201244": avatar1201244,
+  IsepMartimOliveira: avatarIsepMartimOliveira,
+};
+
+/** Who builds BMC and why: the course it is made for, then one card per member, each a link to their GitHub profile. */
+function About() {
+  return (
+    <section id="about" aria-labelledby="about-title" className={SECTION}>
+      <div className={cn(WRAP, "space-y-10")}>
+        <div className="max-w-3xl space-y-4">
+          <a
+            href={ISEP}
+            className={cn(
+              "focus-visible:ring-ring/50 inline-block rounded-md outline-none focus-visible:ring-[3px]",
+              LIFT,
+            )}
+          >
+            {/* Black on transparent: inverted to white on the dark theme. */}
+            <img src={isepLogo} alt={L.about.isep} width={930} height={100} className="h-10 w-auto dark:invert" />
+          </a>
+          <p className="text-muted-foreground text-sm font-medium">{L.about.eyebrow}</p>
+          <h2 id="about-title" className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            {L.about.title}
+          </h2>
+          <p className="text-lg text-pretty">{L.about.lead}</p>
+          <p className="text-muted-foreground text-pretty">{L.about.purpose}</p>
+          <p className="text-muted-foreground text-pretty">{L.about.context}</p>
+          <p className="text-muted-foreground text-pretty">{L.about.choice}</p>
+          <div className="flex flex-wrap gap-3 pt-2">
+            <Button asChild variant="outline" className={LIFT}>
+              <a href={REPOSITORY}>
+                <GitHubMark />
+                {L.about.repository}
+              </a>
+            </Button>
+            <Button asChild variant="outline" className={LIFT}>
+              <a href={MASTER}>
+                <GraduationCap aria-hidden />
+                {L.about.master}
+              </a>
+            </Button>
+          </div>
+        </div>
+        <ul aria-label={L.about.team} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {L.about.members.map((member) => (
+            <li key={member.github} className="min-w-0">
+              <a
+                href={`https://github.com/${member.github}`}
+                className={cn(
+                  "bg-card hover:border-primary focus-visible:ring-ring/50 flex h-full min-w-0 flex-col items-center gap-3 rounded-2xl border p-5 text-center outline-none focus-visible:ring-[3px]",
+                  LIFT,
+                )}
+              >
+                <img
+                  src={AVATARS[member.github]}
+                  alt=""
+                  width={96}
+                  height={96}
+                  loading="lazy"
+                  decoding="async"
+                  className="bg-muted size-20 rounded-full border object-cover"
+                />
+                <div className="space-y-1">
+                  <h3 className="font-semibold">{member.name}</h3>
+                  <p className="text-sm font-medium">{member.role}</p>
+                  <p className="text-muted-foreground text-xs">{member.area}</p>
+                </div>
+                <span className="text-primary mt-auto flex items-center gap-1.5 text-xs font-medium">
+                  <GitHubMark className="size-3.5 shrink-0" />
+                  {/* Wraps after the slash first; inside the handle only when even that does not fit. */}
+                  <span className="min-w-0 wrap-anywhere">
+                    github.com/
+                    <wbr />
+                    {member.github}
+                  </span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/** GitHub's mark, drawn inline: lucide has no brand icons and the CSP allows no remote ones. */
+function GitHubMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden className={cn("size-4", className)}>
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
+    </svg>
   );
 }
 

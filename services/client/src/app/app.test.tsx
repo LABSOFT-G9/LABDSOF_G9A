@@ -69,6 +69,33 @@ describe("app (mock adapters)", () => {
     expect(takeReturnTo()).toBe("/issues");
   });
 
+  it("introduces the team on the landing page, each card linking to the member's GitHub profile", async () => {
+    renderApp("/");
+
+    await screen.findByRole("heading", { level: 2, name: "About us" });
+    expect(screen.getAllByRole("link", { name: "About us" })[0]).toHaveAttribute("href", "#about");
+    expect(screen.getByRole("link", { name: /Instituto Superior de Engenharia do Porto/ })).toHaveAttribute(
+      "href",
+      "https://www.isep.ipp.pt/",
+    );
+    expect(screen.getByRole("link", { name: "The master's at ISEP" })).toHaveAttribute(
+      "href",
+      "https://www.isep.ipp.pt/Course/Course/87",
+    );
+    const team = screen.getByRole("list", { name: "The team" });
+    for (const [name, handle] of [
+      ["Pedro Rafael", "Phenriquerafael"],
+      ["Ricardo Freitas", "rmotafreitas"],
+      ["Afonso Oliveira", "Af-Oliveira"],
+      ["Sandro Dias", "1201244"],
+      ["Martim Oliveira", "IsepMartimOliveira"],
+    ] as const) {
+      const card = within(team).getByRole("link", { name: new RegExp(name) });
+      expect(card).toHaveAttribute("href", `https://github.com/${handle}`);
+      expect(card.querySelector("img")).not.toBeNull();
+    }
+  });
+
   it("titles each page and moves focus to its heading after navigating", async () => {
     const user = userEvent.setup();
     localStorage.setItem("bmc-mock-persona", "resident-a1");

@@ -73,7 +73,7 @@ export const en = {
   },
   landing: {
     title: "Fault coordination for condominium buildings",
-    nav: { workflow: "Workflow", roles: "Roles", trust: "Privacy" },
+    nav: { workflow: "Workflow", roles: "Roles", trust: "Privacy", about: "About us" },
     signIn: "Sign in",
     eyebrow: "For residents, administrators and contractors",
     heading: "Fault coordination for condominium buildings",
@@ -189,9 +189,53 @@ export const en = {
         },
       },
     },
+    about: {
+      title: "About us",
+      eyebrow: "ISEP · MEI · LABDSOF 2026/27 · Team G9A",
+      lead: "BMC is team G9A's project for Laboratório de Desenvolvimento de Software (LABDSOF), a course in the second year of ISEP's Master's in Informatics Engineering (MEI), in its Software Engineering branch.",
+      // From the course's own page on ISEP's site (MEI curriculum) and LABDSOF-26-27-Assignment.md §1.
+      purpose:
+        "The course brings what the master's first year teaches about software engineering and its management into one larger team project.",
+      context:
+        "Each team works as a startup, with the teaching staff as investors: it finds a problem a community has with disruptions to everyday life, tests it against evidence, and delivers a credible minimum viable product.",
+      choice:
+        "We chose faults in condominium buildings, and how residents, administrators and contractors coordinate them from report to closure.",
+      isep: "ISEP — Instituto Superior de Engenharia do Porto",
+      master: "The master's at ISEP",
+      repository: "See the code on GitHub",
+      team: "The team",
+      // Roles from documents/governance/team-working-agreement.md §2; accounts from the repository's contributors.
+      members: [
+        {
+          github: "Phenriquerafael",
+          name: "Pedro Rafael",
+          role: "Project manager",
+          area: "Frontend and user experience",
+        },
+        { github: "rmotafreitas", name: "Ricardo Freitas", role: "Tech lead", area: "Issue backend" },
+        {
+          github: "Af-Oliveira",
+          name: "Afonso Oliveira",
+          role: "Business analyst and product owner",
+          area: "Intervention backend and integrations",
+        },
+        {
+          github: "1201244",
+          name: "Sandro Dias",
+          role: "AI evaluation and data quality",
+          area: "AI and asynchronous processing",
+        },
+        {
+          github: "IsepMartimOliveira",
+          name: "Martim Oliveira",
+          role: "DevOps, QA and security",
+          area: "Infrastructure and operational quality",
+        },
+      ],
+    },
     close: { title: "Report the next fault in BMC", action: "Sign in to BMC" },
     footer:
-      "BMC — Building Maintenance Coordinator · ISEP LABDSOF 2026/27 · Every name and building shown is synthetic.",
+      "BMC — Building Maintenance Coordinator · ISEP LABDSOF 2026/27 · The demo's people, buildings and issues are synthetic.",
     home: "Home",
     backHome: "What is BMC?",
   },
