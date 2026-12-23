@@ -4,8 +4,9 @@ import { ArrowLeft } from "lucide-react";
 import { useServices } from "@/app/context";
 import type { IssueState } from "@/contracts/issue";
 import { hasBuildingRole, useSession } from "@/features/auth";
-import { BookingPanel, InterventionRequestPanel } from "@/features/interventions";
+import { BookingPanel, InterventionRequestPanel, WorkPanel } from "@/features/interventions";
 import { historyQuery, issueQuery } from "@/features/issues/api";
+import { ClosurePanel } from "@/features/issues/closure-panel";
 import { IssueHistory } from "@/features/issues/issue-history";
 import { IssueLocation } from "@/features/issues/issue-location";
 import { IssueProgress } from "@/features/issues/issue-progress";
@@ -104,6 +105,8 @@ export function IssuePage({ issueId }: { issueId: string }) {
           {isAdministrator && DISPATCHABLE.includes(issue.state) ? <InterventionRequestPanel issue={issue} /> : null}
 
           {isAdministrator && !BEFORE_DISPATCH.includes(issue.state) ? <BookingPanel issueId={issue.issueId} /> : null}
+          {isAdministrator && !BEFORE_DISPATCH.includes(issue.state) ? <WorkPanel issueId={issue.issueId} /> : null}
+          {isAdministrator ? <ClosurePanel issue={issue} inDispatch={!BEFORE_DISPATCH.includes(issue.state)} /> : null}
 
           {isAdministrator ? (
             <>

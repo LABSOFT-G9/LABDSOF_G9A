@@ -1,0 +1,39 @@
+1
+00:00:00,405 --> 00:00:06,507
+Residents mostly reach BMC on a phone, so this part is recorded at phone width. Resident A1 is signed in.
+
+2
+00:00:06,547 --> 00:00:12,215
+“Reports” lists the faults this resident has sent. A water leak has just appeared in the garage.
+
+3
+00:00:12,255 --> 00:00:18,740
+The form asks for the building, where the fault is, and what is wrong. Sending it empty explains what is missing.
+
+4
+00:00:18,780 --> 00:00:23,104
+The area comes from the building’s own list: common areas and units.
+
+5
+00:00:23,144 --> 00:00:30,204
+The description is free text, in Portuguese here: water is dripping from the garage ceiling onto the electrical installation.
+
+6
+00:00:30,244 --> 00:00:35,337
+If the connection drops, BMC says so and blocks sending. The text stays in the form.
+
+7
+00:00:35,377 --> 00:00:41,145
+Back online, the report is sent with an idempotency key, so a retry never creates a second report.
+
+8
+00:00:41,185 --> 00:00:46,372
+The receipt confirms it with a report ID. The building’s administrator can now see it.
+
+9
+00:00:46,412 --> 00:00:52,661
+The report page shows its status and text. Only this resident and the building’s administrators can read it.
+
+10
+00:00:52,701 --> 00:00:58,993
+Every report opens an issue. The resident follows the issue, and gets a notification that the report arrived.

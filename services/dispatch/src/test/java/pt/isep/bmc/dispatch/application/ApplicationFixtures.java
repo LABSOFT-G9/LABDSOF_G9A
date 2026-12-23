@@ -66,7 +66,7 @@ final class ApplicationFixtures {
 
     static ProjectedMembership membership(
             MembershipId id, UserId user, BuildingId building, String role, boolean active, long version) {
-        return new ProjectedMembership(id, user, building, role, active, version, NOW.minusSeconds(3600));
+        return new ProjectedMembership(id, user, building, role, active, version, null, null, NOW.minusSeconds(3600));
     }
 
     /** The ports with the three memberships and the three contractors. */

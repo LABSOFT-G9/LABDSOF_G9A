@@ -48,6 +48,21 @@ public record InterventionProjection(
     }
 
     /**
+     * Dispatch closes a {@code completion_reported} intervention when the
+     * issue is resolved or cancelled, and sends no event for it (US-09-01).
+     * Issue's copy follows here: {@code closed}, keeping the last version
+     * Dispatch sent, so a newer event (a rework Dispatch handled before the
+     * closure) still replaces it. Any other state is left to Dispatch's events.
+     */
+    public Optional<InterventionProjection> closedWithTheIssue(Instant now) {
+        if (state != InterventionState.COMPLETION_REPORTED) {
+            return Optional.empty();
+        }
+        return Optional.of(new InterventionProjection(interventionId, issueId, InterventionState.CLOSED, lastVersion,
+                contractorUserId, firstAppliedAt, now));
+    }
+
+    /**
      * The contractor a late event names, when Issue did not know it yet: an event applied first (such as
      * {@code BookingConfirmed}) does not name one. The state and the version stay; a Dispatch intervention never
      * changes contractor, so this only fills the gap.

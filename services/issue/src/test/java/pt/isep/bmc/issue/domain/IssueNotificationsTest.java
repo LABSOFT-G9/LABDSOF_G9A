@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
@@ -132,29 +131,58 @@ class IssueNotificationsTest {
     // --- Issue's own events ---
 
     @Test
-    void aReportIsReceiptedToItsAuthorByIdOnly() {
+    void aReportIsReceiptedToItsAuthorAndAnnouncedToTheBuildingsAdministratorsByIdOnly() {
         Issue issue = issue(IssueState.RECEIVED, 1, false);
         ReportId report = new ReportId(UUID.randomUUID());
-        AtomicInteger reads = new AtomicInteger();
         List<NotificationRequested> requests = IssueNotifications.forIssueEvent(
                 new ReportSubmitted(report, issue.id(), IssueTest.AREA, BUILDING, 1, NOW), SOURCE, issue, REPORTER,
-                null, () -> {
-                    reads.incrementAndGet();
-                    return audience(issue).get();
-                }, NOW);
+                "Garage level -1", audience(issue), NOW);
 
-        assertThat(requests).singleElement().satisfies(request -> {
-            assertThat(request.templateKey()).isEqualTo("report.received");
-            assertThat(request.recipients()).containsExactly(REPORTER);
-            assertThat(request.params()).containsExactly(entry("reportId", report.toString()));
-            assertThat(request.priority()).isEqualTo("normal");
-            assertThat(request.sourceEventId()).isEqualTo(SOURCE);
-            assertThat(request.issueId()).isEqualTo(issue.id());
-            assertThat(request.buildingId()).isEqualTo(BUILDING);
-            assertThat(request.aggregateVersion()).isEqualTo(1);
-            assertThat(request.type()).isEqualTo("NotificationRequested");
+        assertThat(requests).satisfiesExactly(receipt -> {
+            assertThat(receipt.templateKey()).isEqualTo("report.received");
+            assertThat(receipt.recipients()).containsExactly(REPORTER);
+            assertThat(receipt.params()).containsExactly(entry("reportId", report.toString()));
+            assertThat(receipt.priority()).isEqualTo("normal");
+            assertThat(receipt.sourceEventId()).isEqualTo(SOURCE);
+            assertThat(receipt.issueId()).isEqualTo(issue.id());
+            assertThat(receipt.buildingId()).isEqualTo(BUILDING);
+            assertThat(receipt.aggregateVersion()).isEqualTo(1);
+            assertThat(receipt.type()).isEqualTo("NotificationRequested");
+        }, reported -> {
+            // Active administrators of the building only: not the residents, nor anyone of another building.
+            assertThat(reported.templateKey()).isEqualTo("issue.reported");
+            assertThat(reported.recipients()).containsExactly(ADMIN, OTHER_ADMIN);
+            assertThat(reported.params()).containsOnly(entry("issueId", issue.id().toString()),
+                    entry("areaLabel", "Garage level -1"));
+            assertThat(reported.priority()).isEqualTo("normal");
+            assertThat(reported.sourceEventId()).isEqualTo(SOURCE);
         });
-        assertThat(reads).as("the receipt needs no audience").hasValue(0);
+        assertThat(requests).extracting(NotificationRequested::notificationId).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void anAdministratorWhoReportsOnBehalfOfAResidentIsNotToldAboutTheirOwnReport() {
+        Issue issue = issue(IssueState.RECEIVED, 1, false);
+        List<NotificationRequested> requests = IssueNotifications.forIssueEvent(
+                new ReportSubmitted(new ReportId(UUID.randomUUID()), issue.id(), IssueTest.AREA, BUILDING, 1, NOW),
+                SOURCE, issue, ADMIN, null, audience(issue), NOW);
+
+        assertThat(requests).extracting(NotificationRequested::templateKey)
+                .containsExactly("report.received", "issue.reported");
+        assertThat(requests.get(1).recipients()).containsExactly(OTHER_ADMIN);
+        assertThat(requests.get(1).params()).as("no area label to show")
+                .containsExactly(entry("issueId", issue.id().toString()));
+    }
+
+    @Test
+    void aReportInABuildingWithNoOtherAdministratorAnnouncesItToNobody() {
+        memberships.removeIf(m -> m.userId().equals(OTHER_ADMIN));
+        Issue issue = issue(IssueState.RECEIVED, 1, false);
+        List<NotificationRequested> requests = IssueNotifications.forIssueEvent(
+                new ReportSubmitted(new ReportId(UUID.randomUUID()), issue.id(), IssueTest.AREA, BUILDING, 1, NOW),
+                SOURCE, issue, ADMIN, "Garage level -1", audience(issue), NOW);
+
+        assertThat(requests).extracting(NotificationRequested::templateKey).containsExactly("report.received");
     }
 
     @Test

@@ -69,6 +69,18 @@
       <version>0.0.1-SNAPSHOT</version>
     </dependency>
 
+    <!-- Event payloads as Java types generated from contracts/proto (EN-02-02,
+         #78), written as proto3 JSON with JsonFormat. Versions from Spring
+         Boot's protobuf-bom; protoc below uses the same version. -->
+    <dependency>
+      <groupId>com.google.protobuf</groupId>
+      <artifactId>protobuf-java</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.google.protobuf</groupId>
+      <artifactId>protobuf-java-util</artifactId>
+    </dependency>
+
     <!-- Tests -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -119,6 +131,27 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+      <!-- Generates the Java types of every message in contracts/proto (one Buf
+           module, the only source of the payload fields) into
+           target/generated-sources. Version from Spring Boot's plugin
+           management; protoc is downloaded from Maven Central. -->
+      <plugin>
+        <groupId>io.github.ascopes</groupId>
+        <artifactId>protobuf-maven-plugin</artifactId>
+        <configuration>
+          <protoc>${protobuf-java.version}</protoc>
+          <sourceDirectories>
+            <sourceDirectory>${project.basedir}/../../contracts/proto</sourceDirectory>
+          </sourceDirectories>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>generate</goal>
+            </goals>
+          </execution>
+        </executions>
       </plugin>
       <!-- Unit and architecture tests: *Test (surefire). Integration tests
            against a real MySQL 8.4 container: *IT (failsafe, `mvn verify`). -->

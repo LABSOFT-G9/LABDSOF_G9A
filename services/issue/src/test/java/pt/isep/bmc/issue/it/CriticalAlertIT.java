@@ -88,7 +88,8 @@ class CriticalAlertIT extends IntegrationTestSupport {
 
         // Triage is still requested: the check replaces neither the suggestion nor the decision.
         assertThat(jdbc.sql("SELECT event_type FROM outbox ORDER BY created_at, event_type").query(String.class).list())
-                .containsExactlyInAnyOrder("ReportSubmitted", "NotificationRequested", "TriageRequested");
+                .containsExactlyInAnyOrder("ReportSubmitted", "NotificationRequested", "NotificationRequested",
+                        "TriageRequested");
         assertThat(jdbc.sql("SELECT urgency FROM issues WHERE id = :id").param("id", issueId).query().singleRow())
                 .containsEntry("urgency", null);
     }

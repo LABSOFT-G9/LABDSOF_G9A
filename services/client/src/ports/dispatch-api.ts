@@ -3,11 +3,13 @@ import type {
   AssignmentList,
   BookingCommandResult,
   ChangeTerms,
+  CompletionReportInput,
   ContractorReplaced,
   ContractorResponse,
   DraftIntervention,
   DraftReceipt,
   EligibleContractors,
+  ExecutionResult,
   InterventionList,
   ManualConfirmation,
   ProposalApproved,
@@ -106,4 +108,33 @@ export interface DispatchApi {
     confirmation: ManualConfirmation,
     idempotencyKey: string,
   ): Promise<BookingCommandResult>;
+
+  /**
+   * The assigned contractor starts the work (US-09), optional: `booked` → `in_progress`. `404` for anyone else;
+   * `409 INVALID_TRANSITION` / `VERSION_CONFLICT`, also with the issue's state once it is resolved or cancelled.
+   */
+  startWork(interventionId: string, version: number, idempotencyKey: string): Promise<ExecutionResult>;
+
+  /**
+   * The work is reported complete (US-09), from `booked` or `in_progress`: `completion_reported`, not a closure. By the
+   * assigned contractor, or by an administrator of the building with a reason. `400` per field (`summary`,
+   * `performedAt`, `reason`), then `409` as for start.
+   */
+  reportCompletion(
+    interventionId: string,
+    version: number,
+    report: CompletionReportInput,
+    idempotencyKey: string,
+  ): Promise<ExecutionResult>;
+
+  /**
+   * The building's administrator sends the latest report back (US-09), with a reason: `completion_reported` →
+   * `in_progress`. The report stays in the history with the reason. `400 reason`, then `409` as for start.
+   */
+  requestRework(
+    interventionId: string,
+    version: number,
+    reason: string,
+    idempotencyKey: string,
+  ): Promise<ExecutionResult>;
 }

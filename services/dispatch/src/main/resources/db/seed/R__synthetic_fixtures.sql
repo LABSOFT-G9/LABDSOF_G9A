@@ -1,7 +1,7 @@
 -- Synthetic fixtures for local and dev, loaded only when BMC_SEED_SYNTHETIC=true
 -- (FlywaySeedConfig). Every value is invented; nothing describes a real
--- person, company or building. Re-applied when this file changes; rows are
--- never deleted here.
+-- person, company or building. Re-applied when this file changes; the only
+-- row deleted here is the stand-in issue of section 2.
 
 -- 1. The synthetic contractor catalogue (US-06). Only Synthetic Plumbing Co.
 --    has a Keycloak account (synthetic.contractor@bmc.example, sub ...0301).
@@ -42,28 +42,12 @@ INSERT INTO contractor_coverage (contractor_id, building_id) VALUES
   ('0199f2a0-0000-7000-8000-00000000e006', '0199f2a0-0000-7000-8000-00000000b001')
 ON DUPLICATE KEY UPDATE building_id = building_id;
 
--- 2. TEMPORARY stand-in for the projections, until RabbitMQ is wired
---    (EN-02-02): normally only Issue's events write these tables. A row that an
---    event has already updated is left as it is.
---
---    The memberships Issue seeds (same IDs and versions as Issue's
---    R__synthetic_fixtures.sql): Administrator A (...0201) administers
---    Building A, Administrator B (...0202) Building B.
-INSERT INTO membership_projection (membership_id, user_id, building_id, role, active, version, applied_at) VALUES
-  ('0199f2a0-0000-7000-8000-00000000d001', '0199f2a0-0000-7000-8000-000000000101', '0199f2a0-0000-7000-8000-00000000b001', 'resident', TRUE, 1, '2026-01-01 00:00:00'),
-  ('0199f2a0-0000-7000-8000-00000000d002', '0199f2a0-0000-7000-8000-000000000102', '0199f2a0-0000-7000-8000-00000000b001', 'resident', TRUE, 1, '2026-01-01 00:00:00'),
-  ('0199f2a0-0000-7000-8000-00000000d003', '0199f2a0-0000-7000-8000-000000000111', '0199f2a0-0000-7000-8000-00000000b002', 'resident', TRUE, 1, '2026-01-01 00:00:00'),
-  ('0199f2a0-0000-7000-8000-00000000d004', '0199f2a0-0000-7000-8000-000000000201', '0199f2a0-0000-7000-8000-00000000b001', 'administrator', TRUE, 1, '2026-01-01 00:00:00'),
-  ('0199f2a0-0000-7000-8000-00000000d005', '0199f2a0-0000-7000-8000-000000000202', '0199f2a0-0000-7000-8000-00000000b002', 'administrator', TRUE, 1, '2026-01-01 00:00:00')
-ON DUPLICATE KEY UPDATE membership_id = membership_id;
-
---    One dispatchable plumbing issue in Building A. It exists in Dispatch ONLY:
---    Issue has no issue with this ID, so the client cannot open it from an
---    issue page. Use its ID directly:
---    GET /api/dispatch/contractors?issueId=0199f2a0-0000-7000-8000-00000000f001
-INSERT INTO issue_projection
-  (issue_id, building_id, state, version, dispatchable, category, urgency, area_label, published_summary_id, applied_at)
-VALUES
-  ('0199f2a0-0000-7000-8000-00000000f001', '0199f2a0-0000-7000-8000-00000000b001', 'triaged', 2, TRUE,
-   'plumbing', 'high', 'Garage level -1', NULL, '2026-01-01 00:00:00')
-ON DUPLICATE KEY UPDATE issue_id = issue_id;
+-- 2. The stand-in for the projections, from before RabbitMQ was wired, is
+--    gone (#154, row 13): Issue's events now fill membership_projection and
+--    issue_projection, as everywhere else. Its membership rows had the same
+--    IDs and versions as Issue's, so where they exist they are what Issue's
+--    events would write, and stay. The issue it added (...f001) never existed
+--    in Issue; it is removed unless an intervention was already made for it.
+DELETE FROM issue_projection
+ WHERE issue_id = '0199f2a0-0000-7000-8000-00000000f001'
+   AND NOT EXISTS (SELECT 1 FROM interventions WHERE issue_id = '0199f2a0-0000-7000-8000-00000000f001');

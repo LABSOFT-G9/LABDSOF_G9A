@@ -27,7 +27,11 @@ import pt.isep.bmc.issue.domain.issue.IssueState;
  *       with one version).</li>
  *   <li>A resolved or cancelled issue never moves: the event is shown in
  *       history only, and Dispatch is ending the intervention anyway. Its
- *       projection still follows, so a reopened issue has no active one left.</li>
+ *       projection still follows, so a reopened issue has no active one left.
+ *       A late {@code completion_reported} is stored as {@code closed}: Dispatch
+ *       closed that intervention with the issue and sends no event for it.
+ *       Dispatch refuses a completion once it has handled the closure, so the
+ *       report came first.</li>
  *   <li>An event of an intervention Issue knows is applied when it is newer
  *       than the last version applied for it, and while the intervention has
  *       not ended. Otherwise it is shown in history only, and still gives the
@@ -80,8 +84,11 @@ public final class DispatchEventIntake {
         }
         if (!issue.state().isOpen()) {
             Optional<InterventionProjection> followed = known
-                    .filter(p -> !p.state().isTerminal() && event.aggregateVersion() > p.lastVersion())
-                    .map(p -> p.next(event, now))
+                    .filter(p -> followsAfterClosure(p) && event.aggregateVersion() > p.lastVersion())
+                    .map(p -> {
+                        InterventionProjection next = p.next(event, now);
+                        return next.closedWithTheIssue(now).orElse(next);
+                    })
                     .or(() -> known.flatMap(p -> p.withContractorOf(event, now)));
             return historyOnly(issue, followed, event, DispatchEventRecord.ISSUE_CLOSED, sequence, now);
         }
@@ -104,6 +111,17 @@ public final class DispatchEventIntake {
             return failed(event, DispatchEventRecord.NOT_DISPATCHABLE, now);
         }
         return applied(issue, InterventionProjection.first(event, now), event, sequence, areaLabel, now);
+    }
+
+    /**
+     * After the issue's closure, the projection follows every newer event
+     * until Dispatch's own end. {@code declined} and {@code cancelled} are
+     * Dispatch's and final. {@code closed} is Issue's inference (Dispatch never
+     * sends it), so a newer event, such as a rework Dispatch handled before the
+     * closure, replaces it.
+     */
+    private static boolean followsAfterClosure(InterventionProjection projection) {
+        return !projection.state().isTerminal() || projection.state() == InterventionState.CLOSED;
     }
 
     private static DispatchOutcome applied(

@@ -21,8 +21,8 @@ import tools.jackson.databind.json.JsonMapper;
  * Every event type Issue writes to its outbox either has a queue bound to it in
  * {@code infra/rabbitmq/definitions.json} or is listed in
  * {@code bmc.messaging.outbox.not-published-types} (EN-02-02). A type with
- * neither is returned by the broker, and a returned row stops the publisher:
- * every later row stays {@code pending}. Each service passes on its own, so
+ * neither is returned by the broker: its routing key is parked and its events
+ * stay {@code pending} until a queue is bound (EN-02-07). Each service passes on its own, so
  * only this check catches an event added by one PR and bound by another.
  */
 class EventRoutingTest {

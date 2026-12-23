@@ -40,8 +40,8 @@ class IdempotencyIT extends IntegrationTestSupport {
         assertThat(retry.json()).isEqualTo(first.json());
         assertThat(retry.header("ETag")).isEqualTo(first.header("ETag"));
         assertThat(count("reports")).isEqualTo(1);
-        // ReportSubmitted, its receipt for the author (US-10-03) and TriageRequested.
-        assertThat(count("outbox")).isEqualTo(3);
+        // ReportSubmitted, the author's receipt and the administrator's issue.reported (US-10-03), TriageRequested.
+        assertThat(count("outbox")).isEqualTo(4);
     }
 
     @Test
@@ -94,8 +94,8 @@ class IdempotencyIT extends IntegrationTestSupport {
         assertThat(count("reports")).isEqualTo(1);
         assertThat(count("issues")).isEqualTo(1);
         assertThat(count("issue_history")).isEqualTo(1);
-        // ReportSubmitted, its receipt for the author (US-10-03) and TriageRequested.
-        assertThat(count("outbox")).isEqualTo(3);
+        // ReportSubmitted, the author's receipt and the administrator's issue.reported (US-10-03), TriageRequested.
+        assertThat(count("outbox")).isEqualTo(4);
         assertThat(count("idempotency_keys")).isEqualTo(1);
     }
 

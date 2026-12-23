@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import pt.isep.bmc.dispatch.application.command.ProposalApproved;
 import pt.isep.bmc.dispatch.application.error.IdempotencyKeyReusedException;
 import pt.isep.bmc.dispatch.domain.event.InterventionApproved;
+import pt.isep.bmc.dispatch.domain.event.NotificationRequested;
 import pt.isep.bmc.dispatch.domain.intervention.InterventionState;
 import pt.isep.bmc.dispatch.domain.shared.AccessDeniedException;
 import pt.isep.bmc.dispatch.domain.shared.BusinessRuleException;
@@ -55,6 +56,17 @@ class ApproveProposalServiceTest {
                 assertThat(e.contractorDisplayName()).isEqualTo(PLUMBER.displayName());
                 assertThat(e.approvedProposalVersion()).isEqualTo(1);
                 assertThat(e.interventionState()).isEqualTo(InterventionState.SENT);
+            });
+        });
+        // US-10-03: the contractor is told in the same transaction, by intervention ID and area, never the terms.
+        assertThat(f.ports.notifications).singleElement().satisfies(row -> {
+            assertThat(row.correlationId()).isEqualTo("c-approve");
+            assertThat(row.event()).isInstanceOfSatisfying(NotificationRequested.class, request -> {
+                assertThat(request.templateKey()).isEqualTo("contractor.request_sent");
+                assertThat(request.recipients()).containsExactly(CONTRACTOR_LOGIN);
+                assertThat(request.params()).containsOnlyKeys("interventionId", "areaLabel")
+                        .containsEntry("interventionId", f.interventionId.value().toString());
+                assertThat(request.sourceEventId()).isEqualTo(f.ports.outbox.get(0).eventId().toString());
             });
         });
     }
@@ -140,6 +152,7 @@ class ApproveProposalServiceTest {
         assertThat(again).isEqualTo(new ProposalApproved(first.interventionId(), first.state(), first.version(),
                 first.approvedProposalVersion(), true));
         assertThat(f.ports.outbox).hasSize(1);
+        assertThat(f.ports.notifications).as("the contractor is told once").hasSize(1);
     }
 
     @Test

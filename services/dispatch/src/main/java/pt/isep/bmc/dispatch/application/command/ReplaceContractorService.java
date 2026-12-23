@@ -104,6 +104,6 @@ public final class ReplaceContractorService implements ReplaceContractorUseCase 
     }
 
     private AdministratorAccess access(ReplaceContractorCommand command) {
-        return AdministratorAccess.of(command.actor(), memberships.findByUser(command.actor()));
+        return AdministratorAccess.of(command.actor(), memberships.findByUser(command.actor()), clock.instant());
     }
 }

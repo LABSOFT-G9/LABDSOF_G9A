@@ -1,0 +1,39 @@
+1
+00:00:00,410 --> 00:00:07,711
+Next, the administrator shares a short summary with the building. Residents see the summary, never the report text or who sent it.
+
+2
+00:00:07,751 --> 00:00:11,356
+The summary is published, and the history records it.
+
+3
+00:00:12,138 --> 00:00:16,510
+Resident A2 lives in the same building and did not report this fault.
+
+4
+00:00:16,550 --> 00:00:20,251
+The shared issue appears in A2’s list, marked “Shared”.
+
+5
+00:00:20,291 --> 00:00:25,959
+A2 sees the summary, the status and the triage. The original report and its author stay private.
+
+6
+00:00:25,999 --> 00:00:30,517
+One tap says “this affects me too”. BMC shows only the count, never who.
+
+7
+00:00:30,557 --> 00:00:35,526
+Following the issue is a separate choice: A2 asks to be notified when it changes.
+
+8
+00:00:36,340 --> 00:00:40,281
+Resident B1 lives in another building, Synthetic Building B.
+
+9
+00:00:40,321 --> 00:00:43,253
+Building A’s issue is not in B1’s list.
+
+10
+00:00:43,293 --> 00:00:50,497
+Even with the direct link, the answer is “Page not found”. The Issue service checks membership of the building on every request.

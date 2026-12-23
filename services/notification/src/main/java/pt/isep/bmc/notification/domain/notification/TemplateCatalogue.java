@@ -34,6 +34,9 @@ public final class TemplateCatalogue {
     private static final Map<String, Template> TEMPLATES = index(List.of(
             new Template("report.received", Map.of("reportId", ID), Map.of(),
                     "Your report was received.", "/reports/{reportId}"),
+            // For the building's administrators: a new issue waits for triage (ADR-007, "Report received").
+            new Template("issue.reported", Map.of("issueId", ID), Map.of("areaLabel", LABEL),
+                    "A new issue was reported in a building you administer.", ISSUE_PAGE),
             new Template("issue.triaged", Map.of("issueId", ID), Map.of("category", TOKEN, "urgency", TOKEN),
                     "An issue you follow was triaged.", ISSUE_PAGE),
             new Template("issue.summary_published", Map.of("issueId", ID), Map.of("areaLabel", LABEL),

@@ -59,7 +59,7 @@ class ProjectionServiceTest {
     void membershipsAreAppliedByVersionAndARevocationEndsTheAccess() {
         MembershipId id = membershipId(4);
         assertThat(service.apply(membership(id, ADMIN_A, BUILDING_A, "administrator", true, 1))).isTrue();
-        assertThat(AdministratorAccess.of(ADMIN_A, ports.findByUser(ADMIN_A)).administers(BUILDING_A)).isTrue();
+        assertThat(AdministratorAccess.of(ADMIN_A, ports.findByUser(ADMIN_A), NOW).administers(BUILDING_A)).isTrue();
 
         assertThat(service.apply(membership(id, ADMIN_A, BUILDING_A, "administrator", false, 2))).isTrue();
         assertThat(service.apply(membership(id, ADMIN_A, BUILDING_A, "administrator", true, 1)))
@@ -68,7 +68,7 @@ class ProjectionServiceTest {
                 .as("a redelivered revocation").isFalse();
 
         assertThat(ports.memberships.get(id).version()).isEqualTo(2);
-        assertThat(AdministratorAccess.of(ADMIN_A, ports.findByUser(ADMIN_A)).administers(BUILDING_A)).isFalse();
+        assertThat(AdministratorAccess.of(ADMIN_A, ports.findByUser(ADMIN_A), NOW).administers(BUILDING_A)).isFalse();
     }
 
     @Test

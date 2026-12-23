@@ -35,11 +35,12 @@ public record Membership(
     /**
      * The event that tells other services this membership's current state:
      * granted while its status is active, revoked otherwise. Carries the
-     * membership's version, so a receiver can apply it in order.
+     * membership's version, so a receiver can apply it in order, and a grant
+     * carries the validity, so a receiver stops counting it when it ends.
      */
     public DomainEvent currentStateEvent(Instant occurredAt) {
         return status == MembershipStatus.ACTIVE
-                ? new MembershipGranted(id, userId, buildingId, role, version, occurredAt)
+                ? new MembershipGranted(id, userId, buildingId, role, version, validFrom, validUntil, occurredAt)
                 : new MembershipRevoked(id, userId, buildingId, role, version, occurredAt);
     }
 

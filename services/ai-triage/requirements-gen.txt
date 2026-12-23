@@ -1,0 +1,4 @@
+# Generates the contract types (generate_contracts.py) for the tests and the
+# image build. Pinned: the generated code names its protoc version, and
+# requirements.txt asks for a protobuf runtime at least that new.
+grpcio-tools==1.85.3

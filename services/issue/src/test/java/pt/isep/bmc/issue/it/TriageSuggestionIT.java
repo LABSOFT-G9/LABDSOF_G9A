@@ -170,7 +170,7 @@ class TriageSuggestionIT extends IntegrationTestSupport {
         Map<String, Object> data = dataOf(row);
         assertThat(data).containsEntry("issueId", issueId).containsEntry("state", "in_triage")
                 .containsEntry("version", 2).containsEntry("dispatchable", false)
-                .containsEntry("category", null).containsEntry("urgency", null);
+                .doesNotContainKeys("category", "urgency");
         assertThat(row.get("payload").toString()).doesNotContain(RATIONALE, "plumbing", "model-x-1");
     }
 

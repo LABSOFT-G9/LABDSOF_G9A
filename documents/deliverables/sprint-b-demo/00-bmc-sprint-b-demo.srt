@@ -1,0 +1,351 @@
+1
+00:00:20,308 --> 00:00:26,168
+BMC runs on the team’s AWS dev environment. Every account and every text in this video is synthetic.
+
+2
+00:00:26,208 --> 00:00:34,930
+Sign-in is handled by Keycloak, behind the Traefik edge. The app itself never sees a password.
+
+3
+00:00:34,970 --> 00:00:40,688
+Resident A1 lands on the dashboard: one building, Synthetic Building A, with the role “Resident”.
+
+4
+00:00:40,728 --> 00:00:46,831
+The menu follows the role. A resident gets Reports and Issues; nothing for contractors or platform staff.
+
+5
+00:00:46,871 --> 00:00:53,905
+The account menu shows who is signed in. Signing out ends the session.
+
+6
+00:00:54,800 --> 00:00:59,460
+Every role signs in the same way, and each one gets its own menu.
+
+7
+00:00:59,500 --> 00:01:06,460
+Residents and administrators work on the reports and issues of their building. A contractor gets Requests. Platform staff get Admin.
+
+8
+00:01:10,605 --> 00:01:16,707
+Residents mostly reach BMC on a phone, so this part is recorded at phone width. Resident A1 is signed in.
+
+9
+00:01:16,747 --> 00:01:22,415
+“Reports” lists the faults this resident has sent. A water leak has just appeared in the garage.
+
+10
+00:01:22,455 --> 00:01:28,940
+The form asks for the building, where the fault is, and what is wrong. Sending it empty explains what is missing.
+
+11
+00:01:28,980 --> 00:01:33,304
+The area comes from the building’s own list: common areas and units.
+
+12
+00:01:33,344 --> 00:01:40,404
+The description is free text, in Portuguese here: water is dripping from the garage ceiling onto the electrical installation.
+
+13
+00:01:40,444 --> 00:01:45,537
+If the connection drops, BMC says so and blocks sending. The text stays in the form.
+
+14
+00:01:45,577 --> 00:01:51,345
+Back online, the report is sent with an idempotency key, so a retry never creates a second report.
+
+15
+00:01:51,385 --> 00:01:56,572
+The receipt confirms it with a report ID. The building’s administrator can now see it.
+
+16
+00:01:56,612 --> 00:02:02,861
+The report page shows its status and text. Only this resident and the building’s administrators can read it.
+
+17
+00:02:02,901 --> 00:02:09,193
+Every report opens an issue. The resident follows the issue, and gets a notification that the report arrived.
+
+18
+00:02:13,409 --> 00:02:18,500
+Administrator A manages Synthetic Building A. The bell already shows the new report.
+
+19
+00:02:18,540 --> 00:02:24,931
+Issue chose who to tell: this building’s administrators. Notification stores and delivers it, through RabbitMQ.
+
+20
+00:02:24,971 --> 00:02:32,079
+Two independent checks have already run. Issue’s own rules, critical-alerts-v1, raised a critical alert: water near electrics.
+
+21
+00:02:32,119 --> 00:02:39,659
+Separately, the AI triage worker asked Gemini for a category and an urgency. The answer is an unconfirmed suggestion, never a decision.
+
+22
+00:02:39,699 --> 00:02:45,365
+The explanation is the model’s own text, so BMC labels it as such and asks for a careful review.
+
+23
+00:02:45,405 --> 00:02:50,929
+The administrator fills in the suggestion, checks it against the report, and writes a reason.
+
+24
+00:02:50,969 --> 00:02:56,542
+Saving records a human decision. Only now does the issue become “Triaged”: plumbing, critical.
+
+25
+00:02:56,582 --> 00:03:03,931
+The history keeps every step: the report, the alert, the AI suggestion and the decision. Internal entries stay with administrators.
+
+26
+00:03:08,144 --> 00:03:15,445
+Next, the administrator shares a short summary with the building. Residents see the summary, never the report text or who sent it.
+
+27
+00:03:15,485 --> 00:03:19,090
+The summary is published, and the history records it.
+
+28
+00:03:19,871 --> 00:03:24,243
+Resident A2 lives in the same building and did not report this fault.
+
+29
+00:03:24,283 --> 00:03:27,984
+The shared issue appears in A2’s list, marked “Shared”.
+
+30
+00:03:28,024 --> 00:03:33,692
+A2 sees the summary, the status and the triage. The original report and its author stay private.
+
+31
+00:03:33,732 --> 00:03:38,250
+One tap says “this affects me too”. BMC shows only the count, never who.
+
+32
+00:03:38,290 --> 00:03:43,259
+Following the issue is a separate choice: A2 asks to be notified when it changes.
+
+33
+00:03:44,073 --> 00:03:48,014
+Resident B1 lives in another building, Synthetic Building B.
+
+34
+00:03:48,054 --> 00:03:50,986
+Building A’s issue is not in B1’s list.
+
+35
+00:03:51,026 --> 00:03:58,230
+Even with the direct link, the answer is “Page not found”. The Issue service checks membership of the building on every request.
+
+36
+00:04:02,447 --> 00:04:08,691
+Back to Administrator A. The triage decision travelled from Issue to Dispatch as an event, through RabbitMQ.
+
+37
+00:04:08,731 --> 00:04:15,794
+Dispatch lists the contractors that are active, specialise in plumbing and cover this building, in a fixed order it explains.
+
+38
+00:04:15,834 --> 00:04:21,074
+It also says what it does not know: price, distance and availability are not estimated.
+
+39
+00:04:21,114 --> 00:04:29,818
+The administrator picks the first one and prepares a draft: the work, a proposed window and the terms.
+
+40
+00:04:29,858 --> 00:04:34,661
+Saving the draft sends nothing. The request only goes out once it is approved.
+
+41
+00:04:34,701 --> 00:04:40,754
+Approving it is refused: Synthetic Aqua Plumbers has no BMC account, so nobody could answer the request.
+
+42
+00:04:40,794 --> 00:04:47,270
+Nothing was sent. The administrator changes the contractor instead.
+
+43
+00:04:47,310 --> 00:04:53,602
+Synthetic Plumbing Co. has an account. Approving version 1 sends the request, and the contractor is notified.
+
+44
+00:04:57,810 --> 00:05:04,296
+Synthetic Plumbing Co. signs in with its own account. A contractor has no building: the menu shows only Requests.
+
+45
+00:05:04,336 --> 00:05:11,313
+The bell shows the new work request.
+
+46
+00:05:11,353 --> 00:05:16,398
+“Requests” lists the work sent to this contractor. This one is awaiting a response.
+
+47
+00:05:16,438 --> 00:05:22,633
+The contractor sees the work: area, category, urgency and the terms. Never the residents, nor their report.
+
+48
+00:05:22,673 --> 00:05:32,899
+There are three answers: accept, decline, or propose other terms. Here the contractor proposes a later window and a price.
+
+49
+00:05:32,939 --> 00:05:39,088
+The counterproposal becomes version 2 of the terms. Nothing is agreed until the administrator approves it.
+
+50
+00:05:39,867 --> 00:05:46,651
+Administrator A is told that the contractor proposed other terms.
+
+51
+00:05:46,691 --> 00:05:53,852
+Version 2 is shown next to the version it replaces: a later window, other terms and a proposed cost of 120 EUR.
+
+52
+00:05:53,892 --> 00:06:00,256
+Approving the contractor’s own terms agrees them. Dispatch then asks the contractor’s calendar for the booking.
+
+53
+00:06:00,296 --> 00:06:09,957
+While the calendar has not answered, the booking is “Pending”, and a visit agreed by phone or email can be confirmed by hand.
+
+54
+00:06:09,997 --> 00:06:14,857
+This time the answer is “Rejected”: the contractor’s calendar is busy at that time.
+
+55
+00:06:15,609 --> 00:06:22,555
+The calendar refused: the contractor already has a visit in that window, booked in an earlier run. Nothing was booked.
+
+56
+00:06:22,595 --> 00:06:28,842
+The booking is “Rejected” and says why. What happens next is a person’s decision, not a guess by the system.
+
+57
+00:06:28,882 --> 00:06:39,014
+The administrator phones the contractor, agrees another time, and records it by hand: when, how it was agreed, and why.
+
+58
+00:06:39,054 --> 00:06:52,905
+The booking is confirmed, marked as manual and agreed by phone, and the automatic attempts stop.
+
+59
+00:06:52,945 --> 00:06:59,573
+Dispatch told Issue through RabbitMQ: the issue is now “Scheduled”, and the history records the manual confirmation.
+
+60
+00:07:03,786 --> 00:07:09,584
+Back to the contractor. The agreed terms and the booked visit are on the request.
+
+61
+00:07:09,624 --> 00:07:14,959
+Version 2 is marked as the agreed terms, with the price estimate. The visit is confirmed.
+
+62
+00:07:14,999 --> 00:07:19,756
+“Start work” is optional: it tells the administrator that the work has begun.
+
+63
+00:07:19,796 --> 00:07:27,970
+When the job is done, the contractor reports what was done and when.
+
+64
+00:07:28,010 --> 00:07:33,197
+Reporting completion does not close anything: the administrator checks the work first.
+
+65
+00:07:34,011 --> 00:07:41,448
+Administrator A is notified that the contractor reported the work as completed.
+
+66
+00:07:41,488 --> 00:07:46,677
+The issue is “Awaiting validation”. The completion report says what was done and when.
+
+67
+00:07:46,717 --> 00:07:53,915
+The administrator is not satisfied yet, and sends the work back with a reason the contractor will see.
+
+68
+00:07:53,955 --> 00:07:59,913
+The intervention returns to “In progress”. The first report stays in the history, marked as sent back.
+
+69
+00:08:00,708 --> 00:08:10,137
+The contractor is notified that rework was requested.
+
+70
+00:08:10,177 --> 00:08:14,647
+The request shows what still needs doing, in the administrator’s words.
+
+71
+00:08:14,687 --> 00:08:23,187
+After finishing, the contractor reports completion a second time.
+
+72
+00:08:27,380 --> 00:08:32,555
+Administrator A opens the issue again: a second completion report is waiting.
+
+73
+00:08:32,595 --> 00:08:37,496
+Both reports are kept: the first one sent back with its reason, and the new one.
+
+74
+00:08:37,536 --> 00:08:45,593
+Closing is a separate, explicit step: “Validate and close” confirms that the reported work solved the problem.
+
+75
+00:08:45,633 --> 00:08:52,549
+The issue is “Resolved” and the intervention is closed. The history tells the whole story, from the report to the closure.
+
+76
+00:08:53,338 --> 00:08:58,144
+Back on Resident A1’s phone. The bell has collected the updates along the way.
+
+77
+00:08:58,184 --> 00:09:04,862
+Triage, the shared summary, the booked visit, the completion reports and the resolution each produced a notification.
+
+78
+00:09:04,902 --> 00:09:11,481
+The issue shows its final state. The resident’s history leaves out the internal entries, such as the AI suggestion.
+
+79
+00:09:11,521 --> 00:09:17,845
+“Mark all as read” clears the bell.
+
+80
+00:09:18,639 --> 00:09:24,090
+Resident A2 asked to be notified, so the neighbour’s phone has the same updates.
+
+81
+00:09:24,878 --> 00:09:31,901
+One more step from US-09. If the problem comes back, the administrator can reopen a resolved issue.
+
+82
+00:09:31,941 --> 00:09:42,706
+Reopening needs a reason. The issue returns to triage with its history; earlier interventions stay ended.
+
+83
+00:09:46,911 --> 00:09:52,051
+The last role is platform staff: no building, and an extra “Admin” entry in the menu.
+
+84
+00:09:52,091 --> 00:09:59,152
+In Sprint B this page is a placeholder for validating contractor registrations. Any other account gets “Page not found” here.
+
+85
+00:09:59,949 --> 00:10:05,042
+Finally, the shell every role shares. Settings holds the preferences of this device.
+
+86
+00:10:05,082 --> 00:10:09,050
+The theme can follow the system, or be set to light or dark.
+
+87
+00:10:09,090 --> 00:10:13,630
+The same issue list, in the dark theme.
+
+88
+00:10:13,670 --> 00:10:20,340
+The sidebar collapses to give the content more room.

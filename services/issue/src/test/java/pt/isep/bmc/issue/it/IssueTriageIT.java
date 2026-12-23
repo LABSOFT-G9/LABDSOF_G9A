@@ -75,12 +75,10 @@ class IssueTriageIT extends IntegrationTestSupport {
         Map<String, Object> stateChanged = envelope(rows.get(0));
         assertThat(stateChanged).containsEntry("type", "IssueStateChanged").containsEntry("subject", issueId)
                 .containsEntry("aggregateversion", 2);
-        Map<String, Object> expected = new HashMap<>(Map.of("issueId", issueId, "buildingId", BUILDING_A,
+        // No summary was published: proto3 JSON leaves the reference out, never a made-up default.
+        assertThat(stateChanged.get("data")).isEqualTo(Map.of("issueId", issueId, "buildingId", BUILDING_A,
                 "state", "triaged", "version", 2, "dispatchable", true, "category", "plumbing", "urgency", "high",
                 "areaLabel", "Garage level -1"));
-        // No summary was published: the reference is sent as null, never left to a default.
-        expected.put("publishedSummaryId", null);
-        assertThat(stateChanged.get("data")).isEqualTo(expected);
         assertThat(envelope(rows.get(1)).get("data")).isEqualTo(Map.of("issueId", issueId, "category", "plumbing",
                 "urgency", "high", "decisionSource", "human"));
         assertThat(rows).allSatisfy(row -> assertThat((String) row.get("payload").toString()).doesNotContain("Water"));

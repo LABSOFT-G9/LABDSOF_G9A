@@ -21,7 +21,9 @@ import pt.isep.bmc.dispatch.domain.event.InterventionCancelled;
 import pt.isep.bmc.dispatch.domain.event.InterventionDeclined;
 import pt.isep.bmc.dispatch.domain.event.InterventionStarted;
 import pt.isep.bmc.dispatch.domain.event.InterventionTermsChanged;
+import pt.isep.bmc.dispatch.domain.event.NotificationRequested;
 import pt.isep.bmc.dispatch.domain.event.ReworkRequested;
+import pt.isep.bmc.dispatch.domain.shared.UserId;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -131,6 +133,15 @@ class OutboxWriter implements EventOutbox {
                 data.put("issueId", e.issueId().toString());
                 data.put("reasonCode", e.reasonCode().value());
                 data.put("interventionState", e.interventionState().value());
+            }
+            // bmc.notification.v1.NotificationRequested, for Notification (US-10-03): IDs, a template and its params.
+            case NotificationRequested e -> {
+                data.put("notificationId", e.notificationId().toString());
+                data.put("sourceEventId", e.sourceEventId());
+                data.put("recipientUserIds", e.recipients().stream().map(UserId::value).toList());
+                data.put("templateKey", e.templateKey());
+                data.put("params", e.params());
+                data.put("priority", e.priority());
             }
             case InterventionTermsChanged e -> {
                 data.put("issueId", e.issueId().toString());

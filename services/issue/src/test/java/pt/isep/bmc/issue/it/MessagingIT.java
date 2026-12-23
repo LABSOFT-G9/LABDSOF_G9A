@@ -10,6 +10,7 @@ import static pt.isep.bmc.issue.support.Fixtures.RESIDENT_A1;
 
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -90,6 +91,11 @@ class MessagingIT {
                 .query(String.class).single();
     }
 
+    List<String> statuses(String eventType) {
+        return jdbc.sql("SELECT status FROM outbox WHERE event_type = :type").param("type", eventType)
+                .query(String.class).list();
+    }
+
     String issueState(String issueId) {
         return jdbc.sql("SELECT state FROM issues WHERE id = :id").param("id", issueId).query(String.class).single();
     }
@@ -151,15 +157,19 @@ class MessagingIT {
         assertThat(triageRequested.get("subject").asString()).isEqualTo(issueId);
         assertThat(triageRequested.at("/data/text").asString()).isEqualTo(TEXT);
 
-        // The author's report.received (US-10-03), for Notification only, and without the report's text.
-        JsonNode notification = next("notification.inbox");
-        assertThat(notification.get("type").asString()).isEqualTo("NotificationRequested");
-        assertThat(notification.get("source").asString()).isEqualTo("issue");
-        assertThat(notification.at("/data/templateKey").asString()).isEqualTo("report.received");
-        assertThat(notification.toString()).doesNotContain(TEXT);
+        // The author's report.received and the administrator's issue.reported (US-10-03), for Notification only,
+        // and without the report's text. Both share the report's time, so they may arrive in either order.
+        List<JsonNode> notifications = List.of(next("notification.inbox"), next("notification.inbox"));
+        assertThat(notifications).allSatisfy(notification -> {
+            assertThat(notification.get("type").asString()).isEqualTo("NotificationRequested");
+            assertThat(notification.get("source").asString()).isEqualTo("issue");
+            assertThat(notification.toString()).doesNotContain(TEXT);
+        });
+        assertThat(notifications).extracting(n -> n.at("/data/templateKey").asString())
+                .containsExactlyInAnyOrder("report.received", "issue.reported");
 
         await().atMost(WAIT).untilAsserted(() -> assertThat(status("TriageRequested")).isEqualTo("sent"));
-        await().atMost(WAIT).untilAsserted(() -> assertThat(status("NotificationRequested")).isEqualTo("sent"));
+        await().atMost(WAIT).untilAsserted(() -> assertThat(statuses("NotificationRequested")).containsOnly("sent"));
         // No queue is bound to it, so the publisher leaves it (bmc.messaging.outbox.not-published-types).
         assertThat(status("ReportSubmitted")).isEqualTo("pending");
         assertThat(TestBroker.depth("issue.inbox.dlq")).isZero();

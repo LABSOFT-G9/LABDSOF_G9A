@@ -43,7 +43,8 @@ class MembershipAnnouncementServiceTest {
         assertThat(service.announce()).isEqualTo(2);
 
         assertThat(ports.outbox).extracting(OutboxEvent::event).containsExactlyInAnyOrder(
-                new MembershipGranted(administrator.id(), administrator.userId(), BUILDING, MembershipRole.ADMINISTRATOR, 1, NOW),
+                new MembershipGranted(administrator.id(), administrator.userId(), BUILDING, MembershipRole.ADMINISTRATOR, 1,
+                        administrator.validFrom(), administrator.validUntil(), NOW),
                 new MembershipRevoked(revoked.id(), revoked.userId(), BUILDING, MembershipRole.ADMINISTRATOR, 2, NOW));
         assertThat(ports.outbox).allSatisfy(event -> {
             assertThat(event.correlationId()).isEqualTo(MembershipAnnouncementService.CORRELATION_ID);
@@ -65,6 +66,20 @@ class MembershipAnnouncementServiceTest {
         assertThat(service.announce()).isEqualTo(1);
         assertThat(ports.outbox).hasSize(3).extracting(OutboxEvent::eventId).doesNotHaveDuplicates();
         assertThat(ports.outbox.get(2).event()).isInstanceOf(MembershipRevoked.class);
+    }
+
+    @Test
+    void aGrantCarriesTheValiditySoItsEndNeedsNoSecondEvent() {
+        Instant until = Instant.parse("2026-12-31T00:00:00Z");
+        ports.memberships.set(0, new Membership(administrator.id(), administrator.userId(), BUILDING,
+                MembershipRole.ADMINISTRATOR, MembershipStatus.ACTIVE, administrator.validFrom(), until, 1));
+
+        service.announce();
+
+        assertThat(ports.outbox.get(0).event()).isInstanceOfSatisfying(MembershipGranted.class, granted -> {
+            assertThat(granted.validFrom()).isEqualTo(Instant.parse("2026-01-01T00:00:00Z"));
+            assertThat(granted.validUntil()).isEqualTo(until);
+        });
     }
 
     @Test

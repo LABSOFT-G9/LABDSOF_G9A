@@ -1,0 +1,31 @@
+1
+00:00:00,409 --> 00:00:05,500
+Administrator A manages Synthetic Building A. The bell already shows the new report.
+
+2
+00:00:05,540 --> 00:00:11,931
+Issue chose who to tell: this building’s administrators. Notification stores and delivers it, through RabbitMQ.
+
+3
+00:00:11,971 --> 00:00:19,079
+Two independent checks have already run. Issue’s own rules, critical-alerts-v1, raised a critical alert: water near electrics.
+
+4
+00:00:19,119 --> 00:00:26,659
+Separately, the AI triage worker asked Gemini for a category and an urgency. The answer is an unconfirmed suggestion, never a decision.
+
+5
+00:00:26,699 --> 00:00:32,365
+The explanation is the model’s own text, so BMC labels it as such and asks for a careful review.
+
+6
+00:00:32,405 --> 00:00:37,929
+The administrator fills in the suggestion, checks it against the report, and writes a reason.
+
+7
+00:00:37,969 --> 00:00:43,542
+Saving records a human decision. Only now does the issue become “Triaged”: plumbing, critical.
+
+8
+00:00:43,582 --> 00:00:50,931
+The history keeps every step: the report, the alert, the AI suggestion and the decision. Internal entries stay with administrators.

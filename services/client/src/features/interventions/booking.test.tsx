@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Intervention } from "@/contracts/dispatch";
 import { fromLocalInput } from "@/features/interventions/window-input";
 import { ApiError } from "@/shared/lib/errors";
-import { booking, intervention } from "@/test/dispatch-fixtures";
+import { booking, intervention, WINDOW } from "@/test/dispatch-fixtures";
 import { stubDispatchApi } from "@/test/fakes";
 import { renderApp } from "@/test/render-app";
 
@@ -135,6 +135,9 @@ describe("booking status (administrator)", () => {
 });
 
 describe("manual confirmation (administrator)", () => {
+  // The form fills in the requested window only while it is in the future, so these tests run a day before it.
+  const beforeWindow = { now: () => new Date(Date.parse(WINDOW.start) - 24 * 60 * 60 * 1000) };
+
   it("confirms the agreed window by hand, and the booking then shows as manual", async () => {
     const user = userEvent.setup();
     signInAs("administrator-a");
@@ -226,7 +229,7 @@ describe("manual confirmation (administrator)", () => {
       throw new ApiError(409, "VERSION_CONFLICT", "Changed.", "c-77", { currentVersion: 5, currentState: "booked" });
     });
     renderApp(`/issues/${UNIT_2B}`, {
-      services: { dispatch: stubDispatchApi({ listInterventions, confirmManually }) },
+      services: { dispatch: stubDispatchApi({ listInterventions, confirmManually }), clock: beforeWindow },
     });
     const card = await bookingCard();
     const form = within(card).getByRole("form", { name: "Confirm the booking by hand" });
@@ -256,7 +259,7 @@ describe("manual confirmation (administrator)", () => {
     });
     const { listInterventions } = withIntervention(intervention({ booking: booking({ state: "failed" }) }));
     renderApp(`/issues/${UNIT_2B}`, {
-      services: { dispatch: stubDispatchApi({ listInterventions, confirmManually }) },
+      services: { dispatch: stubDispatchApi({ listInterventions, confirmManually }), clock: beforeWindow },
     });
     const form = within(await bookingCard()).getByRole("form", { name: "Confirm the booking by hand" });
     await user.selectOptions(within(form).getByRole("combobox", { name: "Agreed by" }), "Phone");

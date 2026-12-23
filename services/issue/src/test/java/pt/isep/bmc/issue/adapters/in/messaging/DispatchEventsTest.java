@@ -164,11 +164,61 @@ class DispatchEventsTest {
     }
 
     @Test
+    void readsTheProtoFieldNamesTooAsProto3JsonAllows() {
+        DispatchEvent event = parse(envelope("InterventionCancelled", "{\"issue_id\": \"" + ISSUE + "\","
+                + " \"intervention_state\": \"cancelled\", \"reason_code\": \"issue_resolved\"}"));
+
+        assertThat(event.issueId().value()).hasToString(ISSUE);
+        assertThat(event.interventionState()).isEqualTo(InterventionState.CANCELLED);
+        assertThat(event.code()).contains("issue_resolved");
+    }
+
+    @Test
+    void namesWhatIsWrongInsideTheWindow() {
+        assertThat(violations(envelope("BookingConfirmed", data(", \"window\": {\"start\": \"yesterday\"},"
+                + " \"source\": \"calendar\""))))
+                .containsExactlyInAnyOrder(new FieldViolation("data.window.start", "invalid_format"),
+                        new FieldViolation("data.window.end", "required"));
+        assertThat(violations(envelope("BookingConfirmed",
+                data(", \"window\": \"morning\", \"source\": \"calendar\""))))
+                .containsExactly(new FieldViolation("data.window", "invalid_type"));
+        assertThat(violations(envelope("BookingConfirmed", data(", \"source\": \"calendar\""))))
+                .containsExactly(new FieldViolation("data.window", "required"));
+    }
+
+    /** The payload is read into the generated type, so a field Issue does not use must still fit the contract. */
+    @Test
+    void aFieldIssueDoesNotUseMustStillHaveItsContractsType() {
+        assertThat(violations(envelope("ContractorResponded", data(", \"decision\": \"accept\","
+                + " \"proposalVersion\": \"second\""))))
+                .containsExactly(new FieldViolation("data.proposalVersion", "invalid_type"));
+        assertThat(violations(envelope("ContractorResponded", data(", \"decision\": \"accept\","
+                + " \"proposalVersion\": 30000000000"))))
+                .containsExactly(new FieldViolation("data.proposalVersion", "out_of_range"));
+        assertThat(violations(envelope("InterventionApproved", data(", \"contractorUserId\": \"u-1\","
+                + " \"contractorDisplayName\": {\"name\": \"x\"}"))))
+                .containsExactly(new FieldViolation("data.contractorDisplayName", "invalid_type"));
+    }
+
+    @Test
+    void anOptionalContractorIsLeftOutOrNull() {
+        String terms = ", \"proposalVersion\": 3, \"supersededProposalVersion\": null,"
+                + " \"supersededAuthor\": \"contractor\", \"previousState\": \"sent\"";
+        assertThat(parse(envelope("InterventionTermsChanged", data(terms))).contractorUserId()).isEmpty();
+        assertThat(parse(envelope("InterventionTermsChanged", data(terms + ", \"contractorUserId\": null")))
+                .contractorUserId()).isEmpty();
+        assertThat(parse(envelope("InterventionTermsChanged", data(terms + ", \"contractorUserId\": \"u-2\"")))
+                .contractorUserId()).contains("u-2");
+    }
+
+    @Test
     void refusesAMessageWithoutData() {
         ObjectNode message = envelope("InterventionStarted", data(""));
         message.remove("data");
 
         assertThat(violations(message)).contains(new FieldViolation("data", "required"));
+        message.putArray("data");
+        assertThat(violations(message)).contains(new FieldViolation("data", "invalid_type"));
         assertThatThrownBy(() -> DispatchEvents.parse(JSON.readTree("[]"))).isInstanceOf(ValidationException.class);
     }
 

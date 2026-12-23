@@ -1,5 +1,6 @@
 package pt.isep.bmc.dispatch.application.query;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import pt.isep.bmc.dispatch.application.port.in.GetInterventionQuery;
@@ -28,16 +29,19 @@ public final class InterventionQueryService implements GetInterventionQuery {
     private final InterventionReadModel readModel;
     private final IssueProjectionRepository issues;
     private final MembershipProjectionRepository memberships;
+    private final Clock clock;
 
     public InterventionQueryService(
             TransactionRunner transactions,
             InterventionReadModel readModel,
             IssueProjectionRepository issues,
-            MembershipProjectionRepository memberships) {
+            MembershipProjectionRepository memberships,
+            Clock clock) {
         this.transactions = transactions;
         this.readModel = readModel;
         this.issues = issues;
         this.memberships = memberships;
+        this.clock = clock;
     }
 
     @Override
@@ -86,6 +90,6 @@ public final class InterventionQueryService implements GetInterventionQuery {
     }
 
     private AdministratorAccess access(UserId actor) {
-        return AdministratorAccess.of(actor, memberships.findByUser(actor));
+        return AdministratorAccess.of(actor, memberships.findByUser(actor), clock.instant());
     }
 }

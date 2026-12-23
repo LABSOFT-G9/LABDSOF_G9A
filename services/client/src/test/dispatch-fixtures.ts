@@ -1,6 +1,7 @@
 import type {
   Assignment,
   Booking,
+  Completion,
   EligibleContractor,
   EligibleContractors,
   Intervention,
@@ -88,6 +89,7 @@ export function intervention(overrides: Partial<Intervention> = {}): Interventio
     booking: current,
     bookings: current ? [current] : [],
     cancellation: null,
+    completions: [],
     createdAt: "2026-11-27T10:00:00Z",
     updatedAt: "2026-11-28T10:00:00Z",
     ...overrides,
@@ -117,7 +119,23 @@ export function assignment(overrides: Partial<Assignment> = {}): Assignment {
     agreedProposalVersion: null,
     proposals: [sent],
     booking: null,
+    completions: [],
     updatedAt: "2026-11-27T11:00:00Z",
+    ...overrides,
+  };
+}
+
+/** The contractor's first completion report (`CompletionResponse`), not sent back. */
+export function completion(overrides: Partial<Completion> = {}): Completion {
+  return {
+    number: 1,
+    summary: "Replaced the valve and tested for leaks.",
+    performedAt: "2026-12-03T10:30:00Z",
+    reporterRole: "contractor",
+    reason: null,
+    reportedAt: "2026-12-03T11:00:00Z",
+    reworkReason: null,
+    reworkRequestedAt: null,
     ...overrides,
   };
 }

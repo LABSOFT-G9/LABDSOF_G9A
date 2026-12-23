@@ -15,7 +15,6 @@ breaking:
   # Events that no service publishes yet. Their owners may still change them;
   # remove a line in the pull request that first publishes the event.
   ignore:
-    - bmc/aitriage/v1
     - bmc/dispatch/v1
     - bmc/notification/v1
     - bmc/issue/v1/issue_cancelled.proto

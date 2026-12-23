@@ -14,6 +14,9 @@ import pt.isep.bmc.issue.domain.dispatch.DispatchEvent;
 import pt.isep.bmc.issue.domain.dispatch.DispatchEventRecord;
 import pt.isep.bmc.issue.domain.dispatch.InterventionState;
 import pt.isep.bmc.issue.domain.event.DomainEvent;
+import pt.isep.bmc.issue.domain.event.IssueCancelled;
+import pt.isep.bmc.issue.domain.event.IssueReopened;
+import pt.isep.bmc.issue.domain.event.IssueResolved;
 import pt.isep.bmc.issue.domain.event.IssueSummaryPublished;
 import pt.isep.bmc.issue.domain.event.IssueTriaged;
 import pt.isep.bmc.issue.domain.event.NotificationRequested;
@@ -30,7 +33,8 @@ import pt.isep.bmc.issue.domain.membership.UserId;
  * <table>
  *   <caption>Recipients by template</caption>
  *   <tr><th>Event</th><th>Template</th><th>Recipients</th></tr>
- *   <tr><td>{@code ReportSubmitted}</td><td>{@code report.received}</td><td>the report's author</td></tr>
+ *   <tr><td rowspan="2">{@code ReportSubmitted}</td><td>{@code report.received}</td><td>the report's author</td></tr>
+ *   <tr><td>{@code issue.reported}</td><td>administrators</td></tr>
  *   <tr><td>{@code IssueTriaged}</td><td>{@code issue.triaged}</td><td>followers</td></tr>
  *   <tr><td>{@code IssueSummaryPublished}</td><td>{@code issue.summary_published}</td>
  *       <td>residents and followers</td></tr>
@@ -44,10 +48,13 @@ import pt.isep.bmc.issue.domain.membership.UserId;
  *       <td>administrators and followers</td></tr>
  *   <tr><td>{@code CompletionReported}</td><td>{@code intervention.completed}</td>
  *       <td>administrators and followers</td></tr>
+ *   <tr><td>{@code IssueResolved}, {@code IssueCancelled}, {@code IssueReopened}</td>
+ *       <td>{@code issue.resolved}, {@code issue.cancelled}, {@code issue.reopened}</td><td>followers</td></tr>
  * </table>
  *
  * <p>Followers are defined by {@link Audience}. The person who made the change
- * (the administrator who triaged or published) is not told about it. What
+ * (the administrator who triaged, published, closed or reopened) is not told
+ * about it. What
  * residents are told matches what the issue's public history shows them: the
  * negotiation and the booking's calendar trouble go to administrators only.
  *
@@ -61,6 +68,7 @@ import pt.isep.bmc.issue.domain.membership.UserId;
 public final class IssueNotifications {
 
     public static final String REPORT_RECEIVED = "report.received";
+    public static final String ISSUE_REPORTED = "issue.reported";
     public static final String ISSUE_TRIAGED = "issue.triaged";
     public static final String SUMMARY_PUBLISHED = "issue.summary_published";
     public static final String CONTRACTOR_RESPONDED = "intervention.contractor_responded";
@@ -68,6 +76,9 @@ public final class IssueNotifications {
     public static final String BOOKING_NOT_RECORDED = "booking.not_recorded";
     public static final String BOOKING_CANCELLED = "booking.cancelled";
     public static final String INTERVENTION_COMPLETED = "intervention.completed";
+    public static final String ISSUE_RESOLVED = "issue.resolved";
+    public static final String ISSUE_CANCELLED = "issue.cancelled";
+    public static final String ISSUE_REOPENED = "issue.reopened";
 
     static final String NORMAL = "normal";
     static final String HIGH = "high";
@@ -96,8 +107,18 @@ public final class IssueNotifications {
         Objects.requireNonNull(event, "event");
         Objects.requireNonNull(actor, "actor");
         return switch (event) {
-            case ReportSubmitted e -> requests(sourceEventId, issue, REPORT_RECEIVED, NORMAL,
-                    Map.of("reportId", e.reportId().toString()), List.of(actor), now);
+            case ReportSubmitted e -> {
+                // The author gets the receipt; the building's administrators learn there is a new issue to
+                // triage, except the one who filed it (an administrator reporting on a resident's behalf).
+                List<NotificationRequested> all = new ArrayList<>(requests(sourceEventId, issue, REPORT_RECEIVED,
+                        NORMAL, Map.of("reportId", e.reportId().toString()), List.of(actor), now));
+                Map<String, String> params = new LinkedHashMap<>();
+                params.put("issueId", issue.id().toString());
+                label(areaLabel).ifPresent(label -> params.put("areaLabel", label));
+                all.addAll(requests(sourceEventId, issue, ISSUE_REPORTED, NORMAL, params,
+                        Audience.union(actor, List.of(audience.get().administrators())), now));
+                yield List.copyOf(all);
+            }
             case IssueTriaged e -> requests(sourceEventId, issue, ISSUE_TRIAGED, NORMAL,
                     params("issueId", issue.id().toString(), "category", e.category().value(),
                             "urgency", e.urgency().value()),
@@ -110,6 +131,11 @@ public final class IssueNotifications {
                 yield requests(sourceEventId, issue, SUMMARY_PUBLISHED, NORMAL, params,
                         Audience.union(actor, List.of(who.residents(), who.followers())), now);
             }
+            // Only the issue: residents follow it, and their history shows neither the reason, nor the
+            // resolution kind, nor the reopening code. The catalogue's optional params stay unused.
+            case IssueResolved e -> closure(sourceEventId, issue, ISSUE_RESOLVED, actor, audience, now);
+            case IssueCancelled e -> closure(sourceEventId, issue, ISSUE_CANCELLED, actor, audience, now);
+            case IssueReopened e -> closure(sourceEventId, issue, ISSUE_REOPENED, actor, audience, now);
             default -> List.of();
         };
     }
@@ -163,6 +189,13 @@ public final class IssueNotifications {
             case INTERVENTION_APPROVED, INTERVENTION_TERMS_CHANGED, INTERVENTION_STARTED, REWORK_REQUESTED ->
                     List.of();
         };
+    }
+
+    private static List<NotificationRequested> closure(
+            String sourceEventId, Issue issue, String template, UserId actor, Supplier<Audience> audience,
+            Instant now) {
+        return requests(sourceEventId, issue, template, NORMAL, params("issueId", issue.id().toString()),
+                Audience.union(actor, List.of(audience.get().followers())), now);
     }
 
     private static List<UserId> everyone(Audience audience) {

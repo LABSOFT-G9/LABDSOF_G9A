@@ -1,5 +1,6 @@
 package pt.isep.bmc.dispatch.domain.projection;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Objects;
 import java.util.Set;
@@ -11,8 +12,9 @@ import pt.isep.bmc.dispatch.domain.shared.UserId;
 /**
  * The buildings a caller administers, according to Dispatch's membership
  * projection (technical design 4.3 step 3). Only an active
- * {@code administrator} membership counts; a missing row is a denial. The
- * token's {@code sub} is the only input taken from the request.
+ * {@code administrator} membership inside its validity period counts; a
+ * missing row is a denial. The token's {@code sub} is the only input taken
+ * from the request.
  */
 public final class AdministratorAccess {
 
@@ -24,11 +26,15 @@ public final class AdministratorAccess {
         this.administered = Set.copyOf(administered);
     }
 
-    /** @param memberships every projected membership of {@code userId}, in any role or status */
-    public static AdministratorAccess of(UserId userId, Collection<ProjectedMembership> memberships) {
+    /**
+     * @param memberships every projected membership of {@code userId}, in any role or status
+     * @param now         the time of the request, checked against each membership's validity
+     */
+    public static AdministratorAccess of(UserId userId, Collection<ProjectedMembership> memberships, Instant now) {
+        Objects.requireNonNull(now, "now");
         return new AdministratorAccess(userId, memberships.stream()
                 .filter(m -> m.userId().equals(userId))
-                .filter(ProjectedMembership::isActiveAdministrator)
+                .filter(m -> m.isActiveAdministratorAt(now))
                 .map(ProjectedMembership::buildingId)
                 .collect(Collectors.toSet()));
     }

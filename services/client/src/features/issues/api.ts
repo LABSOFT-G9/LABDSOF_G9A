@@ -1,5 +1,5 @@
 import { infiniteQueryOptions, mutationOptions, type QueryClient, queryOptions } from "@tanstack/react-query";
-import type { Issue, PublicationRequest, TriageRequest } from "@/contracts/issue";
+import type { Issue, PublicationRequest, ReopenReason, TriageRequest } from "@/contracts/issue";
 import type { IssueApi } from "@/ports/issue-api";
 
 /** Key factory: every issue query key starts with "issues", so one invalidation reaches them all. */
@@ -80,6 +80,52 @@ export const publishMutation = (issues: IssueApi, queryClient: QueryClient, issu
       issues.publish(issueId, version, publication, idempotencyKey),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: issueKeys.all });
+    },
+  });
+
+/** What an administrator can do to close, cancel or reopen an issue (US-09). */
+export type ClosureAction = "validate" | "manual" | "cancel" | "reopen";
+
+export interface ClosureVariables {
+  readonly version: number;
+  readonly action: ClosureAction;
+  /** Trimmed; empty only for `validate`, where it is optional. */
+  readonly reason: string;
+  /** For `reopen` only. */
+  readonly reasonCode?: ReopenReason;
+  readonly idempotencyKey: string;
+}
+
+/**
+ * Closing, cancelling or reopening changes the issue, its history, the lists and the reports that show its state, and
+ * Dispatch then ends the active intervention, so that is asked again too. On a conflict nothing is refetched, so the
+ * form keeps what was written until the administrator reloads.
+ */
+export const closureMutation = (issues: IssueApi, queryClient: QueryClient, issueId: string) =>
+  mutationOptions({
+    mutationFn: ({ version, action, reason, reasonCode, idempotencyKey }: ClosureVariables) => {
+      switch (action) {
+        case "validate":
+          return issues.closeIssue(
+            issueId,
+            version,
+            { kind: "validated", ...(reason ? { reason } : {}) },
+            idempotencyKey,
+          );
+        case "manual":
+          return issues.closeIssue(issueId, version, { kind: "manual", reason }, idempotencyKey);
+        case "cancel":
+          return issues.cancelIssue(issueId, version, reason, idempotencyKey);
+        case "reopen":
+          return issues.reopenIssue(issueId, version, { reasonCode: reasonCode!, reason }, idempotencyKey);
+      }
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: issueKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ["reports"] }),
+        queryClient.invalidateQueries({ queryKey: ["interventions"] }),
+      ]);
     },
   });
 

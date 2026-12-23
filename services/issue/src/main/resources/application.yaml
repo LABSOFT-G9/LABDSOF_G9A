@@ -89,7 +89,7 @@ bmc:
     outbox:
       enabled: ${BMC_MESSAGING_ENABLED:true}
       # Written for the record, but no queue is bound to them (ADR-001, open
-      # item): sending them would be returned and stop the publisher. They stay
+      # item): sending them would be returned and parked (EN-02-07). They stay
       # `pending` and out of the lag metric. IssueReopened comes with US-09-02
       # (#182); EventRoutingTest checks the list against infra/rabbitmq.
       not-published-types: ReportSubmitted,IssueTriaged,IssueSummaryPublished,IssueReopened

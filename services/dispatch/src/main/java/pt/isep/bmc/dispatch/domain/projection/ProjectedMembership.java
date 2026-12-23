@@ -10,7 +10,9 @@ import pt.isep.bmc.dispatch.domain.shared.UserId;
  * MembershipGranted} ({@code active}) and {@code MembershipRevoked} (not
  * active) events (technical design 2.2 and 4.3).
  *
- * @param role Issue's role value: {@code resident} or {@code administrator}
+ * @param role       Issue's role value: {@code resident} or {@code administrator}
+ * @param validFrom  start of validity (inclusive), or {@code null} when the event carried none
+ * @param validUntil end of validity (exclusive), or {@code null} when open-ended
  */
 public record ProjectedMembership(
         MembershipId membershipId,
@@ -19,6 +21,8 @@ public record ProjectedMembership(
         String role,
         boolean active,
         long version,
+        Instant validFrom,
+        Instant validUntil,
         Instant appliedAt) {
 
     public static final String ADMINISTRATOR = "administrator";
@@ -42,7 +46,15 @@ public record ProjectedMembership(
         return version > stored.version;
     }
 
-    public boolean isActiveAdministrator() {
-        return active && ADMINISTRATOR.equals(role);
+    /**
+     * Active, an administrator, and inside its validity period at {@code now}:
+     * a membership whose end has passed stops counting without a
+     * {@code MembershipRevoked} (#154, row 8).
+     */
+    public boolean isActiveAdministratorAt(Instant now) {
+        return active
+                && ADMINISTRATOR.equals(role)
+                && (validFrom == null || !now.isBefore(validFrom))
+                && (validUntil == null || now.isBefore(validUntil));
     }
 }

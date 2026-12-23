@@ -10,7 +10,10 @@ import pt.isep.bmc.issue.domain.building.BuildingId;
  * as the change; the CloudEvents envelope is added by the outbox adapter.
  */
 public sealed interface DomainEvent
-        permits IssueStateChanged,
+        permits IssueCancelled,
+                IssueReopened,
+                IssueResolved,
+                IssueStateChanged,
                 IssueSummaryPublished,
                 IssueTriaged,
                 MembershipGranted,

@@ -128,6 +128,25 @@ export const ProposalSchema = z.object({
 });
 export type Proposal = z.infer<typeof ProposalSchema>;
 
+/**
+ * A completion report (`CompletionResponse`, US-09). Kept after a rework request, so every report and why it was sent
+ * back stays visible. The contractor's view has no `reason`: that is the administrator's, for reporting on their behalf.
+ */
+export const CompletionSchema = z.object({
+  /** 1 for the intervention's first report. */
+  number: z.number().int(),
+  summary: z.string(),
+  performedAt: z.string(),
+  /** `contractor`, or `administrator` when reported on the contractor's behalf. */
+  reporterRole: z.string(),
+  reason: z.string().nullable(),
+  reportedAt: z.string(),
+  /** Why the administrator sent it back; `null` unless they did. */
+  reworkReason: z.string().nullable(),
+  reworkRequestedAt: z.string().nullable(),
+});
+export type Completion = z.infer<typeof CompletionSchema>;
+
 /** One intervention, as `GET /interventions?issueId=` lists it for the building's administrators. */
 export const InterventionSchema = z.object({
   interventionId: z.string(),
@@ -148,6 +167,8 @@ export const InterventionSchema = z.object({
   bookings: z.array(BookingSchema),
   /** Why it is being cancelled or was cancelled; `null` unless a cancellation started. */
   cancellation: z.object({ reasonCode: z.string(), note: z.string().nullable() }).nullable(),
+  /** Every completion report, oldest first (US-09). Dispatch always sends it; empty when absent. */
+  completions: z.array(CompletionSchema).default([]),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -332,6 +353,8 @@ export const AssignmentSchema = z.object({
   booking: z
     .object({ state: BookingStateSchema, source: BookingSourceSchema.nullable(), window: WindowSchema })
     .nullable(),
+  /** Their completion reports, oldest first, without the administrator's reasons (US-09). Empty when absent. */
+  completions: z.array(CompletionSchema).default([]),
   updatedAt: z.string(),
 });
 export type Assignment = z.infer<typeof AssignmentSchema>;
@@ -359,3 +382,31 @@ export const BookingCommandResultSchema = z.object({
   bookingState: BookingStateSchema.nullable(),
 });
 export type BookingCommandResult = z.infer<typeof BookingCommandResultSchema>;
+
+/*
+ * Doing the work (US-09), as merged in #162: `POST /interventions/{id}/start`, `/completion` and `/rework`
+ * (services/dispatch README, "API" and "Work and completion"). Each needs `If-Match` and an `Idempotency-Key`.
+ */
+
+/** `InterventionExecution.SUMMARY_MIN` / `SUMMARY_MAX` / `REASON_MAX` in services/dispatch. */
+export const COMPLETION_SUMMARY_MIN = 10;
+export const COMPLETION_SUMMARY_MAX = 2_000;
+export const EXECUTION_REASON_MAX = 500;
+
+/**
+ * `POST /interventions/{id}/completion`: what was done and when (RFC 3339, not in the future). `reason` only when an
+ * administrator reports it on the contractor's behalf, and then it is required.
+ */
+export interface CompletionReportInput {
+  readonly summary: string;
+  readonly performedAt: string;
+  readonly reason?: string;
+}
+
+/** `200` of start, completion and rework (`ExecutionResponse`): the intervention's new state and version. */
+export const ExecutionResultSchema = z.object({
+  interventionId: z.string(),
+  state: InterventionStateSchema,
+  version: z.number().int(),
+});
+export type ExecutionResult = z.infer<typeof ExecutionResultSchema>;

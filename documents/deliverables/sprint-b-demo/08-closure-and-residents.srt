@@ -1,0 +1,43 @@
+1
+00:00:00,413 --> 00:00:05,588
+Administrator A opens the issue again: a second completion report is waiting.
+
+2
+00:00:05,628 --> 00:00:10,529
+Both reports are kept: the first one sent back with its reason, and the new one.
+
+3
+00:00:10,569 --> 00:00:18,626
+Closing is a separate, explicit step: “Validate and close” confirms that the reported work solved the problem.
+
+4
+00:00:18,666 --> 00:00:25,582
+The issue is “Resolved” and the intervention is closed. The history tells the whole story, from the report to the closure.
+
+5
+00:00:26,372 --> 00:00:31,178
+Back on Resident A1’s phone. The bell has collected the updates along the way.
+
+6
+00:00:31,218 --> 00:00:37,896
+Triage, the shared summary, the booked visit, the completion reports and the resolution each produced a notification.
+
+7
+00:00:37,936 --> 00:00:44,515
+The issue shows its final state. The resident’s history leaves out the internal entries, such as the AI suggestion.
+
+8
+00:00:44,555 --> 00:00:50,879
+“Mark all as read” clears the bell.
+
+9
+00:00:51,672 --> 00:00:57,123
+Resident A2 asked to be notified, so the neighbour’s phone has the same updates.
+
+10
+00:00:57,911 --> 00:01:04,934
+One more step from US-09. If the problem comes back, the administrator can reopen a resolved issue.
+
+11
+00:01:04,974 --> 00:01:15,739
+Reopening needs a reason. The issue returns to triage with its history; earlier interventions stay ended.

@@ -1,0 +1,20 @@
+# ADR-009 layers for ai-triage, checked by tests/test_architecture.py.
+# A higher layer may import a lower one, never the reverse. Modules joined by
+# `|` are independent: neither imports the other.
+#   consumer              composition root: wires the adapters to the use case
+#   events | gemini       adapters: the broker's messages in, the provider out
+#   classification        use case: provider first, then the rules
+#   provider | rules      application: the provider port, the rules
+#   model                 domain: requests and suggestions
+[importlinter]
+root_package = triage
+
+[importlinter:contract:layers]
+name = ADR-009 layers
+type = layers
+layers =
+    triage.consumer
+    triage.events | triage.gemini
+    triage.classification
+    triage.provider | triage.rules
+    triage.model

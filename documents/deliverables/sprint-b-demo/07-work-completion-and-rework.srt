@@ -1,0 +1,47 @@
+1
+00:00:00,420 --> 00:00:06,218
+Back to the contractor. The agreed terms and the booked visit are on the request.
+
+2
+00:00:06,258 --> 00:00:11,593
+Version 2 is marked as the agreed terms, with the price estimate. The visit is confirmed.
+
+3
+00:00:11,633 --> 00:00:16,390
+“Start work” is optional: it tells the administrator that the work has begun.
+
+4
+00:00:16,430 --> 00:00:24,604
+When the job is done, the contractor reports what was done and when.
+
+5
+00:00:24,644 --> 00:00:29,831
+Reporting completion does not close anything: the administrator checks the work first.
+
+6
+00:00:30,644 --> 00:00:38,081
+Administrator A is notified that the contractor reported the work as completed.
+
+7
+00:00:38,121 --> 00:00:43,310
+The issue is “Awaiting validation”. The completion report says what was done and when.
+
+8
+00:00:43,350 --> 00:00:50,548
+The administrator is not satisfied yet, and sends the work back with a reason the contractor will see.
+
+9
+00:00:50,588 --> 00:00:56,546
+The intervention returns to “In progress”. The first report stays in the history, marked as sent back.
+
+10
+00:00:57,342 --> 00:01:06,771
+The contractor is notified that rework was requested.
+
+11
+00:01:06,811 --> 00:01:11,281
+The request shows what still needs doing, in the administrator’s words.
+
+12
+00:01:11,321 --> 00:01:19,821
+After finishing, the contractor reports completion a second time.

@@ -63,6 +63,10 @@ class ChangeTermsServiceTest {
                 .isEqualTo(new InterventionTermsChanged(f.interventionId.value(), 3, BUILDING_A, now(),
                         f.issueId, 2, 1, "administrator", InterventionState.SENT, Optional.of(CONTRACTOR_LOGIN),
                         InterventionState.AWAITING_APPROVAL));
+        // US-10-03: the request they were sent, then its withdrawal.
+        assertThat(f.ports.notificationRequests()).extracting(r -> r.templateKey())
+                .containsExactly("contractor.request_sent", "contractor.terms_changed");
+        assertThat(f.ports.notificationRequests().getLast().recipients()).containsExactly(CONTRACTOR_LOGIN);
     }
 
     @Test
@@ -89,6 +93,8 @@ class ChangeTermsServiceTest {
             assertThat(e.previousState()).isEqualTo(InterventionState.AWAITING_APPROVAL);
             assertThat(e.contractorUserId()).isEmpty();
         });
+        assertThat(f.ports.notificationRequests()).as("nothing new for the contractor").extracting(r -> r.templateKey())
+                .containsExactly("contractor.request_sent", "contractor.terms_changed");
     }
 
     @Test

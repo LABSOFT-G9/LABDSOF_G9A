@@ -1,0 +1,10 @@
+# The image is built from the repository root (see Dockerfile). Only these
+# files are sent to the builder; everything else stays out of the context.
+*
+!contracts/proto/
+!services/ai-triage/requirements.txt
+!services/ai-triage/requirements-gen.txt
+!services/ai-triage/generate_contracts.py
+!services/ai-triage/app.py
+!services/ai-triage/triage/
+**/__pycache__/

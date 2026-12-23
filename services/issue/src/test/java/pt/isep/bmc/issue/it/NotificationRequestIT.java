@@ -73,21 +73,24 @@ class NotificationRequestIT extends IntegrationTestSupport {
     }
 
     @Test
-    void aReportIsReceiptedToItsAuthorInTheSameTransactionAndWithoutItsText() {
+    void aReportIsReceiptedToItsAuthorAndAnnouncedToTheAdministratorInTheSameTransactionAndWithoutItsText() {
         String issueId = reportedIssue();
 
-        Map<String, Object> row = jdbc.sql("""
+        List<Map<String, Object>> rows = jdbc.sql("""
                         SELECT routing_key, status, aggregate_id, building_id, payload FROM outbox
                          WHERE event_type = 'NotificationRequested'
-                        """).query().singleRow();
-        assertThat(row).containsEntry("routing_key", "issue.NotificationRequested").containsEntry("status", "pending")
-                .containsEntry("aggregate_id", issueId).containsEntry("building_id", BUILDING_A);
-        assertThat(row.get("payload").toString()).doesNotContain(SECRET_REPORT);
+                        """).query().listOfRows();
+        assertThat(rows).hasSize(2).allSatisfy(row -> {
+            assertThat(row).containsEntry("routing_key", "issue.NotificationRequested")
+                    .containsEntry("status", "pending").containsEntry("aggregate_id", issueId)
+                    .containsEntry("building_id", BUILDING_A);
+            assertThat(row.get("payload").toString()).doesNotContain(SECRET_REPORT);
+        });
 
-        Map<String, Object> envelope = requests(issueId).getFirst();
-        assertThat(envelope).containsEntry("type", "NotificationRequested").containsEntry("source", "issue")
-                .containsEntry("subject", issueId).containsEntry("aggregateversion", 1);
-        Map<String, Object> data = data(envelope);
+        assertThat(requests(issueId)).allSatisfy(envelope -> assertThat(envelope)
+                .containsEntry("type", "NotificationRequested").containsEntry("source", "issue")
+                .containsEntry("subject", issueId).containsEntry("aggregateversion", 1));
+        Map<String, Object> data = withTemplate(requests(issueId), "report.received");
         String reportSubmitted = jdbc.sql("SELECT id FROM outbox WHERE event_type = 'ReportSubmitted'")
                 .query(String.class).single();
         assertThat(data).containsOnlyKeys("notificationId", "sourceEventId", "recipientUserIds", "templateKey",
@@ -98,6 +101,16 @@ class NotificationRequestIT extends IntegrationTestSupport {
                 .containsEntry("priority", "normal");
         assertThat(data.get("params")).isEqualTo(Map.of("reportId", jdbc.sql("SELECT id FROM reports").query(String.class).single()));
         assertThat(data.get("notificationId").toString()).matches("[0-9a-f-]{36}");
+
+        // The building's administrator learns there is a new issue to triage, by ID and area label only.
+        Map<String, Object> reported = withTemplate(requests(issueId), "issue.reported");
+        assertThat(reported).containsEntry("recipientUserIds", List.of(ADMIN_A))
+                .containsEntry("sourceEventId", reportSubmitted)
+                .containsEntry("priority", "normal");
+        assertThat(reported.get("params")).isEqualTo(Map.of("issueId", issueId, "areaLabel",
+                jdbc.sql("SELECT label FROM areas WHERE id = :id").param("id", AREA_A_GARAGE)
+                        .query(String.class).single()));
+        assertThat(reported.get("notificationId")).isNotEqualTo(data.get("notificationId"));
     }
 
     @Test
@@ -159,7 +172,10 @@ class NotificationRequestIT extends IntegrationTestSupport {
         send(UUID.randomUUID().toString(), "CompletionReported", issueId, intervention, 6, "completion_reported", "");
 
         List<Map<String, Object>> requests = requests(issueId);
-        assertThat(requests).extracting(r -> data(r).get("templateKey")).containsExactly("report.received",
+        // report.received and issue.reported share the report's version and time, so only their set is fixed.
+        assertThat(requests.subList(0, 2)).extracting(r -> data(r).get("templateKey"))
+                .containsExactlyInAnyOrder("report.received", "issue.reported");
+        assertThat(requests.subList(2, requests.size())).extracting(r -> data(r).get("templateKey")).containsExactly(
                 "issue.triaged", "intervention.contractor_responded", "booking.confirmed", "intervention.completed");
         assertThat(withTemplate(requests, "intervention.contractor_responded"))
                 .containsEntry("recipientUserIds", List.of(ADMIN_A))
@@ -173,7 +189,7 @@ class NotificationRequestIT extends IntegrationTestSupport {
         assertThat(withTemplate(requests, "intervention.completed"))
                 .containsEntry("recipientUserIds", List.of(RESIDENT_A1, ADMIN_A));
         // Every request carries the correlation ID of the Dispatch event that caused it.
-        assertThat(requests.subList(2, requests.size())).allSatisfy(r ->
+        assertThat(requests.subList(3, requests.size())).allSatisfy(r ->
                 assertThat(r).containsEntry("correlationid", "corr-notify-it"));
         // The contractor is Dispatch's to tell: Issue writes no contractor.* request.
         assertThat(requests.toString()).doesNotContain(CONTRACTOR);

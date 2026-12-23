@@ -295,6 +295,19 @@ services:
     restart: unless-stopped
     networks: [internal]
 
+  ai-triage-worker:
+    image: ghcr.io/labsoft-g9/labdsof-ai-triage:${BMC_TAG:?}
+    command: ["python", "-m", "triage.consumer"]
+    restart: unless-stopped
+    networks: [internal]
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+    environment:
+      BMC_AMQP_PASSWORD: ${AI_TRIAGE_BROKER_PASSWORD:?}
+      BMC_GEMINI_FREE_TIER_VERIFIED: ${BMC_GEMINI_FREE_TIER_VERIFIED:-false}
+      BMC_GEMINI_MODEL: ${BMC_GEMINI_MODEL:-}
+      BMC_GEMINI_API_KEY: ${BMC_GEMINI_API_KEY:-}
+
   calendar-sim:
     image: ghcr.io/labsoft-g9/labdsof-calendar-sim:${BMC_TAG:?}
     restart: unless-stopped

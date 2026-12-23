@@ -411,6 +411,48 @@ class DispatchEventIntakeTest {
     }
 
     @Test
+    void aCompletionReportThatArrivesAfterTheClosureIsStoredAsClosed() {
+        Run run = new Run(IssueState.TRIAGED, 2);
+        run.apply(approved(A, 2));
+        run.apply(event(DispatchEventType.INTERVENTION_STARTED, A, 4, InterventionState.IN_PROGRESS));
+        // A manual closure leaves an in_progress copy to Dispatch; Dispatch had the report already and closes it
+        // with no event.
+        run.issue = issue(IssueState.RESOLVED, 5);
+
+        DispatchOutcome late = run.apply(event(DispatchEventType.COMPLETION_REPORTED, A, 5,
+                InterventionState.COMPLETION_REPORTED));
+
+        assertThat(late.record().outcome()).isEqualTo(Outcome.HISTORY_ONLY);
+        assertThat(late.record().reason()).contains(DispatchEventRecord.ISSUE_CLOSED);
+        assertThat(late.issue()).isEmpty();
+        assertThat(run.intervention(A).state()).isEqualTo(InterventionState.CLOSED);
+        assertThat(run.intervention(A).lastVersion()).isEqualTo(5);
+        assertThat(run.issue.state()).isEqualTo(IssueState.RESOLVED);
+    }
+
+    @Test
+    void aReworkDispatchHandledBeforeTheClosureReplacesIssuesClosedCopyUntilTheCancellationEndsIt() {
+        Run run = new Run(IssueState.TRIAGED, 2);
+        run.apply(event(DispatchEventType.COMPLETION_REPORTED, A, 5, InterventionState.COMPLETION_REPORTED));
+        // The validated closure closed Issue's copy, but Dispatch had already sent the work back.
+        InterventionProjection closed = run.intervention(A).closedWithTheIssue(NOW).orElseThrow();
+        run.interventions.set(0, closed);
+        run.issue = issue(IssueState.RESOLVED, 5);
+
+        run.apply(event(DispatchEventType.REWORK_REQUESTED, A, 6, InterventionState.IN_PROGRESS));
+        assertThat(run.intervention(A).state()).isEqualTo(InterventionState.IN_PROGRESS);
+        run.apply(event(DispatchEventType.INTERVENTION_CANCELLATION_PENDING, A, 7,
+                InterventionState.CANCELLATION_PENDING, Optional.of("issue_resolved"), false, Optional.empty()));
+        run.apply(event(DispatchEventType.INTERVENTION_CANCELLED, A, 8, InterventionState.CANCELLED,
+                Optional.of("issue_resolved"), false, Optional.empty()));
+
+        // Both copies end cancelled, and the issue never moved.
+        assertThat(run.intervention(A).state()).isEqualTo(InterventionState.CANCELLED);
+        assertThat(run.issue.state()).isEqualTo(IssueState.RESOLVED);
+        assertThat(run.issue.version()).isEqualTo(5);
+    }
+
+    @Test
     void reworkTakesTheIssueBackToInProgress() {
         Run run = new Run(IssueState.TRIAGED, 2);
         run.apply(event(DispatchEventType.COMPLETION_REPORTED, A, 6, InterventionState.COMPLETION_REPORTED));

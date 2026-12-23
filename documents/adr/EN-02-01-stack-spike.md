@@ -14,7 +14,7 @@ The spike was not run as one two-day exercise. Most items were answered by the f
 | 1 | Keycloak 26.8 on MySQL 8.4 with realm import | Pass | PR #139 (open); [2.1](#21-keycloak-on-mysql-item-1) |
 | 2 | Flyway against MySQL 8.4 | Pass | PR #134 (merged); [2.2](#22-flyway-on-mysql-item-2) |
 | 3 | traefik-oidc-auth: `401`, token forwarding, cookie, logout, renewal | Partly tested | PR #139 (open); [2.3](#23-edge-sign-in-plugin-item-3) |
-| 4 | Outbox publisher survives a kill between commit and publish | Partly tested: the kill is simulated | PR #142 (open); [2.4](#24-outbox-publisher-item-4) |
+| 4 | Outbox publisher survives a kill between commit and publish | Tested, including a real process kill after the confirm (2026-11-30) | PR #142; [2.4](#24-outbox-publisher-item-4) |
 | 5 | Quorum queue dead-letters at least once to the DLQ | Pass, with two findings | PR #142 (open) and experiment; [2.5](#25-dead-lettering-and-the-delivery-limit-item-5) |
 | 6 | Buf-generated Java and Python code round-trips proto3 JSON | Pass, with one finding | Experiment on PR #141 (open); [2.6](#26-java-and-python-round-trip-item-6) |
 | 7 | pika consumer in the Flask image | Pass in the base image | Experiment; [2.7](#27-pika-consumer-item-7) |
@@ -31,7 +31,7 @@ No item failed, so no ADR is reopened. Two findings correct ADR-003 ([section 4]
 - **What ran:** the image of PR #139 (`infra/keycloak`, from `quay.io/keycloak/keycloak:26.8.2`, built with `KC_DB=mysql`) against `mysql:8.4` in the local stack, started from empty.
 - **Observed on 2026-11-24:** Keycloak's log shows `Realm 'bmc' imported` and `Bootstrap completed in 43.200000 seconds`; the synthetic accounts then sign in.
 - **In CI:** the job "Sign-in end to end (local stack)" passes on PR #139 at `4ce888b`.
-- **Note:** the stock 26.8.2 image has one HIGH finding in the scan (CVE-2026-102554). DevOps accepted a dated exception on PR #139 (2026-11-25): it is in `.trivyignore.yaml`, limited to the Guava jar inside the Keycloak image, and expires on 2026-12-22.
+- **Note:** the stock 26.8.2 image has one HIGH finding in the scan (CVE-2026-102554). DevOps accepted a dated exception on PR #139 (2026-11-25), limited to the Guava jar inside the Keycloak image. Since 2026-12-03 (BUG-01, #154 row 17) the image replaces that jar with Guava 33.7.2, which fixes the CVE, and the exception is removed (`infra/keycloak/Dockerfile`).
 
 ### 2.2 Flyway on MySQL (item 2)
 
@@ -65,7 +65,7 @@ Tests of the messaging starter in PR #142 (`OutboxPublisherIT`), against MySQL 8
 | `aRowConfirmedButNotMarkedIsSentAgain` | A row confirmed by the broker but not yet marked `sent` is sent a second time with the same event ID |
 | `aMessageBoundToNoQueueIsReturnedAndItsRowStaysPending` | The broker confirms an unroutable message; only the return shows it |
 
-Why only partly: the kill is simulated (a failing update, and a connection to a closed port), not a JVM killed in the middle of a publish. The three behaviours above hold; a test that kills the process is still missing.
+Those three simulate the failure (a failing update, and a connection to a closed port). Added on 2026-11-30 (EN-02-02, #78): `InboxListenerIT.anEventSentAgainAfterThePublisherIsKilledBetweenConfirmAndCommitHasOneEffect` runs the publisher in a JVM of its own (`KilledPublisher`). When the broker has confirmed the message, and before the row is marked `sent`, the test kills that process with `destroyForcibly`. MySQL rolls the open transaction back, the next publisher sends the row a second time, and the consumer applies the event once (one effect, one duplicate).
 
 ### 2.5 Dead-lettering and the delivery limit (item 5)
 
@@ -193,7 +193,6 @@ None of the values was measured under load: there is no load yet. They stay star
 | Item | What is missing | Owner |
 |---|---|---|
 | 3 | A browser pass for `SameSite=Strict`, cookie size with real token sizes, an automated check of token renewal | Ricardo, with EN-02-04 (#80) |
-| 4 | A test that kills the publisher's process between the confirm and the commit | Ricardo, with #78 |
 | 5 | Done in EN-02-02 (#78): each Spring service's `MessagingIT` consumes as its own user from `infra/rabbitmq`, without configure permission | — |
 | 7 | The consumer inside the AI image, beside gunicorn | Sandro, US-03-01 |
 | 8 | arm64, load, and memory limits per service | Martim (EN01-U3) |
