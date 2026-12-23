@@ -67,10 +67,11 @@ export function LandingPage() {
       </main>
       <footer className="border-t py-8">
         <div className={cn(WRAP, "text-muted-foreground flex flex-wrap items-center justify-between gap-3 text-sm")}>
-          <span className="flex items-center gap-2">
-            <Logo className="size-5" />
-            {L.footer}
-          </span>
+          {/* The mark keeps its size and sits on the first line when the text wraps on a phone. */}
+          <p className="flex items-start gap-2">
+            <Logo className="mt-px size-5 shrink-0" />
+            <span>{L.footer}</span>
+          </p>
         </div>
       </footer>
     </div>
@@ -350,21 +351,26 @@ function About() {
   return (
     <section id="about" aria-labelledby="about-title" className={SECTION}>
       <div className={cn(WRAP, "space-y-10")}>
-        <div className="max-w-3xl space-y-4">
+        {/* Desktop: the ISEP logo at the right of the eyebrow and title. Phones: above them. */}
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-4">
+            <p className="text-muted-foreground text-sm font-medium">{L.about.eyebrow}</p>
+            <h2 id="about-title" className="text-3xl font-semibold tracking-tight sm:text-4xl">
+              {L.about.title}
+            </h2>
+          </div>
           <a
             href={ISEP}
             className={cn(
-              "focus-visible:ring-ring/50 inline-block rounded-md outline-none focus-visible:ring-[3px]",
+              "focus-visible:ring-ring/50 order-first self-start rounded-md outline-none focus-visible:ring-[3px] lg:order-none lg:self-auto",
               LIFT,
             )}
           >
             {/* Black on transparent: inverted to white on the dark theme. */}
             <img src={isepLogo} alt={L.about.isep} width={930} height={100} className="h-10 w-auto dark:invert" />
           </a>
-          <p className="text-muted-foreground text-sm font-medium">{L.about.eyebrow}</p>
-          <h2 id="about-title" className="text-3xl font-semibold tracking-tight sm:text-4xl">
-            {L.about.title}
-          </h2>
+        </div>
+        <div className="-mt-6 max-w-3xl space-y-4">
           <p className="text-lg text-pretty">{L.about.lead}</p>
           <p className="text-muted-foreground text-pretty">{L.about.purpose}</p>
           <p className="text-muted-foreground text-pretty">{L.about.context}</p>
