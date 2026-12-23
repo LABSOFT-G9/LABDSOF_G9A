@@ -13,6 +13,7 @@ Implemented so far:
 - US-07-03 ([#109](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/109)): Dispatch's intervention, booking and completion events move the issue by version, with one history entry per event; repeated, late and misplaced events have no effect.
 - EN-02-02 ([#78](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/78)): the outbox is published to RabbitMQ, and `issue.inbox` delivers the AI's suggestions and Dispatch's events to the use cases above (see Messaging).
 - US-10-03 ([#110](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/110)): Issue chooses who is told about a report, a triage decision, a shared summary and Dispatch's contractor response, booking and completion events, and writes `NotificationRequested` for the Notification service in the same transaction. Closure and reopening have no event in Issue yet (US-09-02, [#106](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/106)). The publisher of EN-02-02 sends them to `notification.inbox`.
+- US-25 ([#218](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/218)): `GET /buildings/{id}/kpis`, the building's figures for its administrators (DEC-13). Time to close waits for US-09-02 ([#106](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/106)).
 
 ## Architecture
 
@@ -62,6 +63,7 @@ Paths are service-relative. The edge serves them under `/api/issue` and strips t
 | `PUT` / `DELETE /issues/{id}/impact` | Residents of the building, for themselves, once a summary is published | `200`, `{count, mine}`. Safe to repeat |
 | `PUT` / `DELETE /issues/{id}/subscription` | Anyone who may see the issue, for themselves | `200`, `{subscribed}`. Safe to repeat |
 | `GET /buildings/{id}/areas` | Members of the building | Areas for the report form |
+| `GET /buildings/{id}/kpis` | Active administrators of the building | The building's figures (US-25, [#218](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/218); definitions in DEC-13), over every issue of the building: `{buildingId, asOf, total, open, awaitingTriage, triageOverdue, urgent, underWay, resolved, cancelled, medianOpenAgeSeconds, medianTimeToTriageSeconds, byState, byCategory, openByArea: [{areaId, areaLabel, open}], attention: [{issueId, areaLabel, state, createdAt, urgent}]}`. `byState` has every state and `byCategory` every category plus `untriaged`, zero included. The medians are `null` with nothing to measure. `attention` holds at most five open issues: urgent ones first, then the oldest awaiting triage. No text, reason or identity. Everyone else gets `404`, residents of the building included |
 
 - **Errors** are `application/problem+json` with `code` and `correlationId`:
   - `400 VALIDATION_FAILED` (with `errors[]`) or `INVALID_AREA`
