@@ -9,6 +9,7 @@ import java.util.Map;
  *
  * @param medianOpenAgeSeconds      how long the open issues have been open; {@code null} with none open
  * @param medianTimeToTriageSeconds report to first decision, over the decided issues; {@code null} with none
+ * @param medianTimeToCloseSeconds  report to resolution, over the resolved issues; {@code null} with none
  * @param byState                   every state, zero included
  * @param byCategory                the open issues by decided category, every category included; the
  *                                  undecided under {@code untriaged}
@@ -29,6 +30,7 @@ public record BuildingKpisResponse(
         int cancelled,
         Long medianOpenAgeSeconds,
         Long medianTimeToTriageSeconds,
+        Long medianTimeToCloseSeconds,
         Map<String, Integer> byState,
         Map<String, Integer> byCategory,
         List<AreaCount> openByArea,

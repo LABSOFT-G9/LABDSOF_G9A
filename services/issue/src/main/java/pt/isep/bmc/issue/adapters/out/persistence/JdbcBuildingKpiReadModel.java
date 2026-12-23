@@ -32,6 +32,8 @@ class JdbcBuildingKpiReadModel implements BuildingKpiReadModel {
                         SELECT i.id, i.area_id, a.label AS area_label, i.state, i.category, i.urgency, i.created_at,
                                (SELECT MIN(d.decided_at) FROM triage_decisions d
                                  WHERE d.issue_id = i.id) AS first_decided_at,
+                               (SELECT MAX(c.decided_at) FROM closure_decisions c
+                                 WHERE c.issue_id = i.id AND c.action = 'resolved') AS resolved_at,
                                EXISTS (SELECT 1 FROM issue_critical_signals c
                                         WHERE c.issue_id = i.id) AS critical_signal
                           FROM issues i
@@ -49,6 +51,8 @@ class JdbcBuildingKpiReadModel implements BuildingKpiReadModel {
                         Optional.ofNullable(rs.getString("urgency")).map(PersistenceMapper::urgency),
                         Timestamps.fromColumn(rs.getObject("created_at", LocalDateTime.class)),
                         Optional.ofNullable(rs.getObject("first_decided_at", LocalDateTime.class))
+                                .map(Timestamps::fromColumn),
+                        Optional.ofNullable(rs.getObject("resolved_at", LocalDateTime.class))
                                 .map(Timestamps::fromColumn),
                         rs.getBoolean("critical_signal")))
                 .list();

@@ -19,7 +19,7 @@ A provisional baseline enables consistent documents; it does not mean approval. 
 | DEC-09 | Methodology, board and Git | Adapted Scrum, GitHub Projects or Jira, short-lived branches and reviewed PRs | Team | Phase 1 | To be ratified/configured |
 | DEC-10 | Approval and confirmation | Administrator approves request; contractor accepts; calendar/manual booking confirmation; contractor reports completion; administrator closes ([vision §4.3](../04-product-vision.md#43-distinct-steps-dec-10)) | BA/PO, administrators and contractors | Before US-07–US-09 | Step definitions proposed on 2026-10-19; transition, cancellation and concurrency rules proposed in EN-01-02 on 2026-10-19; validation with administrators and contractors pending |
 | DEC-12 | 3D building view in the client | **Accepted:** three.js 0.187 + React Three Fiber 9.8, lazy-loaded only where a building is drawn, with the floor list as text alternative and fallback ([detail](#3d-building-view--dec-12)). Rejected alternative: CSS 3D, no dependency | Pedro (PM, frontend/UX), Ricardo (Tech Lead), Martim (security/performance) | Before `feature/UI-creative-upgrade` merges | Accepted by team agreement, reported by Pedro on 2026-12-23; the PR reviewer confirms it |
-| DEC-13 | Dashboard KPIs (US-25, #218) | **Accepted:** for a building's administrators only, over every issue of the building: open, awaiting triage (and overdue after 2 minutes), urgent, under way, resolved, cancelled, median age of the open issues, median time to triage, and counts by state, by category and by area ([detail](#dashboard-kpis--dec-13)). Time to close waits for US-09-02 (#106) | Pedro (PM, frontend/UX), Ricardo (Tech Lead, issue backend), Afonso (BA/PO) | Before `feature/UI-creative-upgrade` merges | Accepted by team agreement, reported by Pedro on 2026-12-23; the PR reviewer confirms it |
+| DEC-13 | Dashboard KPIs (US-25, #218) | **Accepted:** for a building's administrators only, over every issue of the building: open, awaiting triage (and overdue after 2 minutes), urgent, under way, resolved, cancelled, median age of the open issues, median time to triage, median time to close, and counts by state, by category and by area ([detail](#dashboard-kpis--dec-13)) | Pedro (PM, frontend/UX), Ricardo (Tech Lead, issue backend), Afonso (BA/PO) | Before `feature/UI-creative-upgrade` merges | Accepted by team agreement, reported by Pedro on 2026-12-23; the PR reviewer confirms it |
 
 ### DEC-07 research preparation (DISC-01-01)
 
@@ -77,9 +77,9 @@ Historical record restored 2026-10-25 in PR #39; no new acceptance or lecturer a
   - *Resolved*, *cancelled*: issues in those states.
   - *Median age*: of the open issues, now minus the report time.
   - *Time to triage*: the median, over decided issues, of the first decision's time minus the report time.
+  - *Time to close*: the median, over the issues resolved now, of the latest resolution's time (US-09-02's closure decision) minus the report time. A reopened issue counts again once it is resolved again; a cancelled one never counts.
   - *By state* (every state), *by category* (open issues, undecided ones apart) and *by area* (open issues; the client groups areas into floors as in DEC-12).
   - *Attention list*: at most five open issues, urgent ones first, then the oldest awaiting triage.
-- **Not yet:** time to close. Issue does not record when an issue is closed until US-09-02 (#106); adding it then is a new field, not a breaking change.
 - **Affected documents:** `services/issue/README.md`, `services/client/README.md`.
 
 ### Product scope proposals — DISC-03-03

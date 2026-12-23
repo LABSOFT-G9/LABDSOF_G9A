@@ -292,6 +292,8 @@ export const BuildingKpisSchema = z.object({
   medianOpenAgeSeconds: z.number().int().nullable(),
   /** Median time from the report to the first triage decision; `null` with none decided. */
   medianTimeToTriageSeconds: z.number().int().nullable(),
+  /** Median time from the report to the latest resolution, over the resolved issues; `null` with none. */
+  medianTimeToCloseSeconds: z.number().int().nullable(),
   /** Every state, zero included. */
   byState: z.record(IssueStateSchema, z.number().int()),
   /** Open issues by decided category, every category included; the undecided under `untriaged`. */

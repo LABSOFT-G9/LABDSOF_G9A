@@ -289,7 +289,10 @@ export function mockIssueApi(
         return buildingKpis(
           buildingId,
           areas,
-          issues.map((record) => project(null, record)),
+          issues.map((record) => ({
+            ...project(null, record),
+            resolvedAt: record.history.findLast((entry) => entry.type === "issue_resolved")?.occurredAt ?? null,
+          })),
           clock.now(),
         );
       }),

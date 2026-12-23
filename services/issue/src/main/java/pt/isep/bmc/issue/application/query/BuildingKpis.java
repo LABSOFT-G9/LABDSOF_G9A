@@ -32,10 +32,10 @@ import pt.isep.bmc.issue.domain.issue.IssueState;
  *   <li>{@code medianOpenAge}: how long the open issues have been open.</li>
  *   <li>{@code medianTimeToTriage}: from the report to the first decision,
  *       over every decided issue.</li>
+ *   <li>{@code medianTimeToClose}: from the report to the latest resolution,
+ *       over the issues resolved now (a reopened issue counts again once it is
+ *       resolved again; a cancelled one never).</li>
  * </ul>
- *
- * <p>Time to close waits for US-09-02 (#106): Issue does not record when an
- * issue is closed yet.
  *
  * @param byState    every state, zero included
  * @param byCategory the decided category of each open issue; the undecided are under an empty key
@@ -56,6 +56,7 @@ public record BuildingKpis(
         int cancelled,
         Optional<Duration> medianOpenAge,
         Optional<Duration> medianTimeToTriage,
+        Optional<Duration> medianTimeToClose,
         Map<IssueState, Integer> byState,
         Map<Optional<IssueCategory>, Integer> byCategory,
         List<AreaCount> openByArea,
@@ -78,6 +79,7 @@ public record BuildingKpis(
         Map<AreaId, Integer> openPerArea = new HashMap<>();
         List<Duration> openAges = new ArrayList<>();
         List<Duration> timesToTriage = new ArrayList<>();
+        List<Duration> timesToClose = new ArrayList<>();
         int open = 0;
         int awaitingTriage = 0;
         int triageOverdue = 0;
@@ -87,6 +89,9 @@ public record BuildingKpis(
         for (IssueFacts issue : issues) {
             byState.merge(issue.state(), 1, Integer::sum);
             issue.firstDecidedAt().ifPresent(at -> timesToTriage.add(nonNegative(issue.createdAt(), at)));
+            if (issue.state() == IssueState.RESOLVED) {
+                issue.resolvedAt().ifPresent(at -> timesToClose.add(nonNegative(issue.createdAt(), at)));
+            }
             if (!issue.state().isOpen()) {
                 continue;
             }
@@ -122,7 +127,7 @@ public record BuildingKpis(
 
         return new BuildingKpis(building, now, issues.size(), open, awaitingTriage, triageOverdue, urgent, underWay,
                 byState.get(IssueState.RESOLVED), byState.get(IssueState.CANCELLED), median(openAges),
-                median(timesToTriage), Map.copyOf(byState), Map.copyOf(byCategory), openByArea, attention);
+                median(timesToTriage), median(timesToClose), Map.copyOf(byState), Map.copyOf(byCategory), openByArea, attention);
     }
 
     /** A clock a little behind the database must not give a negative duration. */

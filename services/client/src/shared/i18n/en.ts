@@ -239,6 +239,8 @@ export const en = {
       medianAgeHint: "Median of the open issues",
       timeToTriage: "Time to triage",
       timeToTriageHint: "Median, report to first decision",
+      timeToClose: "Time to close",
+      timeToCloseHint: "Median, report to resolution",
       none: "—",
     },
     duration: (ms: number) => {

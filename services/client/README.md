@@ -270,7 +270,7 @@ keyboard pass each UI story records in its PR.
   in its top bar.
 - **Dashboard** (`src/features/dashboard/`): role-aware. Administrators get the building's KPIs from
   `GET /buildings/{id}/kpis` (US-25, DEC-13), over every issue of the building: open, awaiting triage and overdue,
-  urgent, under way, resolved, typical age, time to triage, what needs attention, issues by state and category,
+  urgent, under way, resolved, typical age, time to triage, time to close, what needs attention, issues by state and category,
   and open issues per floor (the service counts per area; the client groups areas into floors). Choosing a floor
   lists its open issues from up to five pages of `GET /issues`, and says so when that was not all of them.
   Residents get their building with their floor and their latest issues, worked out from the issues they can see

@@ -77,6 +77,7 @@ class BuildingController {
                 k.cancelled(),
                 k.medianOpenAge().map(Duration::toSeconds).orElse(null),
                 k.medianTimeToTriage().map(Duration::toSeconds).orElse(null),
+                k.medianTimeToClose().map(Duration::toSeconds).orElse(null),
                 byState,
                 byCategory,
                 k.openByArea().stream()

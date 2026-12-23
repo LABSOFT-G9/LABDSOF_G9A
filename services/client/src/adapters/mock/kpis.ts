@@ -24,6 +24,9 @@ const medianSeconds = (values: readonly number[]) => {
   return Math.floor(ms / 1000);
 };
 
+/** An issue with, when resolved, the time of its latest resolution (the service reads it from its closures). */
+export type KpiIssue = Issue & { readonly resolvedAt?: string | null };
+
 /**
  * `GET /buildings/{id}/kpis` worked out the way the Issue service does (BuildingKpis.java), so the dashboard reads the
  * same figures with mock adapters. The mock keeps the current decision only, so time to triage uses its time.
@@ -31,7 +34,7 @@ const medianSeconds = (values: readonly number[]) => {
 export function buildingKpis(
   buildingId: string,
   areas: readonly Area[],
-  all: readonly Issue[],
+  all: readonly KpiIssue[],
   now: Date,
 ): BuildingKpis {
   const issues = all.filter((issue) => issue.buildingId === buildingId);
@@ -88,6 +91,13 @@ export function buildingKpis(
       issues.flatMap((issue) =>
         issue.triage
           ? [Math.max(0, new Date(issue.triage.decidedAt).getTime() - new Date(issue.createdAt).getTime())]
+          : [],
+      ),
+    ),
+    medianTimeToCloseSeconds: medianSeconds(
+      issues.flatMap((issue) =>
+        issue.state === "resolved" && issue.resolvedAt
+          ? [Math.max(0, new Date(issue.resolvedAt).getTime() - new Date(issue.createdAt).getTime())]
           : [],
       ),
     ),

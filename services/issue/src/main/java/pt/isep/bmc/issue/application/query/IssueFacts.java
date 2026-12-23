@@ -15,6 +15,7 @@ import pt.isep.bmc.issue.domain.issue.IssueUrgency;
  *
  * @param areaLabel       the area the issue is about, shown in the attention list
  * @param firstDecidedAt  when an administrator first decided its category and urgency, or empty while undecided
+ * @param resolvedAt      when an administrator last resolved it, or empty if never; read only while it is resolved
  * @param criticalSignal  whether Issue's own critical check raised at least one signal
  */
 public record IssueFacts(
@@ -26,6 +27,7 @@ public record IssueFacts(
         Optional<IssueUrgency> urgency,
         Instant createdAt,
         Optional<Instant> firstDecidedAt,
+        Optional<Instant> resolvedAt,
         boolean criticalSignal) {
 
     public IssueFacts {
@@ -37,6 +39,7 @@ public record IssueFacts(
         Objects.requireNonNull(urgency, "urgency");
         Objects.requireNonNull(createdAt, "createdAt");
         Objects.requireNonNull(firstDecidedAt, "firstDecidedAt");
+        Objects.requireNonNull(resolvedAt, "resolvedAt");
     }
 
     /** A critical-check signal, or a decided urgency of high or critical. */

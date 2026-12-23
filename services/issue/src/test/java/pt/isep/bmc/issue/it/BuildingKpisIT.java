@@ -17,26 +17,37 @@ class BuildingKpisIT extends IntegrationTestSupport {
         String decided = submitIssue(RESIDENT_A1, BUILDING_A, AREA_A_GARAGE);
         String waiting = submitIssue(RESIDENT_A2, BUILDING_A, AREA_A_UNIT);
         String cancelled = submitIssue(RESIDENT_A1, BUILDING_A, AREA_A_HALL);
+        String resolved = submitIssue(RESIDENT_A2, BUILDING_A, AREA_A_HALL);
         submitIssue(RESIDENT_B1, BUILDING_B, AREA_B_GARAGE);
         assertThat(triage(ADMIN_A, decided, 1, "plumbing", "normal", "Leak in the garage").status()).isEqualTo(200);
         jdbc.sql("UPDATE issues SET state = 'cancelled' WHERE id = :id").param("id", cancelled).update();
+        // Resolved by hand an hour after the report, as US-09-02 records it.
+        jdbc.sql("UPDATE issues SET state = 'resolved', version = 2 WHERE id = :id").param("id", resolved).update();
+        jdbc.sql("""
+                        INSERT INTO closure_decisions (issue_id, resulting_version, action, resolution_kind, reason,
+                                                       decided_by, decided_at)
+                        SELECT id, 2, 'resolved', 'manual', 'Fixed before the visit', :admin,
+                               DATE_ADD(created_at, INTERVAL 1 HOUR)
+                          FROM issues WHERE id = :id
+                        """).param("id", resolved).param("admin", ADMIN_A).update();
 
         Response response = api.get("/buildings/" + BUILDING_A + "/kpis", tokens.token(ADMIN_A));
 
         assertThat(response.status()).isEqualTo(200);
         Map<String, Object> kpis = response.json();
         assertThat(kpis).containsEntry("buildingId", BUILDING_A)
-                .containsEntry("total", 3)
+                .containsEntry("total", 4)
                 .containsEntry("open", 2)
                 .containsEntry("awaitingTriage", 1)
                 .containsEntry("underWay", 0)
-                .containsEntry("resolved", 0)
-                .containsEntry("cancelled", 1);
+                .containsEntry("resolved", 1)
+                .containsEntry("cancelled", 1)
+                .containsEntry("medianTimeToCloseSeconds", 3600);
         assertThat(kpis.get("asOf")).isNotNull();
         assertThat(kpis.get("medianOpenAgeSeconds")).isNotNull();
         assertThat(kpis.get("medianTimeToTriageSeconds")).as("one decided issue").isNotNull();
         assertThat(map(kpis.get("byState"))).containsEntry("received", 1).containsEntry("triaged", 1)
-                .containsEntry("cancelled", 1).containsEntry("scheduled", 0).hasSize(9);
+                .containsEntry("cancelled", 1).containsEntry("resolved", 1).containsEntry("scheduled", 0).hasSize(9);
         assertThat(map(kpis.get("byCategory"))).containsEntry("plumbing", 1).containsEntry("untriaged", 1)
                 .containsEntry("lift", 0).hasSize(7);
         assertThat(list(kpis.get("openByArea"))).containsExactlyInAnyOrder(
@@ -46,11 +57,11 @@ class BuildingKpisIT extends IntegrationTestSupport {
         // The waiting issue is in the attention list; the closed one never is. Building B never.
         List<Object> attention = list(kpis.get("attention"));
         assertThat(attention).extracting(item -> map(item).get("issueId")).contains(waiting)
-                .doesNotContain(cancelled);
+                .doesNotContain(cancelled, resolved);
         assertThat(map(attention.getFirst()).keySet())
                 .containsExactlyInAnyOrder("issueId", "areaLabel", "state", "createdAt", "urgent");
 
-        assertThat(response.body()).doesNotContain(TEXT, "Leak in the garage", RESIDENT_A1, RESIDENT_A2, ADMIN_A);
+        assertThat(response.body()).doesNotContain(TEXT, "Leak in the garage", "Fixed before the visit", RESIDENT_A1, RESIDENT_A2, ADMIN_A);
     }
 
     @Test
@@ -72,6 +83,7 @@ class BuildingKpisIT extends IntegrationTestSupport {
         assertThat(kpis).containsEntry("total", 0).containsEntry("open", 0);
         assertThat(kpis.get("medianOpenAgeSeconds")).isNull();
         assertThat(kpis.get("medianTimeToTriageSeconds")).isNull();
+        assertThat(kpis.get("medianTimeToCloseSeconds")).isNull();
         assertThat(list(kpis.get("attention"))).isEmpty();
     }
 

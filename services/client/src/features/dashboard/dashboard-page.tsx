@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Siren,
   Timer,
+  TimerOff,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useServices } from "@/app/context";
@@ -240,10 +241,7 @@ function AdministratorView({ figures, issues, partial, membership, floors, now }
 
   return (
     <>
-      <section
-        aria-label={membership.buildingName}
-        className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7"
-      >
+      <section aria-label={membership.buildingName} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Tile label={D.kpi.open} value={figures.open} icon={Inbox} />
         <Tile
           label={D.kpi.awaitingTriage}
@@ -272,6 +270,12 @@ function AdministratorView({ figures, issues, partial, membership, floors, now }
           value={seconds(figures.medianTimeToTriageSeconds)}
           hint={D.kpi.timeToTriageHint}
           icon={Timer}
+        />
+        <Tile
+          label={D.kpi.timeToClose}
+          value={seconds(figures.medianTimeToCloseSeconds)}
+          hint={D.kpi.timeToCloseHint}
+          icon={TimerOff}
         />
       </section>
 

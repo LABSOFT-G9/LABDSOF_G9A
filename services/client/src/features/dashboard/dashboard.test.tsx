@@ -19,6 +19,7 @@ describe("dashboard", () => {
       "Resolved",
       "Typical age",
       "Time to triage",
+      "Time to close",
     ]) {
       expect(within(tiles).getByText(label)).toBeInTheDocument();
     }

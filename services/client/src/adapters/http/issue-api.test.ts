@@ -77,6 +77,7 @@ describe("httpIssueApi (US-01 reports)", () => {
       cancelled: 0,
       medianOpenAgeSeconds: 60,
       medianTimeToTriageSeconds: null,
+      medianTimeToCloseSeconds: null,
       byState: {
         received: 1,
         in_triage: 0,
