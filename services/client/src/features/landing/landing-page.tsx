@@ -13,6 +13,7 @@ import {
   UserRoundCog,
 } from "lucide-react";
 import { useState } from "react";
+import { InstallButton } from "@/features/install";
 import { IssueProgress, IssueStateBadge } from "@/features/issues";
 import { BuildingView } from "@/shared/components/building/building-view";
 import { DocumentTitle } from "@/shared/components/document-title";
@@ -85,6 +86,7 @@ function Header() {
           </a>
         </nav>
         <div className="flex items-center gap-1">
+          <InstallButton />
           <ThemeToggle />
           <Button asChild className={LIFT}>
             <Link to="/login" search={{ redirect: undefined }}>
@@ -303,6 +305,8 @@ function Trust() {
                 <Icon className="text-primary size-5" aria-hidden />
                 <h3 className="font-semibold">{item.title}</h3>
                 <p className="text-muted-foreground text-sm">{item.body}</p>
+                {/* Shown only where this browser can install BMC: one click on Chromium, the steps on Safari. */}
+                {key === "install" ? <InstallButton variant="outline" label="always" className="mt-1" /> : null}
               </li>
             );
           })}

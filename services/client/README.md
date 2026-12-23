@@ -264,6 +264,10 @@ keyboard pass each UI story records in its PR.
   highlights nothing. A `floor` field on areas would replace it.
 - **Landing page** (`/` without a session, `src/features/landing/`): what BMC does, the six steps with a live issue
   frame, the roles and the privacy points. Signed-in visitors are still sent to the dashboard or their return path.
+  An "Install app" button (header, and the "On any phone" card) appears only where the browser can install BMC.
+- **Sign-in page** (`/login`, `src/features/auth/components/login-page.tsx`): the landing page's look. On a wide
+  screen a panel beside the form shows what BMC is and its six steps; the theme toggle and the install button sit
+  in its top bar.
 - **Dashboard** (`src/features/dashboard/`): role-aware. Administrators get the building's KPIs from
   `GET /buildings/{id}/kpis` (US-25, DEC-13), over every issue of the building: open, awaiting triage and overdue,
   urgent, under way, resolved, typical age, time to triage, what needs attention, issues by state and category,
