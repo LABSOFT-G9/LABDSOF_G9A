@@ -123,6 +123,12 @@ services:
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HTTP_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
+      # One Keycloak per environment, so no cluster. With the default (`ispn`)
+      # each node records itself in the database (JDBC_PING2); a restart that
+      # keeps the database then tries to join the old container for about 20 s
+      # and reports a split-brain until the stale row expires. A runtime option
+      # in Keycloak 26.8. Revisit if Keycloak ever runs on more than one node.
+      KC_CACHE: local
       KC_BOOTSTRAP_ADMIN_USERNAME: bmc-admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?}
       # Filled into the realm at its first import (infra/keycloak/realm).
