@@ -351,46 +351,23 @@ function About() {
   return (
     <section id="about" aria-labelledby="about-title" className={SECTION}>
       <div className={cn(WRAP, "space-y-10")}>
-        {/* Desktop: the ISEP logo at the right of the eyebrow and title. Phones: above them. */}
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="space-y-4">
-            <p className="text-muted-foreground text-sm font-medium">{L.about.eyebrow}</p>
-            <h2 id="about-title" className="text-3xl font-semibold tracking-tight sm:text-4xl">
-              {L.about.title}
-            </h2>
-          </div>
-          <a
-            href={ISEP}
-            className={cn(
-              "focus-visible:ring-ring/50 order-first self-start rounded-md outline-none focus-visible:ring-[3px] lg:order-none lg:self-auto",
-              LIFT,
-            )}
-          >
-            {/* Black on transparent: inverted to white on the dark theme. */}
-            <img src={isepLogo} alt={L.about.isep} width={930} height={100} className="h-10 w-auto dark:invert" />
-          </a>
-        </div>
-        <div className="-mt-6 max-w-3xl space-y-4">
-          <p className="text-lg text-pretty">{L.about.lead}</p>
-          <p className="text-muted-foreground text-pretty">{L.about.purpose}</p>
-          <p className="text-muted-foreground text-pretty">{L.about.context}</p>
-          <p className="text-muted-foreground text-pretty">{L.about.choice}</p>
-          <div className="flex flex-wrap gap-3 pt-2">
+        {/* The section head: the title on the left, who we are on the right, top-aligned. */}
+        <div className="grid gap-6 lg:grid-cols-12">
+          <h2 id="about-title" className="text-3xl font-semibold tracking-tight sm:text-4xl lg:col-span-5">
+            {L.about.title}
+          </h2>
+          <div className="space-y-4 lg:col-span-6 lg:col-start-7">
+            <p className="text-lg text-pretty">{L.about.team.lead}</p>
+            <p className="text-muted-foreground text-pretty">{L.about.team.choice}</p>
             <Button asChild variant="outline" className={LIFT}>
               <a href={REPOSITORY}>
                 <GitHubMark />
                 {L.about.repository}
               </a>
             </Button>
-            <Button asChild variant="outline" className={LIFT}>
-              <a href={MASTER}>
-                <GraduationCap aria-hidden />
-                {L.about.master}
-              </a>
-            </Button>
           </div>
         </div>
-        <ul aria-label={L.about.team} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <ul aria-label={L.about.team.title} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {L.about.members.map((member) => (
             <li key={member.github} className="min-w-0">
               <a
@@ -416,17 +393,35 @@ function About() {
                 </div>
                 <span className="text-primary mt-auto flex items-center gap-1.5 text-xs font-medium">
                   <GitHubMark className="size-3.5 shrink-0" />
-                  {/* Wraps after the slash first; inside the handle only when even that does not fit. */}
-                  <span className="min-w-0 wrap-anywhere">
-                    github.com/
-                    <wbr />
-                    {member.github}
-                  </span>
+                  <span className="min-w-0 wrap-anywhere">@{member.github}</span>
                 </span>
               </a>
             </li>
           ))}
         </ul>
+        {/* The course, apart from the team: ISEP's logo, two lines on the course, the way to the master's. */}
+        <div className="bg-muted/40 grid items-center gap-6 rounded-2xl border p-6 lg:grid-cols-12 lg:p-8">
+          <a
+            href={ISEP}
+            className={cn(
+              "focus-visible:ring-ring/50 block max-w-xs rounded-md outline-none focus-visible:ring-[3px] lg:col-span-4",
+              LIFT,
+            )}
+          >
+            {/* Black on transparent: inverted to white on the dark theme. */}
+            <img src={isepLogo} alt={L.about.isep} width={930} height={100} className="h-auto w-full dark:invert" />
+          </a>
+          <div className="space-y-2 text-sm lg:col-span-5">
+            <p className="font-medium text-pretty">{L.about.course.lead}</p>
+            <p className="text-muted-foreground text-pretty">{L.about.course.body}</p>
+          </div>
+          <Button asChild variant="outline" className={cn("lg:col-span-3 lg:justify-self-end", LIFT)}>
+            <a href={MASTER}>
+              <GraduationCap aria-hidden />
+              {L.about.master}
+            </a>
+          </Button>
+        </div>
       </div>
     </section>
   );

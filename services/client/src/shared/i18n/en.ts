@@ -191,19 +191,20 @@ export const en = {
     },
     about: {
       title: "About us",
-      eyebrow: "ISEP · MEI · LABDSOF 2026/27 · Team G9A",
-      lead: "BMC is team G9A's project for Laboratório de Desenvolvimento de Software (LABDSOF), a course in the second year of ISEP's Master's in Informatics Engineering (MEI), in its Software Engineering branch.",
+      team: {
+        title: "The team",
+        lead: "We are team G9A, five students who build BMC together.",
+        choice:
+          "We chose faults in condominium buildings: how residents, administrators and contractors coordinate them from report to closure.",
+      },
       // From the course's own page on ISEP's site (MEI curriculum) and LABDSOF-26-27-Assignment.md §1.
-      purpose:
-        "The course brings what the master's first year teaches about software engineering and its management into one larger team project.",
-      context:
-        "Each team works as a startup, with the teaching staff as investors: it finds a problem a community has with disruptions to everyday life, tests it against evidence, and delivers a credible minimum viable product.",
-      choice:
-        "We chose faults in condominium buildings, and how residents, administrators and contractors coordinate them from report to closure.",
+      course: {
+        lead: "Laboratório de Desenvolvimento de Software (LABDSOF) is a course of ISEP's Master's in Informatics Engineering, in its Software Engineering branch.",
+        body: "It brings the first year's software engineering and management into one team project, run as a startup with the teaching staff as investors.",
+      },
       isep: "ISEP — Instituto Superior de Engenharia do Porto",
       master: "The master's at ISEP",
       repository: "See the code on GitHub",
-      team: "The team",
       // Roles from documents/governance/team-working-agreement.md §2; accounts from the repository's contributors.
       members: [
         {
