@@ -254,7 +254,7 @@ keyboard pass each UI story records in its PR.
   a palette in place (the Settings swatches do). `test/palettes.test.ts` holds every primary to 4.5:1 against its text.
 - **Motion tokens** (`--ease-out`, `--duration-fast|base|slow` in `src/styles.css`), used as `ease-(--ease-out)`,
   `duration-(--duration-fast)`. Pages enter once with a short fade; under `prefers-reduced-motion` nothing moves.
-- **Building view** (`src/shared/components/building/`, DEC-12, proposed): a building as stacked storeys with a floor
+- **Building view** (`src/shared/components/building/`, DEC-12, accepted): a building as stacked storeys with a floor
   highlighted or tinted by open issues. The 3D model (three.js + React Three Fiber) is a lazy chunk (~240 kB
   gzipped), loaded only where a building is drawn and left out of the service worker's precache. It is
   `aria-hidden`: the floor list beside it carries the same information, and replaces it without WebGL (jsdom, old or
