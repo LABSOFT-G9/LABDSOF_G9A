@@ -13,12 +13,13 @@ import {
   Route,
   ShieldCheck,
   Siren,
+  Timer,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useServices } from "@/app/context";
-import type { Issue, IssueCategory } from "@/contracts/issue";
+import type { AttentionItem, BuildingKpis, Issue, IssueCategory } from "@/contracts/issue";
 import { useSession } from "@/features/auth";
-import { dashboardIssuesQuery } from "@/features/dashboard/api";
+import { buildingKpisQuery, dashboardIssuesQuery } from "@/features/dashboard/api";
 import { BarList } from "@/features/dashboard/bar-list";
 import { computeKpis, isOpen, isUrgent, type Kpis } from "@/features/dashboard/kpis";
 import { assignmentsQuery } from "@/features/interventions";
@@ -101,8 +102,12 @@ function BuildingsOverview({ memberships }: { memberships: readonly SessionMembe
   const { issues: issueApi, clock } = useServices();
   const [buildingId, setBuildingId] = useState(memberships[0]!.buildingId);
   const membership = memberships.find((m) => m.buildingId === buildingId) ?? memberships[0]!;
+  const administrator = membership.role === "administrator";
   const query = useQuery(dashboardIssuesQuery(issueApi));
   const areas = useQuery(areasQuery(issueApi, membership.buildingId));
+  // An administrator's figures come from the Issue service, over every issue of the building (US-25).
+  const figures = useQuery({ ...buildingKpisQuery(issueApi, membership.buildingId), enabled: administrator });
+  const main = administrator ? figures : query;
 
   const now = clock.now();
   const issues = useMemo(
@@ -112,9 +117,14 @@ function BuildingsOverview({ memberships }: { memberships: readonly SessionMembe
   const kpis = computeKpis(issues, now);
   const floors = useMemo(
     () =>
-      buildingLayout([...(areas.data ?? []).map((a) => floorOf(a.label)), ...issues.map((i) => floorOf(i.areaLabel))]),
-    [areas.data, issues],
+      buildingLayout([
+        ...(areas.data ?? []).map((a) => floorOf(a.label)),
+        ...issues.map((i) => floorOf(i.areaLabel)),
+        ...(figures.data?.openByArea ?? []).map((a) => floorOf(a.areaLabel)),
+      ]),
+    [areas.data, issues, figures.data],
   );
+  const partial = !!query.data && !query.data.complete;
 
   return (
     <div className="space-y-6">
@@ -136,22 +146,29 @@ function BuildingsOverview({ memberships }: { memberships: readonly SessionMembe
         </div>
       ) : null}
 
-      {query.isPending ? (
+      {main.isPending ? (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" role="status">
           <span className="sr-only">{t.common.loading}</span>
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <Skeleton key={i} className="h-24" />
           ))}
         </div>
-      ) : query.isError ? (
-        <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-      ) : membership.role === "administrator" ? (
-        <AdministratorView kpis={kpis} issues={issues} membership={membership} floors={floors} now={now} />
+      ) : main.isError ? (
+        <ErrorState error={main.error} onRetry={() => void main.refetch()} />
+      ) : administrator && figures.data ? (
+        <AdministratorView
+          figures={figures.data}
+          issues={issues}
+          partial={partial}
+          membership={membership}
+          floors={floors}
+          now={now}
+        />
       ) : (
         <ResidentView kpis={kpis} issues={issues} membership={membership} floors={floors} now={now} />
       )}
 
-      {query.data && !query.data.complete ? (
+      {!administrator && query.data && !query.data.complete ? (
         <p className="text-muted-foreground text-xs">{D.partial(query.data.items.length)}</p>
       ) : null}
     </div>
@@ -193,35 +210,68 @@ function Tile({
   );
 }
 
-function AdministratorView({ kpis, issues, membership, floors, now }: ViewProps) {
+interface AdministratorViewProps {
+  figures: BuildingKpis;
+  /** Whole issues, for the chosen floor's list; the latest ones only when `partial`. */
+  issues: readonly Issue[];
+  partial: boolean;
+  membership: SessionMembership;
+  floors: FloorLevel[];
+  now: Date;
+}
+
+/** Open issues per floor, from the service's count per area (the floor is read from the area's label). */
+function openByFloor(figures: BuildingKpis): ReadonlyMap<FloorLevel | null, number> {
+  const counts = new Map<FloorLevel | null, number>();
+  for (const area of figures.openByArea) {
+    if (area.open === 0) continue;
+    const floor = floorOf(area.areaLabel);
+    counts.set(floor, (counts.get(floor) ?? 0) + area.open);
+  }
+  return counts;
+}
+
+const seconds = (value: number | null) => (value === null ? D.kpi.none : D.duration(value * 1000));
+
+function AdministratorView({ figures, issues, partial, membership, floors, now }: AdministratorViewProps) {
   const [floor, setFloor] = useState<FloorLevel | null>(null);
+  const byFloor = useMemo(() => openByFloor(figures), [figures]);
   const onFloor = floor === null ? [] : issues.filter((i) => isOpen(i) && floorOf(i.areaLabel) === floor);
 
   return (
     <>
-      <section aria-label={membership.buildingName} className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Tile label={D.kpi.open} value={kpis.open} icon={Inbox} />
+      <section
+        aria-label={membership.buildingName}
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7"
+      >
+        <Tile label={D.kpi.open} value={figures.open} icon={Inbox} />
         <Tile
           label={D.kpi.awaitingTriage}
-          value={kpis.awaitingTriage}
-          hint={D.kpi.triagePending(kpis.triagePending)}
+          value={figures.awaitingTriage}
+          hint={D.kpi.triagePending(figures.triageOverdue)}
           icon={Clock}
-          {...(kpis.triagePending > 0 ? { tone: "alert" as const } : {})}
+          {...(figures.triageOverdue > 0 ? { tone: "alert" as const } : {})}
         />
         <Tile
           label={D.kpi.urgent}
-          value={kpis.urgent}
+          value={figures.urgent}
           hint={D.kpi.urgentHint}
           icon={Siren}
-          {...(kpis.urgent > 0 ? { tone: "alert" as const } : {})}
+          {...(figures.urgent > 0 ? { tone: "alert" as const } : {})}
         />
-        <Tile label={D.kpi.underWay} value={kpis.underWay} hint={D.kpi.underWayHint} icon={Route} />
-        <Tile label={D.kpi.resolved} value={kpis.resolved} icon={CircleCheck} />
+        <Tile label={D.kpi.underWay} value={figures.underWay} hint={D.kpi.underWayHint} icon={Route} />
+        <Tile label={D.kpi.resolved} value={figures.resolved} icon={CircleCheck} />
         <Tile
           label={D.kpi.medianAge}
-          value={kpis.medianOpenAgeMs === null ? D.kpi.none : D.duration(kpis.medianOpenAgeMs)}
+          value={seconds(figures.medianOpenAgeSeconds)}
           hint={D.kpi.medianAgeHint}
           icon={CalendarCheck}
+        />
+        <Tile
+          label={D.kpi.timeToTriage}
+          value={seconds(figures.medianTimeToTriageSeconds)}
+          hint={D.kpi.timeToTriageHint}
+          icon={Timer}
         />
       </section>
 
@@ -237,7 +287,7 @@ function AdministratorView({ kpis, issues, membership, floors, now }: ViewProps)
             <BuildingView
               name={membership.buildingName}
               floors={floors}
-              counts={kpis.byFloor}
+              counts={byFloor}
               highlight={floor ?? undefined}
               onSelectFloor={(level) => setFloor((current) => (current === level ? null : level))}
             />
@@ -247,8 +297,9 @@ function AdministratorView({ kpis, issues, membership, floors, now }: ViewProps)
                 {onFloor.length === 0 ? (
                   <p className="text-muted-foreground text-sm">{D.floorEmpty}</p>
                 ) : (
-                  <IssueLinks issues={onFloor} now={now} />
+                  <IssueLinks items={onFloor.map(linkOf)} now={now} />
                 )}
+                {partial ? <p className="text-muted-foreground mt-2 text-xs">{D.partialFloor(issues.length)}</p> : null}
               </div>
             ) : null}
           </CardContent>
@@ -263,10 +314,10 @@ function AdministratorView({ kpis, issues, membership, floors, now }: ViewProps)
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {kpis.attention.length === 0 ? (
+              {figures.attention.length === 0 ? (
                 <p className="text-muted-foreground text-sm">{D.attentionEmpty}</p>
               ) : (
-                <IssueLinks issues={kpis.attention} now={now} />
+                <IssueLinks items={figures.attention} now={now} />
               )}
             </CardContent>
           </Card>
@@ -282,7 +333,7 @@ function AdministratorView({ kpis, issues, membership, floors, now }: ViewProps)
                 rows={[...LIFECYCLE, "cancelled" as const].map((state) => ({
                   key: state,
                   label: t.issues.states[state],
-                  value: kpis.byState.get(state) ?? 0,
+                  value: figures.byState[state],
                 }))}
               />
             </CardContent>
@@ -303,9 +354,9 @@ function AdministratorView({ kpis, issues, membership, floors, now }: ViewProps)
               ...CATEGORIES.map((category) => ({
                 key: category,
                 label: t.issues.categories[category],
-                value: kpis.byCategory.get(category) ?? 0,
+                value: figures.byCategory[category],
               })),
-              { key: "untriaged", label: D.untriaged, value: kpis.byCategory.get(null) ?? 0 },
+              { key: "untriaged", label: D.untriaged, value: figures.byCategory.untriaged },
             ]}
           />
         </CardContent>
@@ -365,7 +416,7 @@ function ResidentView({ kpis, issues, membership, floors, now }: ViewProps) {
             {latest.length === 0 ? (
               <p className="text-muted-foreground text-sm">{D.latestEmpty}</p>
             ) : (
-              <IssueLinks issues={latest} now={now} progress />
+              <IssueLinks items={latest.map(linkOf)} now={now} progress />
             )}
           </CardContent>
         </Card>
@@ -374,10 +425,21 @@ function ResidentView({ kpis, issues, membership, floors, now }: ViewProps) {
   );
 }
 
-function IssueLinks({ issues, now, progress = false }: { issues: readonly Issue[]; now: Date; progress?: boolean }) {
+/** What a link to an issue shows: the service's attention items have exactly this, whole issues more. */
+type IssueLink = Pick<AttentionItem, "issueId" | "areaLabel" | "state" | "createdAt" | "urgent">;
+
+const linkOf = (issue: Issue): IssueLink => ({
+  issueId: issue.issueId,
+  areaLabel: issue.areaLabel,
+  state: issue.state,
+  createdAt: issue.createdAt,
+  urgent: isUrgent(issue),
+});
+
+function IssueLinks({ items, now, progress = false }: { items: readonly IssueLink[]; now: Date; progress?: boolean }) {
   return (
     <ul className="divide-y">
-      {issues.map((issue) => (
+      {items.map((issue) => (
         <li key={issue.issueId} className="space-y-2 py-3 first:pt-0 last:pb-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
@@ -390,7 +452,7 @@ function IssueLinks({ issues, now, progress = false }: { issues: readonly Issue[
               </Link>
               <p className="text-muted-foreground text-xs">
                 {timeAgo(issue.createdAt, now)}
-                {isUrgent(issue) ? (
+                {issue.urgent ? (
                   <span className="text-destructive ml-2 inline-flex items-center gap-1 font-medium">
                     <Siren className="size-3" aria-hidden />
                     {D.urgentMark}

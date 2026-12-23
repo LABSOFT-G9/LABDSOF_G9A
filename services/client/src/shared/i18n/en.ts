@@ -234,6 +234,8 @@ export const en = {
       resolved: "Resolved",
       medianAge: "Typical age",
       medianAgeHint: "Median of the open issues",
+      timeToTriage: "Time to triage",
+      timeToTriageHint: "Median, report to first decision",
       none: "—",
     },
     duration: (ms: number) => {
@@ -243,7 +245,7 @@ export const en = {
       return hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} days`;
     },
     pipeline: "Where issues are",
-    pipelineHint: "Every issue loaded, by state.",
+    pipelineHint: "Every issue of the building, by state.",
     byCategory: "Open issues by category",
     untriaged: "Not triaged yet",
     building: "Open issues per floor",
@@ -258,6 +260,7 @@ export const en = {
     reportFault: "Report a fault",
     yourFloor: "Your floor",
     partial: (n: number) => `Based on the latest ${n} issues.`,
+    partialFloor: (n: number) => `Listed from the latest ${n} issues; the counts cover them all.`,
     requests: {
       title: "Your requests",
       awaiting: "Awaiting your response",

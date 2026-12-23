@@ -1,6 +1,6 @@
 # Pending decisions and feedback
 
-**Status:** decision register and team updates · **Updated:** 2026-11-01
+**Status:** decision register and team updates · **Updated:** 2026-12-23
 
 A provisional baseline enables consistent documents; it does not mean approval. Named role holders are recorded in the [team agreement](../governance/team-working-agreement.md); item owners and deadlines still require assignment. When deciding, record evidence, author, date and affected documents. The recording dates below do not imply that the meetings occurred on those dates.
 
@@ -19,6 +19,7 @@ A provisional baseline enables consistent documents; it does not mean approval. 
 | DEC-09 | Methodology, board and Git | Adapted Scrum, GitHub Projects or Jira, short-lived branches and reviewed PRs | Team | Phase 1 | To be ratified/configured |
 | DEC-10 | Approval and confirmation | Administrator approves request; contractor accepts; calendar/manual booking confirmation; contractor reports completion; administrator closes ([vision §4.3](../04-product-vision.md#43-distinct-steps-dec-10)) | BA/PO, administrators and contractors | Before US-07–US-09 | Step definitions proposed on 2026-10-19; transition, cancellation and concurrency rules proposed in EN-01-02 on 2026-10-19; validation with administrators and contractors pending |
 | DEC-12 | 3D building view in the client | **Proposed:** three.js 0.187 + React Three Fiber 9.8, lazy-loaded only where a building is drawn, with the floor list as text alternative and fallback ([detail](#proposed-3d-building-view--dec-12)). Alternative: CSS 3D, no dependency | Pedro (PM, frontend/UX), Ricardo (Tech Lead), Martim (security/performance) | Before `feature/UI-creative-upgrade` merges | Proposed, pending team review |
+| DEC-13 | Dashboard KPIs (US-25, #218) | **Accepted:** for a building's administrators only, over every issue of the building: open, awaiting triage (and overdue after 2 minutes), urgent, under way, resolved, cancelled, median age of the open issues, median time to triage, and counts by state, by category and by area ([detail](#dashboard-kpis--dec-13)). Time to close waits for US-09-02 (#106) | Pedro (PM, frontend/UX), Ricardo (Tech Lead, issue backend), Afonso (BA/PO) | Before `feature/UI-creative-upgrade` merges | Accepted by team agreement, reported by Pedro on 2026-12-23; the PR reviewer confirms it |
 
 ### DEC-07 research preparation (DISC-01-01)
 
@@ -62,6 +63,23 @@ Historical record restored 2026-10-25 in PR #39; no new acceptance or lecturer a
 - **Known limit:** the Issue service's areas have no floor; the client reads it from area labels (`services/client/src/shared/lib/building.ts`), and an unplaceable label highlights nothing. A real `floor` field on areas is a candidate follow-up for the Issue service.
 - **Alternative:** CSS 3D transforms (no dependency, lighter, no free rotation or lighting).
 - **Affected documents:** `services/client/README.md`, `services/client/package.json`.
+
+### Dashboard KPIs — DEC-13
+
+- **Recorded:** 2026-12-23 by Pedro (PM, frontend/UX) on `feature/UI-creative-upgrade`; drafting AI-assisted. Accepted by the team; Pedro reported the agreement on 2026-12-23. The PR's reviewer confirms it in the review.
+- **Who sees them:** the building's active administrators only, from `GET /buildings/{id}/kpis` in the Issue service. Everyone else gets `404`, residents of the building included, because the figures count issues a resident may not see. Residents keep the figures of the issues they can see, worked out in the client.
+- **Definitions:** over every issue of the building, whatever its age.
+  - *Open*: neither resolved nor cancelled.
+  - *Awaiting triage*: open and `received` or `in_triage`. *Overdue*: also undecided for more than 2 minutes (technical design: an administrator should classify by hand).
+  - *Urgent*: open, with a critical-check signal or a decided urgency of high or critical.
+  - *Under way*: `in_coordination`, `scheduled`, `in_progress` or `awaiting_validation`.
+  - *Resolved*, *cancelled*: issues in those states.
+  - *Median age*: of the open issues, now minus the report time.
+  - *Time to triage*: the median, over decided issues, of the first decision's time minus the report time.
+  - *By state* (every state), *by category* (open issues, undecided ones apart) and *by area* (open issues; the client groups areas into floors as in DEC-12).
+  - *Attention list*: at most five open issues, urgent ones first, then the oldest awaiting triage.
+- **Not yet:** time to close. Issue does not record when an issue is closed until US-09-02 (#106); adding it then is a new field, not a breaking change.
+- **Affected documents:** `services/issue/README.md`, `services/client/README.md`.
 
 ### Product scope proposals — DISC-03-03
 

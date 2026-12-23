@@ -62,6 +62,45 @@ describe("httpIssueApi (US-01 reports)", () => {
     expect(lastCall(areas.fetcher).url).toBe("/api/issue/buildings/b1/areas");
   });
 
+  it("reads a building's figures and rejects a body that is not them", async () => {
+    const kpis = {
+      buildingId: "b1",
+      asOf: "2026-12-23T10:00:00Z",
+      total: 1,
+      open: 1,
+      awaitingTriage: 1,
+      triageOverdue: 0,
+      urgent: 0,
+      underWay: 0,
+      resolved: 0,
+      cancelled: 0,
+      medianOpenAgeSeconds: 60,
+      medianTimeToTriageSeconds: null,
+      byState: {
+        received: 1,
+        in_triage: 0,
+        triaged: 0,
+        in_coordination: 0,
+        scheduled: 0,
+        in_progress: 0,
+        awaiting_validation: 0,
+        resolved: 0,
+        cancelled: 0,
+      },
+      byCategory: { plumbing: 0, electrical: 0, lift: 0, cleaning: 0, structural: 0, other: 0, untriaged: 1 },
+      openByArea: [{ areaId: "a1", areaLabel: "Garage", open: 1 }],
+      attention: [
+        { issueId: "i1", areaLabel: "Garage", state: "received", createdAt: "2026-12-23T09:59:00Z", urgent: false },
+      ],
+    };
+    const { api, fetcher } = setup(kpis);
+    await expect(api.getBuildingKpis("b/1")).resolves.toEqual(kpis);
+    expect(lastCall(fetcher).url).toBe("/api/issue/buildings/b%2F1/kpis");
+
+    const broken = setup({ ...kpis, open: "1" });
+    await expect(broken.api.getBuildingKpis("b1")).rejects.toThrow();
+  });
+
   it("keeps the service's field errors on a 400", async () => {
     const problem = { code: "VALIDATION_FAILED", errors: [{ field: "text", reason: "too_short" }] };
     const { api } = setup(problem, 400);

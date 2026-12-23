@@ -48,8 +48,9 @@ const median = (values: number[]) => {
 };
 
 /**
- * The dashboard's figures, worked out in the client from the issues the caller may see: there is no aggregate
- * endpoint yet, so they describe the issues loaded, which the page says when it did not load them all.
+ * A resident's figures, worked out in the client from the issues they may see (their own and those shared with the
+ * building): they describe the issues loaded, which the page says when it did not load them all. An administrator's
+ * figures come from the Issue service instead (`GET /buildings/{id}/kpis`, US-25), over every issue of the building.
  */
 export function computeKpis(issues: readonly Issue[], now: Date): Kpis {
   const byState = new Map<IssueState, number>();

@@ -11,7 +11,15 @@ describe("dashboard", () => {
     renderApp("/dashboard");
 
     const tiles = await screen.findByRole("region", { name: "Synthetic Building A" });
-    for (const label of ["Open issues", "Awaiting triage", "Urgent", "Under way", "Resolved", "Typical age"]) {
+    for (const label of [
+      "Open issues",
+      "Awaiting triage",
+      "Urgent",
+      "Under way",
+      "Resolved",
+      "Typical age",
+      "Time to triage",
+    ]) {
       expect(within(tiles).getByText(label)).toBeInTheDocument();
     }
     expect(screen.getByRole("heading", { name: "Needs attention" })).toBeInTheDocument();

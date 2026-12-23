@@ -1,5 +1,6 @@
 import type { MockIdentity } from "@/adapters/mock/auth-session";
 import { AREAS, BUILDINGS, type MockIssueRecord, seedIssues } from "@/adapters/mock/data";
+import { buildingKpis } from "@/adapters/mock/kpis";
 import type { MockRuntime } from "@/adapters/mock/runtime";
 import {
   type BuildingRole,
@@ -153,6 +154,19 @@ export function mockIssueApi(
         const areas = AREAS[buildingId];
         if (!areas || !roleIn(me, buildingId)) throw notFound();
         return [...areas];
+      }),
+
+    getBuildingKpis: (buildingId) =>
+      runtime.call(() => {
+        const areas = AREAS[buildingId];
+        // Administrators only: the figures count issues a resident may not see.
+        if (!areas || !administers(caller(), buildingId)) throw notFound();
+        return buildingKpis(
+          buildingId,
+          areas,
+          issues.map((record) => project(null, record)),
+          clock.now(),
+        );
       }),
 
     submitReport: (input, idempotencyKey) =>

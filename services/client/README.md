@@ -264,11 +264,13 @@ keyboard pass each UI story records in its PR.
   highlights nothing. A `floor` field on areas would replace it.
 - **Landing page** (`/` without a session, `src/features/landing/`): what BMC does, the six steps with a live issue
   frame, the roles and the privacy points. Signed-in visitors are still sent to the dashboard or their return path.
-- **Dashboard** (`src/features/dashboard/`): role-aware. Administrators get the building's KPIs
-  (`computeKpis()` in `kpis.ts`), what needs attention, issues by state and category, and open issues per floor.
-  Residents get their building with their floor and their latest issues; contractors their requests. With no
-  aggregate endpoint, the figures come from up to five pages of `GET /issues`, and the page says when that was not
-  all of them.
+- **Dashboard** (`src/features/dashboard/`): role-aware. Administrators get the building's KPIs from
+  `GET /buildings/{id}/kpis` (US-25, DEC-13), over every issue of the building: open, awaiting triage and overdue,
+  urgent, under way, resolved, typical age, time to triage, what needs attention, issues by state and category,
+  and open issues per floor (the service counts per area; the client groups areas into floors). Choosing a floor
+  lists its open issues from up to five pages of `GET /issues`, and says so when that was not all of them.
+  Residents get their building with their floor and their latest issues, worked out from the issues they can see
+  (`computeKpis()` in `kpis.ts`); contractors their requests.
 
 ## Known limits
 

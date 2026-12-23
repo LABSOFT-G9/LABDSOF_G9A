@@ -1,9 +1,12 @@
 import { queryOptions } from "@tanstack/react-query";
-import type { Issue } from "@/contracts/issue";
+import type { BuildingKpis, Issue } from "@/contracts/issue";
 import { issueKeys } from "@/features/issues";
 import type { IssueApi } from "@/ports/issue-api";
 
-/** Pages read for the figures. With no aggregate endpoint, the dashboard stops here and says so. */
+/**
+ * Pages of issues read for the resident's figures and the lists that need whole issues (an administrator's floor
+ * list). The dashboard stops here and says so. An administrator's figures come from `GET /buildings/{id}/kpis`.
+ */
 export const DASHBOARD_PAGES = 5;
 
 export interface DashboardIssues {
@@ -25,4 +28,11 @@ export const dashboardIssuesQuery = (issues: IssueApi) =>
       }
       return { items, complete: false };
     },
+  });
+
+/** A building's figures for its administrators (US-25). Under the "issues" key too, so a triage refreshes them. */
+export const buildingKpisQuery = (issues: IssueApi, buildingId: string) =>
+  queryOptions({
+    queryKey: [...issueKeys.all, "kpis", buildingId] as const,
+    queryFn: ({ signal }): Promise<BuildingKpis> => issues.getBuildingKpis(buildingId, signal),
   });
