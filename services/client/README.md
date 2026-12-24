@@ -325,5 +325,7 @@ keyboard pass each UI story records in its PR.
 - The edge ignores a return path on sign-in and always lands on `/`; the client keeps it in `sessionStorage` instead
   (#80). The CSRF header and the edge paths match EN-02-04 (#139) but are untested against the real edge until it
   reaches dev.
-- `npm audit` reports moderate advisories in `glob`/`minimatch` under `workbox-build`, a build-time dependency of
-  vite-plugin-pwa 2.0.0. The production dependencies report none.
+- `package.json`'s `overrides` gives `workbox-build` (a build-time dependency of vite-plugin-pwa 2.0.0) `glob` 14.0.6
+  instead of the `^11` it asks for, because glob 11 and its `minimatch` 10 have moderate advisories. The service
+  worker precaches the same 81 files as with glob 11. Remove the override once a `workbox-build` release accepts a fixed
+  `glob`. `npm audit` reports no advisories.
