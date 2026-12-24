@@ -183,7 +183,7 @@ Every answer from Google becomes one of the outcomes above:
 mvn verify   # unit + ArchUnit (surefire, *Test) and MySQL 8.4 integration tests (failsafe, *IT; needs Docker)
 ```
 
-The unit tests cover the domain rules, and the use cases at the application layer with in-memory fakes of the ports (`application/InMemoryPorts`), as in Issue: the check order of a draft, a replacement, an approval, an answer and changed terms, the events they write, replays, the booking worker against an in-process calendar (`FakeCalendar`) and the booking commands, and projections applied by version, with their retries. The Google Calendar adapter is tested against a local stand-in that answers as Google's documentation says (`GoogleCalendarAdapterTest`), one test per row of the mapping's answer tables; `CalendarProviderTest` checks which adapter `CALENDAR_PROVIDER` selects.
+The unit tests cover the domain rules, and the use cases at the application layer with in-memory fakes of the ports (`application/InMemoryPorts`), as in Issue: the check order of a draft, a replacement, an approval, an answer and changed terms, the events they write, replays, the booking worker against an in-process calendar (`FakeCalendar`) and the booking commands, and projections applied by version, with their retries. The Google Calendar adapter is tested against a local stand-in that answers as Google's documentation says (`GoogleCalendarAdapterTest`), one test per row of the mapping's answer tables; `GoogleBookingScenariosTest` runs US-08's booking scenarios with the worker and that adapter against a local calendar that keeps events (`GoogleCalendarStandIn`); `CalendarProviderTest` checks which adapter `CALENDAR_PROVIDER` selects.
 
 The integration tests use Testcontainers and locally signed tokens, as Issue's do. They cover:
 
@@ -196,6 +196,7 @@ The integration tests use Testcontainers and locally signed tokens, as Issue's d
 - concurrent drafts for one issue;
 - events that race for one projection row;
 - booking over HTTP against a calendar stub with the simulator's contract (`BookingIT`): confirmation, a timeout after creation, a conflict and a manual confirmation, exhausted retries and another request, a pending cancellation, a lost booking found on demand, a contractor without a calendar reference;
+- migration V8 on a database that already holds bookings (`CalendarProviderMigrationIT`);
 - the calendar adapter against the real simulator (`SimulatorCalendarAdapterIT`), only when `CALENDAR_SIMULATOR_URL` is set (see the class for the command);
 - the Google Calendar adapter against a real test calendar (`GoogleCalendarAdapterIT`), only when `CALENDAR_GOOGLE_CALENDAR_ID` and `CALENDAR_GOOGLE_CREDENTIALS_FILE` are set; never in CI;
 - start, completion, rework and Issue's closure events over HTTP (`ExecutionIT`);

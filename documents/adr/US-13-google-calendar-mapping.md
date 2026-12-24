@@ -176,7 +176,7 @@ Quota is not a concern at this size: 600 requests per minute per user per projec
 1. **Adapter.** `GoogleCalendarAdapter` in `adapters.out.calendar`, beside the simulator adapter, selected by `bmc.calendar.provider`.
    - It uses the JDK `HttpClient`, like the simulator adapter, so that timeouts and status classification stay in our code.
    - It uses Google's auth library only to obtain and refresh the service account's access token. That library is a new dependency, to agree in review.
-2. **Tests against a local stub.** One test per row of section 5, answering as Google does. The US-08 contract scenarios run against both adapters:
+2. **Tests against a local stub.** One test per row of section 5, answering as Google does. The US-08 contract scenarios run against both adapters (`BookingIT` with the simulator adapter, `GoogleBookingScenariosTest` with the Google one, both against local stand-ins):
    - success;
    - a repeated request;
    - a timeout after creation, then a late confirmation;
