@@ -20,6 +20,7 @@
   <properties>
     <java.version>25</java.version>
     <archunit.version>1.5.1</archunit.version>
+    <google-auth.version>1.48.0</google-auth.version>
     <!-- Spring Boot 4.1.2 pins 5.30.0, which has HIGH CVEs (CVE-2026-63337,
          -69219, -69220, -75516) that fail the image scan; 5.34.0 fixes all
          four. Remove once the Spring Boot parent manages 5.34.0 or later. -->
@@ -67,6 +68,13 @@
       <groupId>pt.isep.bmc</groupId>
       <artifactId>bmc-messaging-spring-boot-starter</artifactId>
       <version>0.0.1-SNAPSHOT</version>
+    </dependency>
+    <!-- US-13: only the service account's access token for Google Calendar.
+         The calls themselves use the JDK HttpClient, like the simulator's. -->
+    <dependency>
+      <groupId>com.google.auth</groupId>
+      <artifactId>google-auth-library-oauth2-http</artifactId>
+      <version>${google-auth.version}</version>
     </dependency>
 
     <!-- Tests -->

@@ -246,7 +246,7 @@
           <div class="row" style="gap:16px; align-items:flex-end">
             <div class="agg"><div class="agg-name">Booking</div>
               <div class="cls root" id="Booking" style="width:240px"><div class="hd"><span class="st">«Aggregate root»</span><span class="nm">Booking</span></div>
-                <ul><li>bookingId : BookingId</li><li>interventionId : InterventionId</li><li>window : TimeWindow</li><li>state : BookingState</li><li>source : calendar | manual</li><li>externalRef [0..1]</li><li>attempts</li><li>lastReconciledAt</li>
+                <ul><li>bookingId : BookingId</li><li>interventionId : InterventionId</li><li>window : TimeWindow</li><li>state : BookingState</li><li>source : calendar | manual</li><li>calendar [0..1] : simulator | google</li><li>externalRef [0..1]</li><li>attempts</li><li>lastReconciledAt</li>
                 <li class="inv">bookingId is also the external request ID; at most one active per intervention</li></ul></div>
             </div>
             <div class="cls acl" id="CalendarAdapter"><div class="hd"><span class="st">«Anti-corruption layer»</span><span class="nm">CalendarAdapter</span></div>

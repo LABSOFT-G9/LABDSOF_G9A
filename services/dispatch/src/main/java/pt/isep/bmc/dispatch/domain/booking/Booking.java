@@ -25,6 +25,8 @@ import pt.isep.bmc.dispatch.domain.shared.InvalidTransitionException;
  * @param buildingCode  what the calendar is told about the place: the building ID, never an address
  * @param summary       a sanitised summary such as "Plumbing intervention", never report text
  * @param window        the window requested from the calendar: the agreed proposal's
+ * @param calendar      the calendar the booking was sent to, set when the worker first takes it; empty
+ *                      while nothing has been sent anywhere (US-13)
  * @param externalRef   the calendar's reference, once known
  * @param reasonCode    why the booking is {@code rejected}, {@code failed} or a {@code discrepancy}
  * @param action        the worker's next call, if any, due at {@code nextAttemptAt}
@@ -39,6 +41,7 @@ public record Booking(
         TimeWindow window,
         BookingState state,
         Optional<BookingSource> source,
+        Optional<CalendarProvider> calendar,
         Optional<String> externalRef,
         Optional<String> reasonCode,
         Optional<BookingAction> action,
@@ -85,6 +88,7 @@ public record Booking(
         Objects.requireNonNull(window, "window");
         Objects.requireNonNull(state, "state");
         Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(calendar, "calendar");
         Objects.requireNonNull(externalRef, "externalRef");
         Objects.requireNonNull(reasonCode, "reasonCode");
         Objects.requireNonNull(action, "action");
@@ -113,10 +117,10 @@ public record Booking(
                 : window.start().isAfter(now) ? Optional.empty() : Optional.of(WINDOW_PASSED);
         if (failure.isPresent()) {
             return new Booking(id, interventionId, ref, buildingCode, summary, window, BookingState.FAILED, Optional.empty(), Optional.empty(),
-                    failure, Optional.empty(), 0, Optional.empty(), Optional.empty(), Optional.empty(), 1, now, now);
+                    Optional.empty(), failure, Optional.empty(), 0, Optional.empty(), Optional.empty(), Optional.empty(), 1, now, now);
         }
         return new Booking(id, interventionId, ref, buildingCode, summary, window, BookingState.REQUESTED, Optional.empty(),
-                Optional.empty(), Optional.empty(), Optional.of(BookingAction.CREATE), 0, Optional.of(now),
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(BookingAction.CREATE), 0, Optional.of(now),
                 Optional.empty(), Optional.empty(), 1, now, now);
     }
 
@@ -125,16 +129,30 @@ public record Booking(
     }
 
     /**
-     * The worker takes the booking for its next call: one more attempt, and
-     * not due again until {@code lease} has passed, so another worker does
-     * not call at the same time. The result is applied only to this version.
+     * The worker takes the booking for its next call to {@code provider}: one
+     * more attempt, and not due again until {@code lease} has passed, so
+     * another worker does not call at the same time. The result is applied
+     * only to this version. The first claim records the calendar, before
+     * anything is sent, and a booking is never taken for another calendar
+     * (US-13): it would be looked up where it was never sent, found absent
+     * and created twice.
      */
-    public Booking claim(Instant now, Duration lease) {
+    public Booking claim(Instant now, Duration lease, CalendarProvider provider) {
+        Objects.requireNonNull(provider, "provider");
         if (action.isEmpty()) {
             throw new IllegalStateException("nothing to do for this booking");
         }
-        return next(state, source, externalRef, reasonCode, action, attempts + 1, Optional.of(now.plus(lease)),
-                lastReconciledAt, manual, now);
+        if (calendar.filter(sentTo -> sentTo != provider).isPresent()) {
+            throw new IllegalStateException("booking sent to another calendar");
+        }
+        return new Booking(id, interventionId, contractorRef, buildingCode, summary, window, state, source,
+                Optional.of(provider), externalRef, reasonCode, action, attempts + 1, Optional.of(now.plus(lease)),
+                lastReconciledAt, manual, version + 1, createdAt, now);
+    }
+
+    /** Whether the worker may take this booking for {@code provider}: never sent, or sent there. */
+    public boolean handledBy(CalendarProvider provider) {
+        return calendar.map(sentTo -> sentTo == provider).orElse(true);
     }
 
     /**
@@ -368,6 +386,6 @@ public record Booking(
             Optional<String> nextReason, Optional<BookingAction> nextAction, int nextAttempts, Optional<Instant> due,
             Optional<Instant> reconciledAt, Optional<ManualConfirmation> nextManual, Instant now) {
         return new Booking(id, interventionId, contractorRef, buildingCode, summary, window, nextState, nextSource,
-                nextRef, nextReason, nextAction, nextAttempts, due, reconciledAt, nextManual, version + 1, createdAt, now);
+                calendar, nextRef, nextReason, nextAction, nextAttempts, due, reconciledAt, nextManual, version + 1, createdAt, now);
     }
 }

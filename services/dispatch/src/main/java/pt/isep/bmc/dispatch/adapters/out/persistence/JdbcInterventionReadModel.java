@@ -21,6 +21,7 @@ import pt.isep.bmc.dispatch.domain.booking.BookingAction;
 import pt.isep.bmc.dispatch.domain.booking.BookingId;
 import pt.isep.bmc.dispatch.domain.booking.BookingSource;
 import pt.isep.bmc.dispatch.domain.booking.BookingState;
+import pt.isep.bmc.dispatch.domain.booking.CalendarProvider;
 import pt.isep.bmc.dispatch.domain.booking.ManualSource;
 import pt.isep.bmc.dispatch.domain.contractor.ContractorId;
 import pt.isep.bmc.dispatch.domain.intervention.CancelReason;
@@ -64,7 +65,7 @@ class JdbcInterventionReadModel implements InterventionReadModel {
             """;
 
     private static final String BOOKINGS = """
-            SELECT intervention_id, id, state, source, window_start, window_end, external_ref, reason_code, pending_action,
+            SELECT intervention_id, id, state, source, calendar_provider, window_start, window_end, external_ref, reason_code, pending_action,
                    last_reconciled_at, manual_window_start, manual_window_end, manual_source, manual_reason, manual_at,
                    created_at, updated_at
               FROM bookings
@@ -235,8 +236,8 @@ class JdbcInterventionReadModel implements InterventionReadModel {
     }
 
     private static BookingView withCalls(BookingView booking, List<BookingView.Call> calls) {
-        return new BookingView(booking.bookingId(), booking.state(), booking.source(), booking.requestedWindow(),
-                booking.bookedWindow(), booking.externalRef(), booking.reasonCode(), booking.pendingAction(),
+        return new BookingView(booking.bookingId(), booking.state(), booking.source(), booking.calendar(),
+                booking.requestedWindow(), booking.bookedWindow(), booking.externalRef(), booking.reasonCode(), booking.pendingAction(),
                 booking.lastReconciledAt(), booking.manual(), calls, booking.createdAt(), booking.updatedAt());
     }
 
@@ -255,6 +256,7 @@ class JdbcInterventionReadModel implements InterventionReadModel {
                 new BookingId(UUID.fromString(rs.getString("id"))),
                 BookingState.fromValue(rs.getString("state")),
                 Optional.ofNullable(rs.getString("source")).map(BookingSource::fromValue),
+                Optional.ofNullable(rs.getString("calendar_provider")).map(CalendarProvider::fromValue),
                 requested,
                 booked,
                 Optional.ofNullable(rs.getString("external_ref")),

@@ -27,7 +27,7 @@ Implemented so far:
 
 Messaging (EN-02-02, [#78](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/78)): the shared starter publishes the outbox to RabbitMQ and reads `dispatch.inbox` (see [Projections and events](#projections-and-events)).
 
-Not yet: the Google Calendar adapter (US-13) and costs (US-11).
+Not yet: costs (US-11). The Google Calendar adapter (US-13) is built and tested against a local stand-in only; it has not been run against Google.
 
 ## Architecture
 
@@ -156,13 +156,34 @@ Each event is applied by its version, so a repeated, late or out-of-order event 
 
 The variables are the same as Issue's (see [its README](../issue/README.md#configuration)), with `DB_NAME`, `DB_USER` and `RABBITMQ_USERNAME` defaulting to `dispatch`. `BMC_SEED_SYNTHETIC` loads the seed above. `CALENDAR_BASE_URL` (default `http://calendar-sim:8080`, the Compose service) is the calendar simulator; each call times out after 5 seconds.
 
+`CALENDAR_PROVIDER` chooses the calendar: `simulator` (the default, and the one tests, CI and the local stack use) or `google` (US-13, as the [mapping](../../documents/adr/US-13-google-calendar-mapping.md) proposes it). With `google`:
+
+- `CALENDAR_GOOGLE_CALENDAR_ID` is the one calendar the deployment books into. It comes from configuration only, never from a request.
+- `CALENDAR_GOOGLE_CREDENTIALS_FILE` is the path to a service account's JSON key, mounted as a secret file. Never put the key in Git, an image or an environment value. Dispatch reads it at start-up and logs neither the key nor a token.
+- The calendar must be shared with the service account's email, with permission to change events. The scope is `calendar.events`. Dispatch also needs internet access (the `egress` network, [ADR-004](../../documents/adr/ADR-004-deployment-contract.md)).
+- Dispatch does not start if either value is missing.
+
+The booking ID, without hyphens, is the Google event ID. A private extended property `bmcBookingId` carries the booking ID. The event has the summary and the window, is `private`, has no attendees, and no email is sent (`sendUpdates=none`).
+
+Every answer from Google becomes one of the outcomes above:
+- An ID that already exists (`409`) or a `5xx` is looked up before any re-send.
+- Rate limits, revoked keys and a calendar that is no longer shared are retried, then need manual action.
+- A `404` counts as a missing event only after a list filtered on `bmcBookingId` shows the calendar still answers.
+- The adapter never reports a slot conflict. Google's documentation describes no refusal of an overlapping event; this is still to check on the test calendar. So the slot conflict (`409`) comes from the simulator only.
+
+**Operating it:**
+- To stop using Google: set `CALENDAR_PROVIDER=simulator`, restart, then delete the key and remove the calendar's share.
+- To rotate the key: create a new one, replace the file, restart, delete the old one.
+
+**Switching calendar:** each booking records the calendar it was sent to (`calendar_provider`, migration V8), set when the worker first takes it and before any call. The worker only takes bookings of the active calendar, or not yet sent anywhere. A booking of the other calendar keeps its state, reference and pending action (a lookup, a check or a cancellation) and waits until that calendar is active again, so switching never recreates a booking. The API shows it as `booking.calendar` (`simulator`, `google`, or null while nothing was sent). An intervention cancelled meanwhile stays `cancellation_pending`. The migration marks every booking saved before it as the simulator's, the only calendar until then.
+
 ## Build and test
 
 ```bash
 mvn verify   # unit + ArchUnit (surefire, *Test) and MySQL 8.4 integration tests (failsafe, *IT; needs Docker)
 ```
 
-The unit tests cover the domain rules, and the use cases at the application layer with in-memory fakes of the ports (`application/InMemoryPorts`), as in Issue: the check order of a draft, a replacement, an approval, an answer and changed terms, the events they write, replays, the booking worker against an in-process calendar (`FakeCalendar`) and the booking commands, and projections applied by version, with their retries.
+The unit tests cover the domain rules, and the use cases at the application layer with in-memory fakes of the ports (`application/InMemoryPorts`), as in Issue: the check order of a draft, a replacement, an approval, an answer and changed terms, the events they write, replays, the booking worker against an in-process calendar (`FakeCalendar`) and the booking commands, and projections applied by version, with their retries. The Google Calendar adapter is tested against a local stand-in that answers as Google's documentation says (`GoogleCalendarAdapterTest`), one test per row of the mapping's answer tables; `GoogleBookingScenariosTest` runs US-08's booking scenarios with the worker and that adapter against a local calendar that keeps events (`GoogleCalendarStandIn`); `CalendarProviderTest` checks which adapter `CALENDAR_PROVIDER` selects.
 
 The integration tests use Testcontainers and locally signed tokens, as Issue's do. They cover:
 
@@ -175,7 +196,9 @@ The integration tests use Testcontainers and locally signed tokens, as Issue's d
 - concurrent drafts for one issue;
 - events that race for one projection row;
 - booking over HTTP against a calendar stub with the simulator's contract (`BookingIT`): confirmation, a timeout after creation, a conflict and a manual confirmation, exhausted retries and another request, a pending cancellation, a lost booking found on demand, a contractor without a calendar reference;
+- migration V8 on a database that already holds bookings (`CalendarProviderMigrationIT`);
 - the calendar adapter against the real simulator (`SimulatorCalendarAdapterIT`), only when `CALENDAR_SIMULATOR_URL` is set (see the class for the command);
+- the Google Calendar adapter against a real test calendar (`GoogleCalendarAdapterIT`), only when `CALENDAR_GOOGLE_CALENDAR_ID` and `CALENDAR_GOOGLE_CREDENTIALS_FILE` are set; never in CI;
 - start, completion, rework and Issue's closure events over HTTP (`ExecutionIT`);
 - the database down (`StorageFailureIT`) and private text kept out of DEBUG logs (`LogPrivacyIT`);
 - a restart;

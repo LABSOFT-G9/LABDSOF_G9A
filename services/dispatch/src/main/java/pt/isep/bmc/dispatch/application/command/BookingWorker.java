@@ -42,6 +42,10 @@ import pt.isep.bmc.dispatch.domain.intervention.Intervention;
  * lease that expires makes the booking due again, and it is reconciled or
  * re-sent with the same key. Nothing is sent once the window has started:
  * a booking not yet at the calendar then fails with {@code window_passed}.
+ *
+ * <p>Only bookings of the active calendar are taken (US-13): one sent to
+ * another calendar keeps its state, reference and pending action, and is
+ * handled again once that calendar is the active one.
  */
 public final class BookingWorker implements RunBookingWorkUseCase {
 
@@ -80,8 +84,8 @@ public final class BookingWorker implements RunBookingWorkUseCase {
         while (handled < BATCH) {
             Optional<Booking> claimed = transactions.inTransaction(() -> {
                 Instant now = now();
-                return bookings.lockNextDue(now).map(due -> {
-                    Booking taken = due.claim(now, LEASE);
+                return bookings.lockNextDue(now, calendar.provider()).map(due -> {
+                    Booking taken = due.claim(now, LEASE, calendar.provider());
                     bookings.update(taken);
                     return taken;
                 });

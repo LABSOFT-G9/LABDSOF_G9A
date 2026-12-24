@@ -1,14 +1,10 @@
 package pt.isep.bmc.dispatch.adapters.out.calendar;
 
-import java.io.IOException;
-import java.net.ConnectException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
-import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -20,9 +16,11 @@ import java.util.Objects;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import pt.isep.bmc.dispatch.application.port.out.CalendarPort;
 import pt.isep.bmc.dispatch.domain.booking.BookingId;
+import pt.isep.bmc.dispatch.domain.booking.CalendarProvider;
 import pt.isep.bmc.dispatch.domain.booking.CalendarReply;
 import pt.isep.bmc.dispatch.domain.intervention.TimeWindow;
 import tools.jackson.databind.json.JsonMapper;
@@ -36,6 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
  * re-sending. Nothing of the request body is logged.
  */
 @Component
+@ConditionalOnProperty(name = "bmc.calendar.provider", havingValue = "simulator", matchIfMissing = true)
 class SimulatorCalendarAdapter implements CalendarPort {
 
     private static final Logger log = LoggerFactory.getLogger(SimulatorCalendarAdapter.class);
@@ -48,6 +47,11 @@ class SimulatorCalendarAdapter implements CalendarPort {
         this.properties = properties;
         this.json = json;
         this.http = HttpClient.newBuilder().connectTimeout(properties.timeout()).build();
+    }
+
+    @Override
+    public CalendarProvider provider() {
+        return CalendarProvider.SIMULATOR;
     }
 
     @Override
@@ -64,7 +68,7 @@ class SimulatorCalendarAdapter implements CalendarPort {
                 .header("Idempotency-Key", call.id().toString())
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
                 .build();
-        return send(request, response -> switch (response.statusCode()) {
+        return CalendarCalls.send(http, request, response -> switch (response.statusCode()) {
             case 200, 201 -> booking(response.body())
                     .filter(b -> b.matches(call.id(), Optional.of(call.window())) && b.confirmed())
                     .<CalendarReply>map(b -> new CalendarReply.Booked(b.externalRef()))
@@ -73,7 +77,7 @@ class SimulatorCalendarAdapter implements CalendarPort {
             case 422 -> defect("create", response);
             case 503 -> new CalendarReply.Unavailable();
             default -> new CalendarReply.Unknown();
-        });
+        }, log);
     }
 
     @Override
@@ -83,7 +87,7 @@ class SimulatorCalendarAdapter implements CalendarPort {
                 .timeout(properties.timeout())
                 .GET()
                 .build();
-        return send(request, response -> switch (response.statusCode()) {
+        return CalendarCalls.send(http, request, response -> switch (response.statusCode()) {
             case 200 -> items(response.body()).map(items -> {
                 if (items.isEmpty()) {
                     return (CalendarReply) new CalendarReply.Absent();
@@ -106,50 +110,24 @@ class SimulatorCalendarAdapter implements CalendarPort {
             }).orElse(new CalendarReply.Unknown());
             case 503 -> new CalendarReply.Unavailable();
             default -> new CalendarReply.Unknown();
-        });
+        }, log);
     }
 
     @Override
     public CalendarReply cancel(String externalRef, BookingId id) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(properties.baseUrl() + "/bookings/"
-                        + URLEncoder.encode(externalRef, StandardCharsets.UTF_8).replace("+", "%20") + "/cancellation"))
+                        + CalendarCalls.encode(externalRef) + "/cancellation"))
                 .timeout(properties.timeout())
                 .header("Idempotency-Key", "cancel-" + id)
                 .POST(HttpRequest.BodyPublishers.noBody())
                 .build();
-        return send(request, response -> switch (response.statusCode()) {
+        return CalendarCalls.send(http, request, response -> switch (response.statusCode()) {
             case 200 -> new CalendarReply.Cancelled();
             case 404 -> new CalendarReply.UnknownReference();
             case 422 -> defect("cancel", response);
             case 503 -> new CalendarReply.Unavailable();
             default -> new CalendarReply.Unknown();
-        });
-    }
-
-    private interface Classifier {
-        CalendarReply classify(HttpResponse<String> response);
-    }
-
-    private CalendarReply send(HttpRequest request, Classifier classifier) {
-        try {
-            return classifier.classify(http.send(request, HttpResponse.BodyHandlers.ofString()));
-        } catch (HttpConnectTimeoutException e) {
-            // No connection, so nothing was sent: retry, nothing to reconcile.
-            return new CalendarReply.Unavailable();
-        } catch (HttpTimeoutException e) {
-            return new CalendarReply.Unknown();
-        } catch (ConnectException e) {
-            return new CalendarReply.Unavailable();
-        } catch (IOException e) {
-            // Refused before sending, or broken after the request may have arrived.
-            return e.getCause() instanceof ConnectException ? new CalendarReply.Unavailable() : new CalendarReply.Unknown();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return new CalendarReply.Unknown();
-        } catch (RuntimeException e) {
-            log.warn("Calendar answer could not be read: {}", e.getClass().getName());
-            return new CalendarReply.Unknown();
-        }
+        }, log);
     }
 
     /** A {@code 422}: Dispatch broke the contract. Operators are alerted through the log; never retried. */
