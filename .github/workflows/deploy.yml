@@ -1,7 +1,7 @@
 name: Deploy
 
 # Deploys the already published and signed images to one environment.
-# Called by dev.yml (dev) and prod.yml (production), or started by hand
+# Called by prod.yml (production), or started by hand
 # (Actions -> Deploy -> Run workflow) to redeploy or roll back a tag
 # (CICD.md §7). Production always waits for the `production` approval.
 #
@@ -45,10 +45,12 @@ on:
       environment:
         description: "Environment"
         type: choice
-        options: [dev, production]
+        # dev has no hosts (dev.yml checks in a throwaway stack instead); it
+        # comes back only if labdsof-infra applies environments/dev again.
+        options: [production]
         required: true
       tag:
-        description: "Image tag: dev-<commit> or a version such as 1.4.0 (not the moving dev tag)"
+        description: "Image tag: a version such as 1.4.0"
         type: string
         required: true
 
