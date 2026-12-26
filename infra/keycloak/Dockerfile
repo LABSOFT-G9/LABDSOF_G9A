@@ -26,18 +26,23 @@ RUN /opt/keycloak/bin/kc.sh build
 # -119379, -119586), and its image has no package manager. Upgrade it in a
 # copy of the image's root with UBI 9's dnf; the final stage takes only the
 # library and the package database, so Trivy sees the version that runs.
-# The build asks for that exact build, so a newer one in UBI's repository
-# changes nothing, and it fails if dnf changed any other package: the copied
-# database would then list a version whose files are not in the image.
+# 3.34.1-12.el9_9 fixed them; UBI's repository keeps only the newest build, so
+# the pin is 3.34.1-13.el9_9 (checked 2026-12-23: -12 is gone on x86_64 and
+# aarch64). The build asks for that exact build, so a newer one in UBI's
+# repository changes nothing until the pin moves, and the build fails once the
+# repository drops it: then move the pin to the newest build. It also fails if
+# dnf changed any other package: the copied database would then list a version
+# whose files are not in the image. The check names no architecture, so the
+# image builds on arm64 hosts (Apple silicon) too.
 # Remove when a Keycloak image ships 3.34.1-12.el9_9 or later.
 FROM quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 AS stock
 FROM registry.access.redhat.com/ubi9/ubi@sha256:7e9e550cff08de263c70e4808b5d93d3cc9efd371e23e5ef2700919896696609 AS sqlite
 COPY --from=stock / /mnt/rootfs
 RUN rpm --root /mnt/rootfs -qa > /tmp/before \
     && dnf upgrade -y --installroot /mnt/rootfs --releasever 9 --setopt install_weak_deps=false --nodocs \
-        sqlite-libs-3.34.1-12.el9_9 \
+        sqlite-libs-3.34.1-13.el9_9 \
     && dnf clean all --installroot /mnt/rootfs \
-    && test "$(rpm --root /mnt/rootfs -q sqlite-libs)" = sqlite-libs-3.34.1-12.el9_9.x86_64 \
+    && test "$(rpm --root /mnt/rootfs -q --qf '%{VERSION}-%{RELEASE}' sqlite-libs)" = 3.34.1-13.el9_9 \
     && rpm --root /mnt/rootfs -qa > /tmp/after \
     && sort -o /tmp/before /tmp/before && sort -o /tmp/after /tmp/after \
     && comm -3 /tmp/before /tmp/after > /tmp/changed \
