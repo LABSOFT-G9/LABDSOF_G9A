@@ -38,9 +38,9 @@ public final class Stack {
             .parse("mysql:8.4@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902")
             .asCompatibleSubstituteFor("mysql");
 
-    /** rabbitmq:4.4-management (4.4.1), digest read 2026-11-24. */
+    /** rabbitmq:4.4-management (4.4.2), digest read 2026-12-26. */
     private static final DockerImageName RABBITMQ = DockerImageName
-            .parse("rabbitmq:4.4-management@sha256:61f90c401a5b5ed2486771973ea92ad66046471eacab9c9149f1a6e091c91677")
+            .parse("rabbitmq:4.4-management@sha256:55a4d0c7057da93a9888eaba861745a673c863b6fd161e2bb01f0de4802c1df5")
             .asCompatibleSubstituteFor("rabbitmq");
 
     public static final String EXCHANGE = "bmc.events";
