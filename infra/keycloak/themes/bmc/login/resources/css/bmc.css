@@ -1,0 +1,618 @@
+/*
+ * BMC's login theme: the web client's look (services/client/src/styles.css)
+ * over Keycloak's PatternFly 5 pages. The colour tokens below are copied from
+ * the client: keep them in step. They feed PatternFly's own variables, so every
+ * stock page (registration, reset, errors) follows without its own rules.
+ */
+
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(../fonts/inter-latin-ext-wght-normal.woff2) format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(../fonts/inter-latin-wght-normal.woff2) format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Tokens: copied from the client (light, dark, and the three palettes). */
+html.bmc {
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.145 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.48 0 0);
+  --accent: oklch(0.96 0 0);
+  --destructive: oklch(0.55 0.22 27);
+  --warning: oklch(0.62 0.14 70);
+  --success: oklch(0.55 0.13 150);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.88 0 0);
+  --ring: oklch(0.145 0 0);
+}
+
+html.bmc.dark {
+  --background: oklch(0.13 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.17 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.985 0 0);
+  --primary-foreground: oklch(0.145 0 0);
+  --secondary: oklch(0.24 0 0);
+  --muted: oklch(0.22 0 0);
+  --muted-foreground: oklch(0.72 0 0);
+  --accent: oklch(0.25 0 0);
+  --destructive: oklch(0.7 0.19 22);
+  --warning: oklch(0.8 0.14 75);
+  --success: oklch(0.75 0.15 150);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.985 0 0);
+}
+
+html.bmc[data-palette="ocean"] {
+  --primary: oklch(0.48 0.15 255);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.55 0.15 255);
+}
+html.bmc.dark[data-palette="ocean"] {
+  --primary: oklch(0.74 0.13 245);
+  --primary-foreground: oklch(0.16 0.03 255);
+  --ring: oklch(0.74 0.13 245);
+}
+html.bmc[data-palette="forest"] {
+  --primary: oklch(0.47 0.11 155);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.55 0.12 155);
+}
+html.bmc.dark[data-palette="forest"] {
+  --primary: oklch(0.76 0.13 155);
+  --primary-foreground: oklch(0.17 0.03 160);
+  --ring: oklch(0.76 0.13 155);
+}
+html.bmc[data-palette="sunset"] {
+  --primary: oklch(0.53 0.16 40);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.6 0.16 45);
+}
+html.bmc.dark[data-palette="sunset"] {
+  --primary: oklch(0.78 0.13 55);
+  --primary-foreground: oklch(0.18 0.03 40);
+  --ring: oklch(0.78 0.13 55);
+}
+
+/* PatternFly's variables from the tokens. `html.bmc` outranks PatternFly's `:root` and dark-theme rules. */
+html.bmc {
+  --bmc-font: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --bmc-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --pf-v5-global--FontFamily--text: var(--bmc-font);
+  --pf-v5-global--FontFamily--heading: var(--bmc-font);
+  --pf-v5-global--FontFamily--redhatfont--text: var(--bmc-font);
+  --pf-v5-global--FontFamily--redhatfont--heading: var(--bmc-font);
+  --pf-v5-global--FontFamily--monospace: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --pf-v5-global--FontSize--md: 0.9375rem;
+  --pf-v5-global--Color--100: var(--foreground);
+  --pf-v5-global--Color--200: var(--muted-foreground);
+  --pf-v5-global--Color--dark-100: var(--foreground);
+  --pf-v5-global--Color--dark-200: var(--muted-foreground);
+  --pf-v5-global--BackgroundColor--100: var(--card);
+  --pf-v5-global--BackgroundColor--200: var(--muted);
+  --pf-v5-global--BackgroundColor--light-100: var(--card);
+  --pf-v5-global--BorderColor--100: var(--border);
+  --pf-v5-global--BorderColor--200: var(--input);
+  --pf-v5-global--BorderColor--300: var(--input);
+  --pf-v5-global--primary-color--100: var(--primary);
+  --pf-v5-global--primary-color--200: color-mix(in oklab, var(--primary) 88%, var(--background));
+  --pf-v5-global--primary-color--dark-100: var(--primary);
+  --pf-v5-global--link--Color: var(--foreground);
+  --pf-v5-global--link--Color--hover: var(--foreground);
+  --pf-v5-global--link--Color--dark: var(--foreground);
+  --pf-v5-global--link--Color--dark--hover: var(--foreground);
+  --pf-v5-global--danger-color--100: var(--destructive);
+  --pf-v5-global--danger-color--200: var(--destructive);
+  --pf-v5-global--warning-color--100: var(--warning);
+  --pf-v5-global--success-color--100: var(--success);
+  --pf-v5-global--disabled-color--300: var(--muted);
+  --pf-v5-global--BorderRadius--sm: calc(var(--radius) - 2px);
+  --pf-v5-global--BorderRadius--lg: var(--radius);
+  color-scheme: light;
+}
+html.bmc.dark {
+  color-scheme: dark;
+}
+
+/* The page: the client's two columns. */
+.login-pf.bmc body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--bmc-font);
+  -webkit-font-smoothing: antialiased;
+}
+.bmc-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+@media (min-width: 1024px) {
+  .bmc-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.bmc-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.bmc p {
+  margin: 0;
+}
+.bmc-muted {
+  color: var(--muted-foreground);
+}
+.bmc-small {
+  font-size: 0.875rem;
+}
+
+/* Brand mark: a tile that inverts with the theme. */
+.bmc-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--foreground);
+  font-weight: 600;
+  text-decoration: none;
+}
+.bmc-brand:hover {
+  color: var(--foreground);
+  text-decoration: none;
+}
+.bmc-logo {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.bmc-logo rect {
+  fill: var(--foreground);
+}
+.bmc-logo path {
+  fill: var(--background);
+}
+
+/* Brand panel, wide screens only. It stays in place while a long form (registration) scrolls. */
+.bmc-panel {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .bmc-panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2.5rem;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    height: 100dvh;
+    padding: 2.5rem;
+    border-inline-end: 1px solid var(--border);
+    background: color-mix(in oklab, var(--muted) 40%, var(--background));
+  }
+}
+@media (min-width: 1280px) {
+  .bmc-panel {
+    padding: 3.5rem;
+  }
+}
+.bmc-panel-body {
+  display: grid;
+  gap: 2rem;
+  max-width: 32rem;
+}
+.bmc-panel-intro {
+  display: grid;
+  gap: 1rem;
+}
+.bmc-heading {
+  font-size: 2.25rem;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+@media (min-width: 1280px) {
+  .bmc-heading {
+    font-size: 3rem;
+  }
+}
+.bmc-steps-title {
+  margin-block-end: 0.75rem !important;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.bmc-steps {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 640px) {
+  .bmc-steps {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.bmc-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--background);
+  animation: bmc-rise 500ms var(--bmc-ease-out) both;
+}
+.bmc-steps li:nth-child(2) { animation-delay: 60ms; }
+.bmc-steps li:nth-child(3) { animation-delay: 120ms; }
+.bmc-steps li:nth-child(4) { animation-delay: 180ms; }
+.bmc-steps li:nth-child(5) { animation-delay: 240ms; }
+.bmc-steps li:nth-child(6) { animation-delay: 300ms; }
+.bmc-step-number {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.bmc-step-title {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.bmc-step-actor {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+.bmc-note {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 28rem;
+  color: var(--muted-foreground);
+}
+.bmc-note-icon {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Top bar: the name on a phone (the panel has it on a wide screen) and the theme button. */
+.bmc-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 4rem;
+  padding: 0 1rem;
+}
+@media (min-width: 640px) {
+  .bmc-topbar {
+    padding: 0 1.5rem;
+  }
+}
+@media (min-width: 1024px) {
+  .bmc-brand-compact {
+    visibility: hidden;
+  }
+}
+.bmc-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.bmc-icon-button:hover {
+  background: var(--accent);
+}
+.bmc-icon-button svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bmc-icon-sun,
+.dark .bmc-icon-moon {
+  display: none;
+}
+.dark .bmc-icon-sun {
+  display: block;
+}
+
+/* Focus: the client's ring. */
+.bmc a:focus-visible,
+.bmc button:focus-visible,
+.bmc input:focus-visible,
+.bmc select:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+
+/* PatternFly's login layout, reduced to one centred column. */
+.bmc .pf-v5-c-login {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 2.5rem 1rem;
+  background: none;
+}
+@media (min-width: 640px) {
+  .bmc .pf-v5-c-login {
+    padding-inline: 1.5rem;
+  }
+}
+.bmc .pf-v5-c-login__container {
+  display: grid;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 24rem;
+  padding: 0;
+  grid-template-columns: 100%;
+  grid-template-areas: "header" "main";
+  animation: bmc-rise 500ms var(--bmc-ease-out) both;
+}
+.bmc .pf-v5-c-login__header.bmc-intro {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  color: var(--foreground);
+}
+.bmc-eyebrow {
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.dark:not([data-palette]) .bmc-eyebrow {
+  color: var(--foreground);
+}
+.bmc-title {
+  margin: 0;
+  font-size: 1.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+/* The card. */
+.bmc .pf-v5-c-login__main {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+.bmc .pf-v5-c-login__main-header {
+  border-top: 0;
+  padding: 1.25rem 1.25rem 0;
+}
+.bmc .pf-v5-c-login__main-header:not(:has(*)) {
+  display: none;
+}
+.bmc .pf-v5-c-login__main-body {
+  padding: 1.25rem;
+}
+.bmc .pf-v5-c-login__main-footer:empty,
+.bmc .pf-v5-c-login__main-footer:not(:has(*)) {
+  display: none;
+}
+.bmc .pf-v5-c-login__main-footer-band {
+  margin-top: 1.25rem;
+  padding: 1rem 0 0;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+/* Fields. */
+.bmc .pf-v5-c-form {
+  gap: 1rem;
+}
+.bmc .pf-v5-c-form__label-text {
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.bmc .pf-v5-c-form-control {
+  --pf-v5-c-form-control--BackgroundColor: transparent;
+  --pf-v5-c-form-control--PaddingTop: 0.5rem;
+  --pf-v5-c-form-control--PaddingBottom: 0.5rem;
+  --pf-v5-c-form-control--before--BorderBottomWidth: 1px;
+  --pf-v5-c-form-control--before--BorderTopColor: var(--input);
+  --pf-v5-c-form-control--before--BorderRightColor: var(--input);
+  --pf-v5-c-form-control--before--BorderBottomColor: var(--input);
+  --pf-v5-c-form-control--before--BorderLeftColor: var(--input);
+  --pf-v5-c-form-control--after--BorderBottomWidth: 0;
+  --pf-v5-c-form-control--hover--after--BorderBottomColor: transparent;
+  --pf-v5-c-form-control--focus--after--BorderBottomWidth: 0;
+  --pf-v5-c-form-control--m-error--after--BorderBottomWidth: 0;
+  min-height: 2.5rem;
+  border-radius: calc(var(--radius) - 2px);
+  transition: box-shadow 150ms;
+}
+.bmc .pf-v5-c-form-control::before,
+.bmc .pf-v5-c-form-control::after {
+  border-radius: inherit;
+}
+.bmc .pf-v5-c-form-control:focus-within {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+.bmc .pf-v5-c-form-control:focus-within::before {
+  border-color: var(--ring);
+}
+.bmc .pf-v5-c-form-control.pf-m-error::before {
+  border-color: var(--destructive);
+}
+.bmc .pf-v5-c-form-control > input,
+.bmc .pf-v5-c-form-control > select {
+  color: var(--foreground);
+}
+.bmc .pf-v5-c-form-control input:focus-visible,
+.bmc .pf-v5-c-form-control select:focus-visible {
+  box-shadow: none;
+}
+.bmc .pf-v5-c-input-group {
+  gap: 0.5rem;
+}
+.bmc .pf-v5-c-helper-text__item-text.pf-m-error,
+.bmc .kc-feedback-text.pf-m-error {
+  color: var(--destructive);
+}
+
+/* Buttons: the client's primary (solid) and outline. */
+.bmc .pf-v5-c-button {
+  --pf-v5-c-button--BorderRadius: calc(var(--radius) - 2px);
+  --pf-v5-c-button--FontWeight: 500;
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--primary);
+  --pf-v5-c-button--m-primary--Color: var(--primary-foreground);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: color-mix(in oklab, var(--primary) 90%, var(--background));
+  --pf-v5-c-button--m-primary--hover--Color: var(--primary-foreground);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--primary);
+  --pf-v5-c-button--m-primary--focus--Color: var(--primary-foreground);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--primary);
+  --pf-v5-c-button--m-primary--active--Color: var(--primary-foreground);
+  --pf-v5-c-button--m-secondary--BackgroundColor: transparent;
+  --pf-v5-c-button--m-secondary--Color: var(--foreground);
+  --pf-v5-c-button--m-secondary--after--BorderColor: var(--border);
+  --pf-v5-c-button--m-secondary--hover--BackgroundColor: var(--accent);
+  --pf-v5-c-button--m-secondary--hover--Color: var(--foreground);
+  --pf-v5-c-button--m-secondary--hover--after--BorderColor: var(--border);
+  --pf-v5-c-button--m-secondary--focus--Color: var(--foreground);
+  --pf-v5-c-button--m-secondary--focus--after--BorderColor: var(--border);
+  --pf-v5-c-button--m-link--Color: var(--foreground);
+  --pf-v5-c-button--m-link--hover--Color: var(--foreground);
+  --pf-v5-c-button--m-control--BackgroundColor: transparent;
+  --pf-v5-c-button--m-control--after--BorderTopColor: var(--input);
+  --pf-v5-c-button--m-control--after--BorderRightColor: var(--input);
+  --pf-v5-c-button--m-control--after--BorderBottomColor: var(--input);
+  --pf-v5-c-button--m-control--after--BorderLeftColor: var(--input);
+  --pf-v5-c-button--m-control--Color: var(--muted-foreground);
+  --pf-v5-c-button--m-control--hover--BackgroundColor: var(--accent);
+}
+.bmc .pf-v5-c-button.pf-m-primary.pf-m-block {
+  min-height: 2.75rem;
+  transition: transform 150ms var(--bmc-ease-out), background-color 150ms;
+}
+.bmc .pf-v5-c-button.pf-m-primary.pf-m-block:hover {
+  transform: translateY(-2px);
+}
+.bmc .pf-v5-c-button.pf-m-primary.pf-m-block:active {
+  transform: none;
+}
+.bmc .pf-v5-c-button.pf-m-control::after {
+  border-radius: calc(var(--radius) - 2px);
+}
+
+/* Links: the client's underlined text links. */
+.bmc .pf-v5-c-login__main a:not(.pf-v5-c-button),
+.bmc-link {
+  color: var(--foreground);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--foreground) 30%, transparent);
+  text-underline-offset: 4px;
+}
+.bmc .pf-v5-c-login__main a:not(.pf-v5-c-button):hover,
+.bmc-link:hover {
+  color: var(--foreground);
+  text-decoration-color: currentColor;
+}
+.bmc-after {
+  display: grid;
+  gap: 1rem;
+}
+.bmc-after .bmc-link {
+  color: var(--muted-foreground);
+  font-weight: 400;
+  text-decoration: none;
+}
+.bmc-after .bmc-link:hover {
+  color: var(--foreground);
+  text-decoration: underline;
+}
+
+/* Alerts: neutral surface, semantic icon. */
+.bmc .pf-v5-c-alert {
+  --pf-v5-c-alert--BackgroundColor: var(--card);
+  --pf-v5-c-alert--BoxShadow: none;
+  --pf-v5-c-alert--m-inline--BackgroundColor: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.bmc .pf-v5-c-alert.pf-m-inline::before {
+  display: none;
+}
+.bmc .pf-v5-c-alert.pf-m-danger {
+  border-color: color-mix(in oklab, var(--destructive) 40%, transparent);
+}
+.bmc .pf-v5-c-alert.pf-m-danger .pf-v5-c-alert__title,
+.bmc .pf-v5-c-alert.pf-m-danger .pf-v5-c-alert__icon {
+  color: var(--destructive);
+}
+
+@keyframes bmc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bmc *,
+  .bmc *::before,
+  .bmc *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

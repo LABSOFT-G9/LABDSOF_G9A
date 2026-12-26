@@ -8,6 +8,8 @@ import { BookingPanel, InterventionRequestPanel, WorkPanel } from "@/features/in
 import { historyQuery, issueQuery } from "@/features/issues/api";
 import { ClosurePanel } from "@/features/issues/closure-panel";
 import { IssueHistory } from "@/features/issues/issue-history";
+import { IssueLocation } from "@/features/issues/issue-location";
+import { IssueProgress } from "@/features/issues/issue-progress";
 import { IssueStateBadge } from "@/features/issues/issue-state";
 import { OwnChoices, PublishSummary, SharedIssuePanel } from "@/features/issues/shared-issue";
 import { CriticalCheckBanner, SuggestionPanel } from "@/features/issues/suggestion-panel";
@@ -63,8 +65,9 @@ export function IssuePage({ issueId }: { issueId: string }) {
             <CardContent>
               <dl className="grid gap-3 text-sm sm:grid-cols-[auto_1fr] sm:gap-x-6">
                 <dt className="text-muted-foreground">{t.issues.status}</dt>
-                <dd>
+                <dd className="space-y-2">
                   <IssueStateBadge state={issue.state} />
+                  <IssueProgress state={issue.state} className="max-w-xs" />
                 </dd>
                 <dt className="text-muted-foreground">{t.issues.decision}</dt>
                 <dd className="space-y-1">
@@ -129,24 +132,27 @@ export function IssuePage({ issueId }: { issueId: string }) {
           ) : null}
         </div>
 
-        <Card>
-          <CardHeader>
-            <h2 className="text-base font-semibold">{t.issues.history}</h2>
-          </CardHeader>
-          <CardContent>
-            {history.isPending ? (
-              <div role="status" className="space-y-2">
-                <span className="sr-only">{t.common.loading}</span>
-                <Skeleton className="h-12 w-full" />
-                <Skeleton className="h-12 w-full" />
-              </div>
-            ) : history.isError ? (
-              <ErrorState error={history.error} onRetry={() => void history.refetch()} />
-            ) : (
-              <IssueHistory entries={history.data.items} />
-            )}
-          </CardContent>
-        </Card>
+        <div className="space-y-6">
+          <IssueLocation areaLabel={issue.areaLabel} buildingName={issue.buildingName} />
+          <Card>
+            <CardHeader>
+              <h2 className="text-base font-semibold">{t.issues.history}</h2>
+            </CardHeader>
+            <CardContent>
+              {history.isPending ? (
+                <div role="status" className="space-y-2">
+                  <span className="sr-only">{t.common.loading}</span>
+                  <Skeleton className="h-12 w-full" />
+                  <Skeleton className="h-12 w-full" />
+                </div>
+              ) : history.isError ? (
+                <ErrorState error={history.error} onRetry={() => void history.refetch()} />
+              ) : (
+                <IssueHistory entries={history.data.items} />
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </>
   );

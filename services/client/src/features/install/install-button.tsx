@@ -1,24 +1,47 @@
 import { Download, Share } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { type ComponentProps, useSyncExternalStore } from "react";
 import { installPlatform, promptInstall, subscribeInstall } from "@/features/install/install";
 import { t } from "@/shared/i18n";
+import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
 
+interface InstallButtonProps {
+  variant?: ComponentProps<typeof Button>["variant"];
+  size?: ComponentProps<typeof Button>["size"];
+  className?: string;
+  /** `responsive`: icon only on a phone, as in the app's top bar. `always`: the label on every width. */
+  label?: "responsive" | "always";
+}
+
 /** One-click install on Chromium; guided steps on Safari; nothing when installed or unsupported (ADR-011). */
-export function InstallButton() {
+export function InstallButton({ variant = "ghost", size = "sm", className, label = "responsive" }: InstallButtonProps) {
   const platform = useSyncExternalStore(
     subscribeInstall,
     () => installPlatform(),
     () => "none" as const,
   );
 
+  const content = (
+    <>
+      <Download aria-hidden />
+      {label === "always" ? (
+        <span>{t.pwa.install}</span>
+      ) : (
+        <>
+          <span className="hidden sm:inline">{t.pwa.install}</span>
+          <span className="sr-only sm:hidden">{t.pwa.install}</span>
+        </>
+      )}
+    </>
+  );
+  // At least 24×24 CSS px on every width (NFR-07): the small size is 32 px tall.
+  const classes = cn("min-w-8", className);
+
   if (platform === "prompt") {
     return (
-      <Button variant="ghost" size="sm" onClick={() => void promptInstall()}>
-        <Download aria-hidden />
-        <span className="hidden sm:inline">{t.pwa.install}</span>
-        <span className="sr-only sm:hidden">{t.pwa.install}</span>
+      <Button variant={variant} size={size} className={classes} onClick={() => void promptInstall()}>
+        {content}
       </Button>
     );
   }
@@ -27,10 +50,8 @@ export function InstallButton() {
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="sm">
-          <Download aria-hidden />
-          <span className="hidden sm:inline">{t.pwa.install}</span>
-          <span className="sr-only sm:hidden">{t.pwa.install}</span>
+        <Button variant={variant} size={size} className={classes}>
+          {content}
         </Button>
       </SheetTrigger>
       <SheetContent side="bottom" className="pb-safe">

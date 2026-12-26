@@ -38,6 +38,29 @@ describe("mockIssueApi", () => {
   });
 });
 
+describe("mockIssueApi building figures (same rules as GET /buildings/{id}/kpis)", () => {
+  it("gives the building's administrator figures that add up, and everyone else 404", async () => {
+    const kpis = await mockIssueApi(signedInAs("administrator-a"), runtime, clock, true).getBuildingKpis(
+      BUILDINGS.a.buildingId,
+    );
+    const { items } = await mockIssueApi(signedInAs("administrator-a"), runtime, clock, true).list({
+      buildingId: BUILDINGS.a.buildingId,
+    });
+    expect(kpis.total).toBe(items.length);
+    expect(Object.values(kpis.byState).reduce((a, b) => a + b, 0)).toBe(kpis.total);
+    expect(kpis.open).toBe(kpis.total - kpis.resolved - kpis.cancelled);
+    expect(Object.values(kpis.byCategory).reduce((a, b) => a + b, 0)).toBe(kpis.open);
+    expect(kpis.openByArea.reduce((sum, area) => sum + area.open, 0)).toBe(kpis.open);
+    expect(kpis.attention.length).toBeLessThanOrEqual(5);
+
+    for (const persona of ["resident-a1", "administrator-b", "contractor"]) {
+      await expect(
+        mockIssueApi(signedInAs(persona), runtime, clock, true).getBuildingKpis(BUILDINGS.a.buildingId),
+      ).rejects.toMatchObject({ status: 404 });
+    }
+  });
+});
+
 describe("mockIssueApi reports (same rules as the Issue service)", () => {
   const areaA = "0199f2a0-0000-7000-8000-00000000a001";
   const areaB = "0199f2a0-0000-7000-8000-00000000a101";

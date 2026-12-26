@@ -8,11 +8,12 @@
     "types": ["node"],
     "noEmit": true,
     "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
     "moduleDetection": "force",
     "skipLibCheck": true,
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["vite.config.ts", "vitest.config.ts", "pwa-assets.config.ts", "test"]
+  "include": ["vite.config.ts", "vitest.config.ts", "pwa-assets.config.ts", "test", "dev"]
 }

@@ -19,6 +19,7 @@ build and tests fail with "Cannot find native binding".
 ```bash
 npm ci               # install (exact versions from package-lock.json)
 npm run dev          # http://localhost:5173, mock adapters, ?mockFail=<status> enabled
+npm run dev:stack    # the local stack's real API, with one-click sign-in as a seeded persona (see below)
 npm run verify       # typecheck → lint → format check → tests → build (run before every PR)
 npm test             # tests only (Vitest); npm run test:watch while working
 npm run lint         # ESLint, including the architecture rules
@@ -171,6 +172,22 @@ page. A page without `<PageHeader>` renders `<DocumentTitle>` and an `<h1 tabInd
 5. Navigation entry in `src/features/shell/nav.ts` (with `visible` for role-specific items).
 6. Strings in `src/shared/i18n/en.ts`.
 
+### Sign in as a seeded persona over the local stack
+
+`npm run dev:stack` runs the real API of the local stack (`docker compose -f compose.yaml -f compose.local.yaml up`)
+with the seeded personas on the login page, as with the mocks: one click, no Keycloak form. The account menu switches
+persona.
+
+The dev server signs in for you (`dev/dev-sign-in.ts`): it goes through the edge's `/oidc/login`, fills Keycloak's
+form with the synthetic account (`synthetic.<persona>@bmc.example`) and the shared password, and hands the browser the
+edge's session cookie. Every API call is then a real session with a real token, checked by the services as usual;
+nothing in the backend is switched off.
+
+- The password is `BMC_SYNTHETIC_USER_PASSWORD` from the repository's `.env`, read by the dev server only.
+- Only `synthetic.*@bmc.example` accounts, and only on the dev server (`apply: "serve"`); a build refuses the flag.
+- Sign-out drops the edge cookie through the dev server; the Keycloak session just expires.
+- Over HTTP the contractor area does not show: `/me` carries no contractor link (#80).
+
 ### Switch mock → HTTP
 
 - Everything: `VITE_ADAPTERS=http` in `.env.local` (dev). The Docker image already builds with `http`; pass
@@ -197,6 +214,7 @@ Copy `.env.example` to `.env.local`. `VITE_*` values are compiled into the bundl
 | `VITE_MOCK_LATENCY_MS` | `300`                 | simulated latency of mock adapters                                 |
 | `VITE_LOGIN_URI`       | `/oidc/login`         | edge OIDC plugin login path (`LoginUri` in `compose.yaml`)         |
 | `VITE_LOGOUT_URI`      | `/logout`             | edge OIDC plugin logout path                                       |
+| `VITE_DEV_SIGN_IN`     | `false`               | `true`: one-click sign-in as a seeded persona; `npm run dev` only  |
 | `API_PROXY_TARGET`     | `http://localhost:80` | dev/preview server only: where the edge paths are proxied          |
 
 A bad value fails at start-up (`src/app/config.ts`).
@@ -226,6 +244,37 @@ server needs inline scripts. `test/static.test.ts` checks that:
 there. Two rules are off because the test DOM applies no CSS: `color-contrast`, and `landmark-unique`, since the
 sidebar and the bottom bar are both "Main" navigation and CSS shows one at a time. axe does not replace the manual
 keyboard pass each UI story records in its PR.
+
+## Design
+
+- **Palettes** (Settings → Colour palette): Graphite (the default, black and white), Ocean, Forest and Sunset, on top
+  of light/dark/system. A palette recolours only the accent: `--primary`, `--ring`, the active navigation item and
+  the `--chart-1..5` ramp. Surfaces stay neutral and status hues never change. `[data-palette]` on `<html>`
+  (`src/shared/theme.tsx`, applied before first paint by `public/theme-init.js`); any element may set it to preview
+  a palette in place (the Settings swatches do). `test/palettes.test.ts` holds every primary to 4.5:1 against its text.
+- **Motion tokens** (`--ease-out`, `--duration-fast|base|slow` in `src/styles.css`), used as `ease-(--ease-out)`,
+  `duration-(--duration-fast)`. Pages enter once with a short fade; under `prefers-reduced-motion` nothing moves.
+- **Building view** (`src/shared/components/building/`, DEC-12, accepted): a building as stacked storeys with a floor
+  highlighted or tinted by open issues. The 3D model (three.js + React Three Fiber) is a lazy chunk (~240 kB
+  gzipped), loaded only where a building is drawn and left out of the service worker's precache. It is
+  `aria-hidden`: the floor list beside it carries the same information, and replaces it without WebGL (jsdom, old or
+  locked-down browsers). Its colours are read from the page's tokens, so it follows the theme and palette.
+- **Floors** (`src/shared/lib/building.ts`): ASSUMPTION. Areas have no floor in the Issue service, so `floorOf()` reads
+  it from the area's name ("Garage level -1" → -1, "Unit 2B" → 2, "Roof terrace" → roof); a name it cannot place
+  highlights nothing. A `floor` field on areas would replace it.
+- **Landing page** (`/` without a session, `src/features/landing/`): what BMC does, the six steps with a live issue
+  frame, the roles and the privacy points. Signed-in visitors are still sent to the dashboard or their return path.
+  An "Install app" button (header, and the "On any phone" card) appears only where the browser can install BMC.
+- **Sign-in page** (`/login`, `src/features/auth/components/login-page.tsx`): the landing page's look. On a wide
+  screen a panel beside the form shows what BMC is and its six steps; the theme toggle and the install button sit
+  in its top bar.
+- **Dashboard** (`src/features/dashboard/`): role-aware. Administrators get the building's KPIs from
+  `GET /buildings/{id}/kpis` (US-25, DEC-13), over every issue of the building: open, awaiting triage and overdue,
+  urgent, under way, resolved, typical age, time to triage, time to close, what needs attention, issues by state and category,
+  and open issues per floor (the service counts per area; the client groups areas into floors). Choosing a floor
+  lists its open issues from up to five pages of `GET /issues`, and says so when that was not all of them.
+  Residents get their building with their floor and their latest issues, worked out from the issues they can see
+  (`computeKpis()` in `kpis.ts`); contractors their requests.
 
 ## Known limits
 

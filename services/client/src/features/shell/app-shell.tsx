@@ -1,5 +1,5 @@
-import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { type ReactNode, useEffect, useRef } from "react";
 import { useAppConfig } from "@/app/context";
 import { InstallButton } from "@/features/install";
 import { NotificationBell } from "@/features/notifications";
@@ -8,6 +8,7 @@ import { UserMenu } from "@/features/shell/user-menu";
 import type { Session } from "@/ports/auth-session";
 import { Logo } from "@/shared/components/logo";
 import { OfflineBanner } from "@/shared/components/offline-banner";
+import { useReducedMotion } from "@/shared/hooks/use-reduced-motion";
 import { ThemeToggle } from "@/shared/components/theme-toggle";
 import { t } from "@/shared/i18n";
 import { Badge } from "@/shared/ui/badge";
@@ -40,6 +41,20 @@ const readSidebarOpen = () => {
  */
 export function AppShell({ session, children }: { session: Session; children: ReactNode }) {
   const { adapters } = useAppConfig();
+  const pathname = useRouterState({ select: (state) => (state.resolvedLocation ?? state.location).pathname });
+  const reducedMotion = useReducedMotion();
+  const page = useRef<HTMLDivElement>(null);
+  // Each page enters once, briefly. Played on the same element, never by remounting the page (forms keep their state).
+  useEffect(() => {
+    if (reducedMotion) return;
+    page.current?.animate?.(
+      [
+        { opacity: 0, transform: "translateY(4px)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
+  }, [pathname, reducedMotion]);
   const items = navFor(session);
 
   return (
@@ -104,8 +119,8 @@ export function AppShell({ session, children }: { session: Session; children: Re
           <OfflineBanner />
         </header>
 
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-28 outline-none md:pb-10">
-          {children}
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-28 outline-none md:pb-10">
+          <div ref={page}>{children}</div>
         </main>
 
         <nav
@@ -117,7 +132,7 @@ export function AppShell({ session, children }: { session: Session; children: Re
               <li key={item.to} className="flex-1">
                 <Link
                   to={item.to}
-                  className="text-muted-foreground focus-visible:ring-ring/50 flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+                  className="text-muted-foreground focus-visible:ring-ring/50 after:bg-primary relative flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium outline-none after:absolute after:inset-x-6 after:top-0 after:h-0.5 after:rounded-full after:opacity-0 after:transition-opacity focus-visible:ring-[3px] focus-visible:ring-inset data-[status=active]:after:opacity-100"
                   activeProps={{ className: "text-foreground", "aria-current": "page" }}
                 >
                   <item.icon className="size-5" aria-hidden />

@@ -1,4 +1,4 @@
-import { SignOutButton } from "@/features/auth";
+import { PersonaSwitcher, SignOutButton } from "@/features/auth";
 import type { Session } from "@/ports/auth-session";
 import { t } from "@/shared/i18n";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
@@ -37,6 +37,7 @@ export function UserMenu({ session }: { session: Session }) {
           {session.email ? <span className="text-muted-foreground block truncate text-xs">{session.email}</span> : null}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <PersonaSwitcher currentSub={session.sub} />
         <SignOutButton />
       </DropdownMenuContent>
     </DropdownMenu>

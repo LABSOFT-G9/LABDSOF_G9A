@@ -11,6 +11,7 @@ export const testConfig: AppConfig = {
   mockLatencyMs: 0,
   loginUri: "/oidc/login",
   logoutUri: "/logout",
+  devSignIn: false,
   dev: false,
 };
 

@@ -18,6 +18,7 @@ import pt.isep.bmc.issue.application.command.RecordTriageSuggestionService;
 import pt.isep.bmc.issue.application.command.SubmitReportService;
 import pt.isep.bmc.issue.application.command.SubscriptionService;
 import pt.isep.bmc.issue.application.port.in.CompletePendingCriticalChecksUseCase;
+import pt.isep.bmc.issue.application.port.out.BuildingKpiReadModel;
 import pt.isep.bmc.issue.application.port.out.BuildingRepository;
 import pt.isep.bmc.issue.application.port.out.ClosureDecisionRepository;
 import pt.isep.bmc.issue.application.port.out.CriticalCheckLog;
@@ -40,6 +41,7 @@ import pt.isep.bmc.issue.application.port.out.TransactionRunner;
 import pt.isep.bmc.issue.application.port.out.TriageDecisionRepository;
 import pt.isep.bmc.issue.application.port.out.TriageSuggestionRepository;
 import pt.isep.bmc.issue.application.query.BuildingAreasQueryService;
+import pt.isep.bmc.issue.application.query.BuildingKpisQueryService;
 import pt.isep.bmc.issue.application.query.IssueQueryService;
 import pt.isep.bmc.issue.application.query.ProfileQueryService;
 import pt.isep.bmc.issue.application.query.ReportQueryService;
@@ -254,5 +256,15 @@ class UseCaseConfig {
     BuildingAreasQueryService buildingAreasQueryService(
             TransactionRunner transactions, BuildingRepository buildings, MembershipRepository memberships, Clock clock) {
         return new BuildingAreasQueryService(transactions, buildings, memberships, clock);
+    }
+
+    @Bean
+    BuildingKpisQueryService buildingKpisQueryService(
+            TransactionRunner transactions,
+            MembershipRepository memberships,
+            BuildingRepository buildings,
+            BuildingKpiReadModel readModel,
+            Clock clock) {
+        return new BuildingKpisQueryService(transactions, memberships, buildings, readModel, clock);
     }
 }

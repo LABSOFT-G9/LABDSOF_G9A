@@ -166,7 +166,7 @@ export default tseslint.config(
     rules: { "react-refresh/only-export-components": ["warn", { allowConstantExport: true }] },
   },
   {
-    files: ["*.config.{ts,js}", "test/**/*.ts"],
+    files: ["*.config.{ts,js}", "test/**/*.ts", "dev/**/*.ts"],
     languageOptions: { globals: globals.node },
   },
 );

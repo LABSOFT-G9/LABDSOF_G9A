@@ -60,12 +60,40 @@ describe("app (mock adapters)", () => {
     expect(router.state.location.pathname).toBe("/dashboard");
   });
 
-  it("keeps the remembered return path while there is no session", async () => {
+  it("shows the landing page without a session, keeping the remembered return path", async () => {
     rememberReturnTo("/issues");
     renderApp("/");
 
-    await screen.findByRole("heading", { name: "Sign in to BMC" });
+    await screen.findByRole("heading", { level: 1, name: "Fault coordination for condominium buildings" });
+    expect(screen.getAllByRole("link", { name: /Sign in/ })[0]).toHaveAttribute("href", "/login");
     expect(takeReturnTo()).toBe("/issues");
+  });
+
+  it("introduces the team on the landing page, each card linking to the member's GitHub profile", async () => {
+    renderApp("/");
+
+    await screen.findByRole("heading", { level: 2, name: "About us" });
+    expect(screen.getAllByRole("link", { name: "About us" })[0]).toHaveAttribute("href", "#about");
+    expect(screen.getByRole("link", { name: /Instituto Superior de Engenharia do Porto/ })).toHaveAttribute(
+      "href",
+      "https://www.isep.ipp.pt/",
+    );
+    expect(screen.getByRole("link", { name: "The master's at ISEP" })).toHaveAttribute(
+      "href",
+      "https://www.isep.ipp.pt/Course/Course/87",
+    );
+    const team = screen.getByRole("list", { name: "The team" });
+    for (const [name, handle] of [
+      ["Pedro Rafael", "Phenriquerafael"],
+      ["Ricardo Freitas", "rmotafreitas"],
+      ["Afonso Oliveira", "Af-Oliveira"],
+      ["Sandro Dias", "1201244"],
+      ["Martim Oliveira", "IsepMartimOliveira"],
+    ] as const) {
+      const card = within(team).getByRole("link", { name: new RegExp(name) });
+      expect(card).toHaveAttribute("href", `https://github.com/${handle}`);
+      expect(card.querySelector("img")).not.toBeNull();
+    }
   });
 
   it("titles each page and moves focus to its heading after navigating", async () => {

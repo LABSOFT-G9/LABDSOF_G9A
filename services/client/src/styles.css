@@ -42,6 +42,21 @@
   --sidebar-ring: oklch(0.145 0 0);
 }
 
+/* Motion tokens (motion-design skill): quick, decelerating entrances; nothing longer than half a second. */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --duration-fast: 150ms;
+  --duration-base: 240ms;
+  --duration-slow: 420ms;
+  /* Chart ramp, darkest first: one hue (or none) in steps, so a single series never needs a legend of colours. */
+  --chart-1: oklch(0.25 0 0);
+  --chart-2: oklch(0.4 0 0);
+  --chart-3: oklch(0.55 0 0);
+  --chart-4: oklch(0.7 0 0);
+  --chart-5: oklch(0.84 0 0);
+}
+
 .dark {
   --background: oklch(0.13 0 0);
   --foreground: oklch(0.985 0 0);
@@ -72,6 +87,130 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.985 0 0);
+}
+
+.dark {
+  --chart-1: oklch(0.95 0 0);
+  --chart-2: oklch(0.8 0 0);
+  --chart-3: oklch(0.65 0 0);
+  --chart-4: oklch(0.5 0 0);
+  --chart-5: oklch(0.38 0 0);
+}
+
+/*
+ * Colour palettes (Settings → Colour palette). Graphite is the default above: no attribute on <html>; its block here
+ * only resets a nested preview (the Settings swatches set `data-palette` on their own element). A palette recolours only
+ * the accent: primary actions, the focus ring, the active navigation item and the charts. Surfaces stay neutral, and
+ * the semantic hues (destructive, warning, success) never change. test/palettes.test.ts checks every primary
+ * against its foreground at 4.5:1 or more.
+ */
+[data-palette="graphite"] {
+  --primary: oklch(0.145 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.145 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.95 0 0);
+  --chart-1: oklch(0.25 0 0);
+  --chart-2: oklch(0.4 0 0);
+  --chart-3: oklch(0.55 0 0);
+  --chart-4: oklch(0.7 0 0);
+  --chart-5: oklch(0.84 0 0);
+}
+.dark[data-palette="graphite"],
+.dark [data-palette="graphite"] {
+  --primary: oklch(0.985 0 0);
+  --primary-foreground: oklch(0.145 0 0);
+  --ring: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.985 0 0);
+  --sidebar-primary-foreground: oklch(0.145 0 0);
+  --sidebar-accent: oklch(0.24 0 0);
+  --chart-1: oklch(0.95 0 0);
+  --chart-2: oklch(0.8 0 0);
+  --chart-3: oklch(0.65 0 0);
+  --chart-4: oklch(0.5 0 0);
+  --chart-5: oklch(0.38 0 0);
+}
+[data-palette="ocean"] {
+  --primary: oklch(0.48 0.15 255);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.55 0.15 255);
+  --sidebar-primary: oklch(0.48 0.15 255);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.95 0.02 255);
+  --chart-1: oklch(0.4 0.14 255);
+  --chart-2: oklch(0.52 0.15 255);
+  --chart-3: oklch(0.64 0.12 250);
+  --chart-4: oklch(0.76 0.08 245);
+  --chart-5: oklch(0.87 0.04 240);
+}
+.dark[data-palette="ocean"],
+.dark [data-palette="ocean"] {
+  --primary: oklch(0.74 0.13 245);
+  --primary-foreground: oklch(0.16 0.03 255);
+  --ring: oklch(0.74 0.13 245);
+  --sidebar-primary: oklch(0.74 0.13 245);
+  --sidebar-primary-foreground: oklch(0.16 0.03 255);
+  --sidebar-accent: oklch(0.26 0.04 255);
+  --chart-1: oklch(0.88 0.06 240);
+  --chart-2: oklch(0.76 0.11 245);
+  --chart-3: oklch(0.64 0.14 250);
+  --chart-4: oklch(0.52 0.14 255);
+  --chart-5: oklch(0.4 0.1 255);
+}
+[data-palette="forest"] {
+  --primary: oklch(0.47 0.11 155);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.55 0.12 155);
+  --sidebar-primary: oklch(0.47 0.11 155);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.95 0.02 155);
+  --chart-1: oklch(0.38 0.09 160);
+  --chart-2: oklch(0.5 0.11 155);
+  --chart-3: oklch(0.62 0.11 150);
+  --chart-4: oklch(0.75 0.08 145);
+  --chart-5: oklch(0.87 0.04 140);
+}
+.dark[data-palette="forest"],
+.dark [data-palette="forest"] {
+  --primary: oklch(0.76 0.13 155);
+  --primary-foreground: oklch(0.17 0.03 160);
+  --ring: oklch(0.76 0.13 155);
+  --sidebar-primary: oklch(0.76 0.13 155);
+  --sidebar-primary-foreground: oklch(0.17 0.03 160);
+  --sidebar-accent: oklch(0.26 0.04 155);
+  --chart-1: oklch(0.88 0.07 150);
+  --chart-2: oklch(0.77 0.12 155);
+  --chart-3: oklch(0.65 0.12 155);
+  --chart-4: oklch(0.53 0.1 158);
+  --chart-5: oklch(0.41 0.07 160);
+}
+[data-palette="sunset"] {
+  --primary: oklch(0.53 0.16 40);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.6 0.16 45);
+  --sidebar-primary: oklch(0.53 0.16 40);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.96 0.02 50);
+  --chart-1: oklch(0.45 0.14 35);
+  --chart-2: oklch(0.56 0.16 40);
+  --chart-3: oklch(0.67 0.14 50);
+  --chart-4: oklch(0.78 0.1 60);
+  --chart-5: oklch(0.88 0.05 70);
+}
+.dark[data-palette="sunset"],
+.dark [data-palette="sunset"] {
+  --primary: oklch(0.78 0.13 55);
+  --primary-foreground: oklch(0.18 0.03 40);
+  --ring: oklch(0.78 0.13 55);
+  --sidebar-primary: oklch(0.78 0.13 55);
+  --sidebar-primary-foreground: oklch(0.18 0.03 40);
+  --sidebar-accent: oklch(0.27 0.04 45);
+  --chart-1: oklch(0.88 0.08 65);
+  --chart-2: oklch(0.78 0.13 55);
+  --chart-3: oklch(0.67 0.15 45);
+  --chart-4: oklch(0.56 0.14 40);
+  --chart-5: oklch(0.44 0.1 35);
 }
 
 @theme inline {
@@ -109,6 +248,11 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
 }
 
 /* Safe areas: the installed app draws edge to edge; anything pinned to an edge pads itself by the matching inset. */

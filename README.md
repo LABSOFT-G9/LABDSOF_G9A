@@ -150,6 +150,8 @@ Open <http://localhost>. The APIs are at `/api/issue`, `/api/dispatch` and `/api
 
 **Sign in** at <http://localhost/oidc/login> with a synthetic account and the `BMC_SYNTHETIC_USER_PASSWORD` from your `.env`. Sign out at <http://localhost/logout>.
 
+**Client against the stack.** With the stack up, `cd services/client && npm run dev:stack` runs the client against its real API, with one-click sign-in as a seeded persona. Details: [client README](services/client/README.md#sign-in-as-a-seeded-persona-over-the-local-stack).
+
 | Synthetic account | Who |
 |---|---|
 | `synthetic.resident.a1@bmc.example`, `synthetic.resident.a2@bmc.example` | Residents of Synthetic Building A |

@@ -51,6 +51,9 @@ COPY --from=sqlite /mnt/rootfs/var/lib/rpm/ /var/lib/rpm/
 # The realm, without users and without secrets (placeholders are filled from
 # the environment at import). Imported once: an existing realm is skipped.
 COPY --chown=1000:0 realm/bmc-realm.json /opt/keycloak/data/import/bmc-realm.json
+# BMC's login theme (sign-in, registration, password reset, errors), chosen by
+# the realm's loginTheme. A folder theme needs no `kc.sh build`.
+COPY --chown=1000:0 themes/ /opt/keycloak/themes/
 # Synthetic accounts, imported only when BMC_SEED_SYNTHETIC=true (entrypoint).
 COPY --chown=1000:0 realm/bmc-users-0.json /opt/keycloak/synthetic/bmc-users-0.json
 COPY --chown=1000:0 --chmod=0555 entrypoint.sh /opt/keycloak/bin/bmc-entrypoint.sh

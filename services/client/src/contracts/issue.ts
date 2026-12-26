@@ -257,6 +257,52 @@ export const IssuePageSchema = z.object({
 });
 export type IssuePage = z.infer<typeof IssuePageSchema>;
 
+/** One area of the building with its open issues, in `GET /buildings/{id}/kpis`. */
+export const AreaCountSchema = z.object({ areaId: z.string(), areaLabel: z.string(), open: z.number().int() });
+export type AreaCount = z.infer<typeof AreaCountSchema>;
+
+/** An open issue to look at first: urgent, or the longest waiting for triage. */
+export const AttentionItemSchema = z.object({
+  issueId: z.string(),
+  areaLabel: z.string(),
+  state: IssueStateSchema,
+  createdAt: z.iso.datetime({ offset: true }),
+  urgent: z.boolean(),
+});
+export type AttentionItem = z.infer<typeof AttentionItemSchema>;
+
+/**
+ * `GET /buildings/{id}/kpis` (US-25, #218): the building's figures, for its administrators only (`404` for anyone
+ * else). Counts cover every issue of the building; no text, reason or identity.
+ */
+export const BuildingKpisSchema = z.object({
+  buildingId: z.string(),
+  asOf: z.iso.datetime({ offset: true }),
+  total: z.number().int(),
+  open: z.number().int(),
+  awaitingTriage: z.number().int(),
+  /** Awaiting triage and undecided for more than 2 minutes. */
+  triageOverdue: z.number().int(),
+  /** Open with a critical signal, or a decided urgency of high or critical. */
+  urgent: z.number().int(),
+  underWay: z.number().int(),
+  resolved: z.number().int(),
+  cancelled: z.number().int(),
+  /** Median age of the open issues; `null` with none open. */
+  medianOpenAgeSeconds: z.number().int().nullable(),
+  /** Median time from the report to the first triage decision; `null` with none decided. */
+  medianTimeToTriageSeconds: z.number().int().nullable(),
+  /** Median time from the report to the latest resolution, over the resolved issues; `null` with none. */
+  medianTimeToCloseSeconds: z.number().int().nullable(),
+  /** Every state, zero included. */
+  byState: z.record(IssueStateSchema, z.number().int()),
+  /** Open issues by decided category, every category included; the undecided under `untriaged`. */
+  byCategory: z.record(z.enum([...IssueCategorySchema.options, "untriaged"]), z.number().int()),
+  openByArea: z.array(AreaCountSchema),
+  attention: z.array(AttentionItemSchema),
+});
+export type BuildingKpis = z.infer<typeof BuildingKpisSchema>;
+
 export const HistoryVisibilitySchema = z.enum(["public", "internal"]);
 export const HistoryActorSchema = z.enum(["resident", "administrator", "contractor", "system"]);
 export type HistoryActor = z.infer<typeof HistoryActorSchema>;

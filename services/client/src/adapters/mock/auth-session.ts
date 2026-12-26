@@ -46,7 +46,7 @@ export function mockAuthSession(identity: MockIdentityStore, runtime: MockRuntim
     async logout() {
       identity.set(null);
     },
-    list: () => PERSONAS.map(({ id, label, description }) => ({ id, label, description })),
+    list: () => PERSONAS.map(({ id, session, label, description }) => ({ id, sub: session.sub, label, description })),
     async signInAs(personaId) {
       if (!PERSONAS.some((p) => p.id === personaId)) throw new Error(`Unknown persona: ${personaId}`);
       identity.set(personaId);
