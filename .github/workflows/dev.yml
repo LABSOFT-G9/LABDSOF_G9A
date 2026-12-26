@@ -5,9 +5,10 @@ name: Dev
 #   per service: build and test, then build, push, scan, attest and sign
 #   dast:        on this runner, no AWS: verify the signatures, start the whole
 #                stack from the pushed dev-<commit> images (compose.yaml +
-#                compose.local.yaml, throwaway secrets, local MySQL), run the
-#                sign-in end to end and the ZAP baseline against it, then
-#                discard it. There are no dev hosts: the AWS account's vCPU
+#                compose.local.yaml, throwaway secrets, local MySQL), fail if any
+#                service is not up (scripts/check-stack.sh), run the sign-in
+#                end to end and the ZAP baseline against it, then discard it.
+#                There are no dev hosts: the AWS account's vCPU
 #                quota fits one environment, and that is prod (labdsof-infra
 #                README "Environments"). prod.yml requires this job to pass.
 # hadolint, buf and the unscanned image build already ran on the PR.
@@ -254,14 +255,19 @@ jobs:
             -e "s|^(BMC_SYNTHETIC_USER_PASSWORD)=.*|\1=$(secret 12)|" \
             .env.example >.env
           # No value is printed; fail if a placeholder survived.
-          ! grep -q 'change-me' .env
+          if grep -q 'change-me' .env; then echo "::error::.env still has a placeholder"; exit 1; fi
           grep -q "^BMC_TAG=${TAG}$" .env
 
       # Pull, never build: what is tested is what prod.yml will release.
       - name: Start the stack from the pushed images
         run: |
           $COMPOSE pull --quiet
-          $COMPOSE up --no-build --detach --wait --wait-timeout 600 || $COMPOSE ps --all
+          $COMPOSE up --no-build --detach
+
+      # Every service, not only the ones the sign-in below uses.
+      - name: Every service started and stays up
+        run: |
+          scripts/check-stack.sh
           curl --fail --silent --show-error --retry 20 --retry-delay 6 --retry-all-errors --max-time 20 http://localhost/ >/dev/null
 
       - name: Sign in through the edge
