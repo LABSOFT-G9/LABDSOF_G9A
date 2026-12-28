@@ -1,0 +1,59 @@
+# US-15-02 triage evaluation
+
+Status as of 2026-12-28. Development run recorded. Final evaluation pending the approved private split, the recorded label review and targets, and observations from a human administrator. [US-15-02](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/111)
+
+## Development run results
+
+Run locally on Windows 11 with Python 3.12.10, `rules-v1` at Git blob `aa1d55f36e59e99ef15b1189f2bc5c7b86eab9fc`, and `v1/development.jsonl` with SHA-256 `1f61e0d436a3a8111b823867a8243f7d73fe8965f5ecc82023153bb1373f310e` in the checkout used for the run. The provider was disabled.
+
+| Measure | Observed on the 60 development cases |
+| --- | ---: |
+| Category accuracy and macro F1 | 32/60 (53.3%) and 0.678 |
+| Urgency accuracy and macro F1 | 20/60 (33.3%) and 0.216 |
+| Cases with no rules suggestion | 28/60 |
+| Missed critical urgencies and critical urgency false positives | 6/7 and 0/53 |
+| Local rules latency (p50 / p95) | 0.043 / 0.062 ms |
+| Provider calls and cost | 0 calls · EUR 0 |
+
+For `DEV-STR-05`, the rules match the structural category and propose normal urgency where the reference is critical. `DEV-CLN-05` receives no suggestion and remains in the denominator for both labels. The six misses above refer to the urgency proposal in the Python rules. The independent Java critical check awaits measurement in the full workflow. The short processing times cover rules execution only. The development result supports retaining manual review when examining whether Gemini improves classification in the formal run.
+
+## Reproduce the development run
+
+From `services/ai-triage`, install `requirements-dev.txt` in a virtual environment and run:
+
+```shell
+python -m evaluation.run --output development-run.json
+python -m pytest -q
+```
+
+The evaluator uses the production rules, provider adapter and output validator. The default run uses only local rules. It writes outcomes, matrices, per-class scores, critical misses and anonymised error examples indexed by synthetic case ID. Reports omit original text, model responses, human explanations and credentials. Use a new output path on each run and store formal artifacts in the team's private evaluation location.
+
+## Record the final run
+
+Follow the [evaluation protocol](README.md#final-run-protocol-for-us-15-02). Freeze the code, rules, model and prompt. Record the team's approval of the targets, review of the critical labels and the verified Free-tier model, quota and pricing date before submitting the private cases. Review for closely reworded public examples as part of the freeze. The evaluator checks IDs and normalised exact text for overlap.
+
+Record an external protocol JSON file with `dataset_version`, `dataset_sha256`, `dataset_author`, `code_commit`, `critical_label_reviewers` (at least two distinct names), `label_review_ref`, `approval_ref`, `pricing_date`, `environment`, `model`, and `targets`. The `targets` object contains numeric `accuracy`, `macro_f1`, `validated_response_rate`, `critical_misses` and `provider_p95_ms`. The cost cap is 0 EUR. Use the existing JSONL dataset shape and record the agreement and split provenance in the referenced evidence. An approved and unchanged checkout supplies the pinned `code_commit`.
+
+Collect the full workflow on the **same 60 cases** using the deployed or local stack with synthetic accounts. The operator provides the resident with the input text and area, and the administrator with the report and any visible suggestion. Keep reference labels out of both views. Submit the report in the UI or with `POST /reports`. As the administrator, record the initial applied suggestion, origin and `criticalCheck` from the occurrence detail view or `GET /issues/{id}`. Have the administrator confirm or correct the triage, or classify it manually, and capture the resulting `triage` decision. Correlate provider attempt logs with each occurrence through the `X-Correlation-Id` header on the submission response. Capture submission-to-suggestion and submission-to-decision elapsed wall times separately, including queue and manual wait. Keep a row for failed or unclassified cases. For an absent suggestion or decision record the elapsed observation window and a null classification. [Issue API](../../issue/README.md#api)
+
+The private workflow file is JSONL, one row per case. The following illustrates the shape using invented values:
+
+```json
+{"id":"PRIVATE-01","suggestion":{"category":"electrical","urgency":"normal","needsReview":true},"suggestion_origin":"fallback","suggestion_ms":10040,"decision":{"category":"electrical","urgency":"high"},"decision_ms":27100,"critical_alert":false,"provider_deliveries":[[{"latency_ms":10000,"result":"timeout","input_tokens":null,"output_tokens":null,"cost_eur":null},{"latency_ms":31,"result":"invalid_output","input_tokens":120,"output_tokens":11,"cost_eur":"0"}]]}
+```
+
+Keep attempts in order, grouped per delivery, and leave unknown measurements null. The worker logs contain provider attempt time, result, input/output token counts and the provider adapter's declared cost. Record the actual runtime model, environment and provider configuration for the workflow in the evidence. Save the verified Free-tier pricing evidence alongside the run. The adapter reports configured Free-tier cost and the evaluator preserves missing cost data.
+
+Run the comparison from `services/ai-triage` using the pinned checkout and model. Configure the Gemini key through the local environment or an authorised secret store. The evaluator uses `BMC_GEMINI_MODEL`, `BMC_GEMINI_API_KEY` and `BMC_GEMINI_FREE_TIER_VERIFIED`.
+
+```shell
+python -m evaluation.run --gemini --dataset private.jsonl --protocol approved.json --workflow workflow.jsonl --output final-run.json
+```
+
+The report keeps model-only validation failures and abstentions in the denominator. The full workflow records initial and final results separately, including confirmations, corrections and manual decisions. Critical-urgency misses and the independent Issue alert have separate scores. Percentiles use nearest rank. Per-class metrics with undefined denominators are null. Unknown cost remains visible even if known cost is zero. Model-only timing measures the local provider path. Workflow timing includes the recorded wait.
+
+### Controlled checks and final recommendation
+
+Record observed pass/fail, environment and sanitised evidence references for disabled or unavailable AI, invalid provider output, preservation of a critical alert and a newer manual decision, and the agreed synthetic prompt-injection and building-isolation cases. Use the existing provider fixture tests to reproduce errors safely and record separately any end-to-end checks performed on the stack. For a missed case or an incorrect classification, record the case ID, expected/observed labels and observed consequence. Compare the final report with the targets, include any run failures or limitations and record whether to keep or revise the AI. Have Afonso review the run with the pinned inputs and original observations. Link the reviewed report from the AI assessment and EN-04.
+
+The public v1 held-out cases informed revisions to the rules, so the development evidence describes local behaviour on familiar synthetic cases. The final recommendation is pending independent evidence. [Overlap audit](v1/rules-overlap-audit.md)

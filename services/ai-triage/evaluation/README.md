@@ -2,6 +2,8 @@
 
 **Dataset version** `v1` · 2026-11-25 · prepared for team review under [#98](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/98).
 
+See the [US-15-02 report and run instructions](report.md) for the development results and the final-run evidence format.
+
 ## Data and provenance
 
 The 120 reports were written in European Portuguese by OpenAI Codex (GPT-6.2 Sol), at Sandro Dias's request, from the product vocabulary and synthetic journey examples in the [US-02 specification](../../../documents/backlog/tasks/US-02-triage-manually-and-track-states.md) and the [AI assessment](../../../documents/06-responsible-ai-assessment.md). No real reports, participant data or outputs from a triage model were used. The labels are proposed reference annotations for a teaching exercise. They do not establish real-world prevalence or emergency response accuracy.
