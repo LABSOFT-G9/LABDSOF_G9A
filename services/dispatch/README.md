@@ -27,7 +27,7 @@ Implemented so far:
 
 Messaging (EN-02-02, [#78](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/78)): the shared starter publishes the outbox to RabbitMQ and reads `dispatch.inbox` (see [Projections and events](#projections-and-events)).
 
-Not yet: costs (US-11). The Google Calendar adapter (US-13) is built and tested against a local stand-in only; it has not been run against Google.
+Not yet: costs (US-11). The Google Calendar adapter (US-13) passed its live tests against a Google test calendar on 2026-12-28, but no deployed environment uses it: enabling it is [deferred](../../documents/backlog/tasks/US-13-integrate-a-real-calendar.md#deferral-record-2026-12-28).
 
 ## Architecture
 
@@ -169,7 +169,7 @@ Every answer from Google becomes one of the outcomes above:
 - An ID that already exists (`409`) or a `5xx` is looked up before any re-send.
 - Rate limits, revoked keys and a calendar that is no longer shared are retried, then need manual action.
 - A `404` counts as a missing event only after a list filtered on `bmcBookingId` shows the calendar still answers.
-- The adapter never reports a slot conflict. Google's documentation describes no refusal of an overlapping event; this is still to check on the test calendar. So the slot conflict (`409`) comes from the simulator only.
+- The adapter never reports a slot conflict. Google accepted two events for the same window on the test calendar. So the slot conflict (`409`) comes from the simulator only.
 
 **Operating it:**
 - To stop using Google: set `CALENDAR_PROVIDER=simulator`, restart, then delete the key and remove the calendar's share.

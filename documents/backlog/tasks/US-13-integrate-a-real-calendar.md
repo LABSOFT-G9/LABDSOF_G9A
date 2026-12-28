@@ -38,9 +38,45 @@ The main risks are credential exposure, limited provider permissions and duplica
 
 References: RF-08, P6, J2–J3 and NFR-01/02/04/06/09/11. Assignment: 6.5–6.8.
 
+## Deferral record (2026-12-28)
+
+**Status:** Proposed by Afonso (owner of US-13), AI-assisted; pending review by Ricardo (Tech Lead) and Martim (deployment).
+
+**Decision.** Defer enabling Google Calendar in the deployed environments. The simulator stays the calendar of dev, of the demonstrations and of the release. The Google adapter stays in Dispatch, switched off (`CALENDAR_PROVIDER=simulator` is the default). **No deployed environment synchronises with a real calendar, and none may be presented as doing so.**
+
+**What is not deferred.** The adapter is built and was tested against a real Google test calendar on 2026-12-28 ([results](../../adr/US-13-google-calendar-mapping.md#8-verification-against-the-test-calendar)). Access to Google is therefore not the reason for the deferral.
+
+**Reasons:**
+- **Deployment is not prepared.** `compose.yaml` neither defines the `egress` network that [ADR-004](../../adr/ADR-004-deployment-contract.md) requires for Dispatch, nor mounts the key as a secret file, nor passes the `CALENDAR_*` settings.
+- **Little time is left.** Sprint C ends on 2027-01-03, and on 2026-12-28 the pull requests with the mapping, the adapter and the provider column (#228, #229, #230) still had no review.
+- **Low cost of waiting.** This is a Could story. The core cycle does not need it ([EP-03](../epics/EP-03-intervention-and-closure.md)), and the failure demonstrations need the simulator, because Google's failures cannot be forced.
+
+**Acceptance criteria on 2026-12-28** (the code is in review, not merged):
+
+| # | Criterion, in short | State |
+|---|---|---|
+| 1 | Reason, provider, test calendar and mapping recorded | Written; review pending |
+| 2 | Credentials outside Git and logs; permissions, renewal, removal documented | Documented. The test access still exists and has to be removed |
+| 3 | Booking only when approved and accepted; reference and window checked; minimal context | Built and tested; the event contents were also accepted by Google |
+| 4 | US-08's failure behaviour preserved | Tested with the local stand-in. Removed access and a revoked key were not tried against Google; rate limits and outages cannot be forced there |
+| 5 | Reconcile before re-sending; stable ID | Tested, also against Google |
+| 6 | Repeats, timeout after creation, late confirmation, manual action, cancellation | Tested with the local stand-in; repeats, a lost answer and cancellation also against Google |
+| 7 | No other calendar, no unrelated events | The calendar comes from configuration only, and lookups are by the booking's own ID |
+| 8 | Simulator kept; safe switching; deferral recorded | Simulator is the default; switching never recreates a booking (tested); this record |
+
+**To enable it later:**
+1. Merge #228, #229 and #230, in that order.
+2. Add the `egress` network and the secret file to the deployment, and set the three `CALENDAR_*` values on the host.
+3. Create a calendar and a key for that environment. Do not reuse the test ones.
+4. Set `CALENDAR_PROVIDER=google`, restart Dispatch, and check one booking and its cancellation from end to end. Earlier bookings stay with the simulator ([Dispatch README](../../../services/dispatch/README.md)).
+
+**Still to do now:** remove the test access. First remove the calendar's share and then delete the key, running the two open checks (11 and 12) as each happens.
+
+**Revisit:** when the deployment work above has an owner and capacity, or at the end of Sprint C.
+
 ## Ready / Done
 
-The provider-neutral [CalendarPort proposal](../../adr/ADR-006-calendar-simulator.md) exists; review Google-specific request/outcome mappings, authentication and failure examples before Ready; they are proposed in the [US-13 mapping](../../adr/US-13-google-calendar-mapping.md) (2026-12-20). Before live integration testing, supply an enabled Calendar API, service-account credentials and shared test calendar ID outside Git. Fake-adapter preparation can proceed separately; selection remains subject to S3 capacity.
+The provider-neutral [CalendarPort proposal](../../adr/ADR-006-calendar-simulator.md) exists; review Google-specific request/outcome mappings, authentication and failure examples before Ready; they are proposed in the [US-13 mapping](../../adr/US-13-google-calendar-mapping.md) (2026-12-20). The Calendar API, service-account credentials and shared test calendar for the live tests were supplied outside Git on 2026-12-28. Enabling the provider is deferred (record above).
 
 - [ ] Ready: estimate recorded, blocking decisions resolved and [DoR](../../governance/definition-of-ready.md) reviewed by the team.
 - [ ] Done: acceptance criteria met, changes reviewed, PR and contract/provider checks.
