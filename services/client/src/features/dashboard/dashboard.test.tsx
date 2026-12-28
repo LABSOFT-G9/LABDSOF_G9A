@@ -1,6 +1,10 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import type { DispatchApi } from "@/ports/dispatch-api";
+import { ApiError } from "@/shared/lib/errors";
+import { assignment } from "@/test/dispatch-fixtures";
+import { stubDispatchApi, stubNotificationApi } from "@/test/fakes";
 import { renderApp } from "@/test/render-app";
 
 const signIn = (persona: string) => localStorage.setItem("bmc-mock-persona", persona);
@@ -54,5 +58,50 @@ describe("dashboard", () => {
     expect(await screen.findByRole("heading", { name: "Latest requests" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "All requests" })).toHaveAttribute("href", "/requests");
     expect(screen.queryByText("You are not a member of any building yet.")).not.toBeInTheDocument();
+  });
+
+  /** What the HTTP adapter makes of `/me` for someone with no building: it cannot say who is a contractor (#80). */
+  describe("for someone with no building, over HTTP", () => {
+    const NO_BUILDING = "You are not a member of any building yet.";
+    const session = {
+      sub: "synthetic-user",
+      name: "Synthetic Person",
+      email: null,
+      memberships: [],
+      platformRoles: [],
+      contractor: null,
+    };
+    const renderWith = (listAssignments: DispatchApi["listAssignments"]) =>
+      renderApp("/dashboard", {
+        services: {
+          auth: { me: async () => session, login: async () => undefined, logout: async () => undefined },
+          dispatch: stubDispatchApi({ listAssignments }),
+          notifications: stubNotificationApi({ unreadCount: async () => ({ unread: 0 }) }),
+        },
+      });
+
+    it("says they have no building when they have no requests either", async () => {
+      renderWith(async () => ({ items: [] }));
+
+      expect(await screen.findByText(NO_BUILDING)).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Your requests" })).not.toBeInTheDocument();
+      expect(screen.queryByText("The requests sent to you.")).not.toBeInTheDocument();
+    });
+
+    it("shows their requests when they have some", async () => {
+      renderWith(async () => ({ items: [assignment()] }));
+
+      expect(await screen.findByRole("heading", { name: "Your requests" })).toBeInTheDocument();
+      expect(screen.getByText("The requests sent to you.")).toBeInTheDocument();
+      expect(screen.queryByText(NO_BUILDING)).not.toBeInTheDocument();
+    });
+
+    it("offers to try again, and claims nothing, when the requests cannot be read", async () => {
+      renderWith(() => Promise.reject(new ApiError(403, "FORBIDDEN", "Not allowed"))); // a 4xx is not retried
+
+      expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+      expect(screen.queryByText(NO_BUILDING)).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Your requests" })).not.toBeInTheDocument();
+    });
   });
 });

@@ -43,14 +43,21 @@ import { Skeleton } from "@/shared/ui/skeleton";
 const D = t.dashboard;
 const CATEGORIES: readonly IssueCategory[] = ["plumbing", "electrical", "lift", "cleaning", "structural", "other"];
 
-/** Contractors have no building; over HTTP `/me` does not say who is one (#80), so no membership counts too. */
-const mayHaveRequests = (session: Session) => session.contractor !== null || session.memberships.length === 0;
+/**
+ * No building and no contractor link: over HTTP `/me` never says who is a contractor (#80), so this is either one or
+ * someone who has just registered. Only their requests in Dispatch can tell.
+ */
+const mayBeContractor = (session: Session) => session.contractor === null && session.memberships.length === 0;
 
 export function DashboardPage() {
   const session = useSession();
+  const { dispatch } = useServices();
   const firstName = session.name.split(" ")[0] ?? session.name;
   const administers = session.memberships.some((m) => m.role === "administrator");
-  const contractor = mayHaveRequests(session) && !session.platformRoles.includes("platform_staff");
+  const staff = session.platformRoles.includes("platform_staff");
+  const unsure = !staff && mayBeContractor(session);
+  const requests = useQuery({ ...assignmentsQuery(dispatch), enabled: unsure });
+  const contractor = !staff && (session.contractor !== null || (unsure && (requests.data?.items.length ?? 0) > 0));
   const subtitle = administers
     ? D.subtitleAdmin
     : session.memberships.length > 0
@@ -63,9 +70,9 @@ export function DashboardPage() {
     <>
       <PageHeader title={D.greeting(firstName)} subtitle={subtitle} />
 
-      {session.platformRoles.includes("platform_staff") || session.contractor ? (
+      {staff || session.contractor ? (
         <div className="mb-6 flex flex-wrap gap-2">
-          {session.platformRoles.includes("platform_staff") ? (
+          {staff ? (
             <Badge variant="secondary">
               <ShieldCheck aria-hidden />
               {D.platformStaff}
@@ -82,7 +89,14 @@ export function DashboardPage() {
 
       {session.memberships.length > 0 ? (
         <BuildingsOverview memberships={session.memberships} />
-      ) : contractor ? null : (
+      ) : contractor ? null : unsure && requests.isPending ? (
+        <div role="status">
+          <span className="sr-only">{t.common.loading}</span>
+          <Skeleton className="h-24 w-full" />
+        </div>
+      ) : unsure && requests.isError ? (
+        <ErrorState error={requests.error} onRetry={() => void requests.refetch()} />
+      ) : (
         <Empty className="border">
           <EmptyHeader>
             <EmptyMedia variant="icon">

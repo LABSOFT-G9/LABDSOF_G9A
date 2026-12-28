@@ -274,7 +274,10 @@ keyboard pass each UI story records in its PR.
   and open issues per floor (the service counts per area; the client groups areas into floors). Choosing a floor
   lists its open issues from up to five pages of `GET /issues`, and says so when that was not all of them.
   Residents get their building with their floor and their latest issues, worked out from the issues they can see
-  (`computeKpis()` in `kpis.ts`); contractors their requests.
+  (`computeKpis()` in `kpis.ts`); contractors their requests. Over HTTP `/me` does not say who is a contractor (#80),
+  so someone with no building gets the contractor's view only if Dispatch has requests for them, and otherwise the
+  "not a member of any building" message. The resident's own floor is marked with the mock adapters only: `/me`
+  carries no unit.
 
 ## Known limits
 
