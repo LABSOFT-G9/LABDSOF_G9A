@@ -56,9 +56,9 @@ References: RF-08, P6, J2–J3 and NFR-01/02/04/06/09/11. Assignment: 6.5–6.8.
 | # | Criterion, in short | State |
 |---|---|---|
 | 1 | Reason, provider, test calendar and mapping recorded | Written; review pending |
-| 2 | Credentials outside Git and logs; permissions, renewal, removal documented | Documented. The test access still exists and has to be removed |
+| 2 | Credentials outside Git and logs; permissions, renewal, removal documented | Documented. The calendar's share was removed on 2026-12-28; the test key still has to be deleted |
 | 3 | Booking only when approved and accepted; reference and window checked; minimal context | Built and tested; the event contents were also accepted by Google |
-| 4 | US-08's failure behaviour preserved | Tested with the local stand-in. Removed access and a revoked key were not tried against Google; rate limits and outages cannot be forced there |
+| 4 | US-08's failure behaviour preserved | Tested with the local stand-in. Removed access also tested against Google. A revoked key was not tried there yet; rate limits and outages cannot be forced there |
 | 5 | Reconcile before re-sending; stable ID | Tested, also against Google |
 | 6 | Repeats, timeout after creation, late confirmation, manual action, cancellation | Tested with the local stand-in; repeats, a lost answer and cancellation also against Google |
 | 7 | No other calendar, no unrelated events | The calendar comes from configuration only, and lookups are by the booking's own ID |
@@ -70,7 +70,7 @@ References: RF-08, P6, J2–J3 and NFR-01/02/04/06/09/11. Assignment: 6.5–6.8.
 3. Create a calendar and a key for that environment. Do not reuse the test ones.
 4. Set `CALENDAR_PROVIDER=google`, restart Dispatch, and check one booking and its cancellation from end to end. Earlier bookings stay with the simulator ([Dispatch README](../../../services/dispatch/README.md)).
 
-**Still to do now:** remove the test access. First remove the calendar's share and then delete the key, running the two open checks (11 and 12) as each happens.
+**Still to do now:** delete the test key, and run the last open check (12) once it is deleted. The calendar's share was removed on 2026-12-28, and check 11 passed.
 
 **Revisit:** when the deployment work above has an owner and capacity, or at the end of Sprint C.
 

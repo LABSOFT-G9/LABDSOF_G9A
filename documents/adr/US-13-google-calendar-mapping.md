@@ -118,7 +118,7 @@ Every answer becomes a `CalendarReply`, so `BookingWorker` and `Booking.afterRep
 - A `200` proves the calendar is reachable. If the list is empty, the reply is `Absent`; if it holds our event, the event is read from the list.
 - Any other answer gives `Unavailable`.
 
-The list only returns events tagged with this booking's ID, so the adapter never reads unrelated events (US-13, criterion 7). Observed: the list answers `200` with an empty list when the calendar is reachable, and `404` `notFound` for a calendar that does not exist. The answer after the share is removed is still **to verify**.
+The list only returns events tagged with this booking's ID, so the adapter never reads unrelated events (US-13, criterion 7). Observed: the list answers `200` with an empty list when the calendar is reachable, and `404` `notFound` for a calendar that does not exist. It answers the same `404` once the share is removed (observed).
 
 ### 5.3 `cancel`
 
@@ -170,10 +170,10 @@ Run on 2026-12-28 by Afonso, AI-assisted, with the scope `calendar.events`: `Goo
 | 8 | A calendar that does not exist | `404` `notFound`, also for the list. The adapter reads that as no access |
 | 9 | The scope `calendar.events` | Enough for every request above |
 | 10 | The narrower scope `calendar.app.created` | Not enough for this calendar, which the service account did not create: `404` `notFound`. A calendar created by the service account itself was not tried |
-| 11 | With the share removed: the access check fails, and no booking becomes a `discrepancy` | **Not run against Google.** Shown with the local stub only |
+| 11 | With the share removed: the access check fails, and no booking looks missing | `404` `notFound` for the insert, get, delete and list. The adapter answered `Unavailable` to a create, a lookup and a cancellation (`GoogleCalendarRemovedAccessIT`), so no booking becomes a `discrepancy` |
 | 12 | A revoked key | **Not run against Google.** Shown with the local stub only |
 
-Checks 11 and 12 end the test access, so they are left for its removal (section 3).
+Checks 11 and 12 end the test access, so they belong to its removal (section 3). The share was removed on 2026-12-28; the key still has to be deleted.
 
 These cannot be forced on Google either, and are shown with the local stub and the simulator only: rate limits (`403`, `429`), `5xx`, and a late answer.
 

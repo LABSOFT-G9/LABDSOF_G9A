@@ -198,7 +198,7 @@ The integration tests use Testcontainers and locally signed tokens, as Issue's d
 - booking over HTTP against a calendar stub with the simulator's contract (`BookingIT`): confirmation, a timeout after creation, a conflict and a manual confirmation, exhausted retries and another request, a pending cancellation, a lost booking found on demand, a contractor without a calendar reference;
 - migration V8 on a database that already holds bookings (`CalendarProviderMigrationIT`);
 - the calendar adapter against the real simulator (`SimulatorCalendarAdapterIT`), only when `CALENDAR_SIMULATOR_URL` is set (see the class for the command);
-- the Google Calendar adapter against a real test calendar (`GoogleCalendarAdapterIT`), only when `CALENDAR_GOOGLE_CALENDAR_ID` and `CALENDAR_GOOGLE_CREDENTIALS_FILE` are set; never in CI;
+- the Google Calendar adapter against a real test calendar (`GoogleCalendarAdapterIT`), only when `CALENDAR_GOOGLE_CALENDAR_ID` and `CALENDAR_GOOGLE_CREDENTIALS_FILE` are set; never in CI. `GoogleCalendarRemovedAccessIT` checks what happens once that access is removed, and also needs `CALENDAR_GOOGLE_ACCESS_REMOVED=true`;
 - start, completion, rework and Issue's closure events over HTTP (`ExecutionIT`);
 - the database down (`StorageFailureIT`) and private text kept out of DEBUG logs (`LogPrivacyIT`);
 - a restart;
