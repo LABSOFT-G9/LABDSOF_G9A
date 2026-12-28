@@ -15,9 +15,14 @@ RUN mvn --batch-mode --no-transfer-progress -f services/dispatch/pom.xml depende
 COPY services/dispatch/src services/dispatch/src
 RUN mvn --batch-mode --no-transfer-progress -f services/dispatch/pom.xml package -DskipTests
 
-# Runtime stage (eclipse-temurin:25-jre, digest read 2026-11-15)
-FROM eclipse-temurin:25-jre@sha256:a640968ae55027b322cedd5f8228b01a84baff0b9e9360e47601c6a111ba1699
+# Runtime stage (eclipse-temurin:25-jre, digest read 2026-12-26)
+FROM eclipse-temurin:25-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a
 WORKDIR /app
+# Apply Ubuntu security updates; remove Pebble, Ubuntu's service manager, which
+# nothing here uses and whose Go library has HIGH CVEs (CVE-2026-97044 and others).
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* /usr/bin/pebble
 RUN useradd --system --no-create-home --uid 10001 app
 COPY --from=build /app/services/dispatch/target/dispatch.jar ./dispatch.jar
 USER 10001
