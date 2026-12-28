@@ -91,7 +91,7 @@ Every answer becomes a `CalendarReply`, so `BookingWorker` and `Booking.afterRep
 | `200` that fails any of those checks | `Unknown` | Reconcile before any re-send, as with an invalid `2xx` from the simulator |
 | `409` `duplicate`, "The requested identifier already exists." | `Unknown` | Sourced (E92). With our ID, an existing event is almost certainly our own earlier create, for example one that timed out. So it is looked up (`find`), never treated as a slot conflict. A cancelled event keeps its ID taken. The lookup then finds it `cancelled`, and the booking fails with `cancelled_at_provider`, as with the simulator. The administrator can ask again, with a new booking ID |
 | `400` (for example "The specified time range is empty.") | `Defect` | Sourced (E92): a permanent error, "do not retry". Dispatch sent something invalid. Logged as an error, never retried (`failed`, `contract_defect`) |
-| `401` Invalid Credentials | `Unavailable` | Sourced (E92): the access token expired or is invalid. The credential library gets a new token. If the key was revoked, the booking stays `requested`, is retried with the US-08 backoff, then `failed` (`retries_exhausted`, needs manual action), and an error is logged for operators. That is the "expired/revoked access" case of US-13 |
+| `401` Invalid Credentials | `Unavailable` | Sourced (E92): the access token expired or is invalid. The credential library gets a new token. If the key was revoked, the booking stays `requested`, is retried with the US-08 backoff, then `failed` (`retries_exhausted`, needs manual action), and an error is logged for operators. That is the "expired/revoked access" case of US-13. Observed: with the key deleted, the failure comes earlier, when asking for a token, with the same outcome |
 | `403` `rateLimitExceeded`, `userRateLimitExceeded`, `quotaExceeded`; `429` | `Unavailable` | Sourced (E92): back off and retry. Retrying the create is safe: if the first request did create the event, the next create answers `409`, which leads to a lookup. Detecting that ID collision is best effort (E87) |
 | Other `403` (no permission to write to the calendar) | `Unavailable` + error log | Nothing created. A configuration problem for operators. Handled like revoked access |
 | `404` (the calendar does not exist or is not shared) | `Unavailable` + error log | Sourced (E92): `404` covers "a calendar the user cannot access". Configuration, as above |
@@ -171,9 +171,9 @@ Run on 2026-12-28 by Afonso, AI-assisted, with the scope `calendar.events`: `Goo
 | 9 | The scope `calendar.events` | Enough for every request above |
 | 10 | The narrower scope `calendar.app.created` | Not enough for this calendar, which the service account did not create: `404` `notFound`. A calendar created by the service account itself was not tried |
 | 11 | With the share removed: the access check fails, and no booking looks missing | `404` `notFound` for the insert, get, delete and list. The adapter answered `Unavailable` to a create, a lookup and a cancellation (`GoogleCalendarRemovedAccessIT`), so no booking becomes a `discrepancy` |
-| 12 | A revoked key | **Not run against Google.** Shown with the local stub only |
+| 12 | With the key deleted | No `401`: Google's token endpoint refuses a new access token (`400` `invalid_grant`), so no calendar request is sent. The adapter answered `Unavailable` to a create, a lookup and a cancellation (`GoogleCalendarRemovedAccessIT`). An access token issued before the deletion was not tried |
 
-Checks 11 and 12 end the test access, so they belong to its removal (section 3). The share was removed on 2026-12-28; the key still has to be deleted.
+Checks 11 and 12 were run while removing the test access (section 3): the share was removed and the key deleted on 2026-12-28.
 
 These cannot be forced on Google either, and are shown with the local stub and the simulator only: rate limits (`403`, `429`), `5xx`, and a late answer.
 
