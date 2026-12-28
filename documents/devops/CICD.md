@@ -15,9 +15,9 @@ Added by US-18 (PR #116; `Refs #71`, `Refs #69`). The files exist in the reposit
 | The service list (name, folder, language; `context` when the image builds from elsewhere, `also` for folders it builds or tests with) | `.github/services.json` | The only list. Adding a service = a folder with a `Dockerfile` plus one line here. Issue, Dispatch and Notification build from the repository root (`context: "."`) for the messaging starter in `platform/`, with `<dir>/Dockerfile.dockerignore` limiting what is sent |
 | Build and test per language (Maven, pytest, npm/Vitest) | `.github/actions/build-test/action.yml` | Shared by `pr.yml` and `dev.yml` |
 | Pull request: gitleaks, CodeQL, `buf`, then per service build and test, hadolint, image build (not scanned, not pushed), `ci-required` | `.github/workflows/pr.yml` | Written; `buf` does nothing until `contracts/proto` exists |
-| Merge to `main`: gitleaks, CodeQL, per service build and test, then amd64 build, push `dev-<sha>`, Trivy, attestation, cosign; deploy to dev; ZAP baseline | `.github/workflows/dev.yml` | Written, never run. The deploy only verifies signatures until `DEPLOY_ENABLED` is `true` on the `dev` environment; DAST runs only after a real deploy |
+| Merge to `main`: gitleaks, CodeQL, per service build and test, then amd64 build, push `dev-<sha>`, Trivy, attestation, cosign; then, on the runner, verify the signatures, start the whole stack from the pushed images with throwaway secrets, fail if any service does not start or stay up (`scripts/check-stack.sh`), run the sign-in end to end and the ZAP baseline, and discard it | `.github/workflows/dev.yml` | No dev hosts (US-17-02): the AWS account's 8 vCPU quota fits one environment, and that is prod. The stack in CI is the dev check |
 | Deploy one environment (validate tag, retag on release, verify signatures, deploy, smoke check); also started by hand to redeploy or roll back | `.github/workflows/deploy.yml` | Written, never run. The deploy step is a placeholder that fails on purpose until a host exists (US-17) |
-| Release by tag `v*`: verify, approval, retag without rebuilding, deploy, GitHub Release | `.github/workflows/prod.yml` | Written, never run. Refuses to run unless the `dev.yml` run for the commit passed with its DAST job, so dev deploy must work before the first release |
+| Release by tag `v*`: verify, approval, retag without rebuilding, deploy, GitHub Release | `.github/workflows/prod.yml` | Written, never run. Refuses to run unless the `dev.yml` run for the commit passed with its DAST job (the stack in CI) |
 | Dependabot, CODEOWNERS, pre-commit gitleaks, gitleaks allowlist | `.github/dependabot.yml`, `.github/CODEOWNERS`, `.pre-commit-config.yaml`, `.gitleaksignore` | Written |
 | Settings (rulesets, environments, variables, Actions defaults) | [pipeline-settings-checklist.md](pipeline-settings-checklist.md) | Desired settings, with an applied column; admins only |
 | Golden images, GHCR cleanup | none | Not implemented (Phase 3) |
@@ -33,7 +33,7 @@ Where the implementation differs from this document:
 - Trivy fails the build only on CRITICAL or HIGH findings that have a fix (`ignore-unfixed`). Runtime images apply OS security updates at build time (`apt-get upgrade`, `apk upgrade`), and the Python image removes pip after installing dependencies.
 - gitleaks runs from its container image, not `gitleaks-action`, which needs a licence for organisation-owned repositories.
 - Signing identity: the signing job is in `dev.yml`, so `deploy.yml` verifies `.../.github/workflows/dev.yml@refs/heads/main` (expected from how GitHub OIDC works; to be confirmed on the first signed image). Renaming `dev.yml` or moving the job, for example to the future infra repository, changes the identity.
-- One switch per environment: the variable `DEPLOY_ENABLED` on the `dev` and `production` environments, and the URL in `APP_URL` on each.
+- One switch: the variable `DEPLOY_ENABLED` on the `production` environment, and the URL in `APP_URL`. The `dev` environment is no longer deployed to.
 - ADR-004 still describes `feature/* → dev → main` (from PR #40); this document and the workflows use `main` only. The ADR is not edited here.
 
 ## Rollout phases
@@ -96,7 +96,7 @@ With one branch, the commit that runs on dev is the commit you tag, and a bad re
 | Trigger | Build | Tests + SAST + SCA + secrets | Push image to GHCR | Container scan + SBOM + sign | Deploy | DAST |
 |---|---|---|---|---|---|---|
 | Pull request to `main` | yes | yes | no | scan only (image not pushed) | no | no |
-| Push to `main` | yes | yes | yes (`dev-<sha>`) | yes | **auto to dev** | yes |
+| Push to `main` | yes | yes | yes (`dev-<sha>`) | yes | no: a throwaway stack on the CI runner | yes, against that stack |
 | Tag `v*` on `main` | no (promote) | verify + check DAST | retag (`vX.Y.Z`) | verify signature | **prod** (after approval) | no (uses the DAST result of the `main` run) |
 
 ![Pipeline overview for pull requests, main and release tags](images/pipeline-overview.png)
