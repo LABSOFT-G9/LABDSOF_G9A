@@ -28,6 +28,26 @@ python -m pytest -q
 
 The evaluator uses the production rules, provider adapter and output validator. The default run uses only local rules. It writes outcomes, matrices, per-class scores, critical misses and anonymised error examples indexed by synthetic case ID. Reports omit original text, model responses, human explanations and credentials. Use a new output path on each run and store formal artifacts in the team's private evaluation location.
 
+## Archived v2 development test
+
+Use the archived draft for a reproducible development run. The working targets for this test are category and urgency accuracy ≥85%, macro-F1 ≥0.80, schema validity ≥95%, zero critical misses and a €0 provider budget. The working threshold for provider-attempt p95 is 10,000 ms. It is an assumption for this test based on the NFR-03 timeout per attempt. Record provider-attempt timing separately from the time to finish a report, which can include a second attempt, queueing and human review. Formal team approval and the independent final set are pending. [NFR-03](../../../documents/requirements.md#non-functional-requirements--constraints)
+
+```shell
+python -m evaluation.run --dataset evaluation/archived-v2.jsonl --output archived-v2-run.json
+```
+
+Local run on Windows 11 with Python 3.12.10, on all 60 archived cases:
+
+| Measure | Observed |
+| --- | ---: |
+| Rules category accuracy and macro F1 | 19/60 (31.7%) and 0.447 |
+| Rules urgency accuracy and macro F1 | 11/60 (18.3%) and 0.161 |
+| Cases with no rules suggestion | 40/60 |
+| Missed critical urgencies in the rules suggestions | 6/7 |
+| Local rules latency (p50 / p95) | 0.028 / 0.046 ms |
+
+The provider-attempt gate test passes at 10,000 ms and fails at 10,001 ms. It includes timeouts in the percentile calculation. A separate local experiment with a simulated HTTP transport and a shortened 50 ms deadline produced a p50 of 15.4 ms and a p95 of 56.2 ms across 64 attempts, including four timeouts and four retries. This validates measurement of the timeout tail. Live Gemini p95 and full-workflow p95 remain unmeasured. Gemini credentials for the verified Free-tier project were unavailable for this run.
+
 ## Record the final run
 
 Follow the [evaluation protocol](README.md#final-run-protocol-for-us-15-02). Freeze the code, rules, model and prompt. Record the team's approval of the targets, review of the critical labels and the verified Free-tier model, quota and pricing date before submitting the private cases. Review for closely reworded public examples as part of the freeze. The evaluator checks IDs and normalised exact text for overlap.

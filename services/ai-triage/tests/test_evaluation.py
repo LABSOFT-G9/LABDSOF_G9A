@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 
 from evaluation.metrics import classification_metrics, critical_metrics, latency, provider_metrics
-from evaluation.run import PUBLIC_SPLITS, automatic_modes, read_jsonl, workflow_metrics
+from evaluation.run import DEVELOPMENT_SPLITS, automatic_modes, digest, gate_results, read_jsonl, validate_final, workflow_metrics
 from triage.provider import ProviderAttempt, ProviderResponse
 
 
@@ -41,7 +41,7 @@ def test_ai_alone_keeps_invalid_output_even_when_rules_have_a_suggestion():
             assert report.text == case["input"]["text"]
             return ProviderResponse("invalid", 5, 1, Decimal(0))
 
-    development = read_jsonl(PUBLIC_SPLITS[0])
+    development = read_jsonl(next(iter(DEVELOPMENT_SPLITS)))
     case = next(iter(development.values()))
     modes, versions = automatic_modes({case["id"]: case}, InvalidProvider())
 
@@ -53,7 +53,7 @@ def test_ai_alone_keeps_invalid_output_even_when_rules_have_a_suggestion():
 
 
 def test_workflow_counts_correction_without_changing_the_initial_result():
-    case = read_jsonl(PUBLIC_SPLITS[0])["DEV-PLU-05"]
+    case = read_jsonl(next(iter(DEVELOPMENT_SPLITS)))["DEV-PLU-05"]
     cases = {case["id"]: case}
     workflow = workflow_metrics(cases, {case["id"]: {
         "suggestion": {"category": "plumbing", "urgency": "normal", "needsReview": True},
@@ -68,3 +68,34 @@ def test_workflow_counts_correction_without_changing_the_initial_result():
     assert workflow["final"]["urgency"]["accuracy"] == 1
     assert workflow["final"]["outcomes"] == {"corrected": 1}
     assert workflow["issue_critical_alert"]["false_negatives"] == 0
+
+
+def test_archived_cases_cannot_be_submitted_as_the_independent_final_split():
+    archive = next(path for path, version in DEVELOPMENT_SPLITS.items() if version == "v2-archive")
+    cases = read_jsonl(archive)
+    assert len(cases) == 60
+    with pytest.raises(ValueError, match="overlaps with repository fixtures"):
+        validate_final(cases, archive, {"dataset_sha256": digest(archive)}, revision="unused")
+
+
+def test_provider_p95_gate_includes_timeouts_and_uses_inclusive_limit():
+    fast = ProviderAttempt(120, "ok", 10, 5, Decimal(0))
+    at_limit = ProviderAttempt(10_000, "ok", 10, 5, Decimal(0))
+    timeout = ProviderAttempt(10_001, "timeout", None, None, None)
+    ai = provider_metrics([[fast]] * 18 + [[at_limit], [timeout]], 20)
+    workflow = provider_metrics([[fast]] * 18 + [[timeout], [timeout]], 20)
+    score = {"accuracy": 1, "macro_f1": 1}
+    scores = {"category": score, "urgency": score, "critical_urgency": {"false_negatives": 0}}
+    modes = {
+        "rules": scores,
+        "ai": scores | {"provider": ai},
+        "workflow": {"provider": workflow, "final": scores, "issue_critical_alert": {"false_negatives": 0}},
+    }
+    protocol = {"targets": {
+        "accuracy": 0.85, "macro_f1": 0.80, "validated_response_rate": 0.95,
+        "critical_misses": 0, "provider_p95_ms": 10_000,
+    }}
+
+    assert ai["attempt_latency"]["p95_ms"] == 10_000
+    assert workflow["attempt_latency"]["p95_ms"] == 10_001
+    assert gate_results(modes, protocol)["provider_p95"] == {"ai": True, "workflow": False}

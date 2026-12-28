@@ -28,7 +28,11 @@ from triage.rules import RULES_VERSION, classify_with_rules
 
 
 ROOT = Path(__file__).resolve().parent
-PUBLIC_SPLITS = (ROOT / "v1/development.jsonl", ROOT / "v1/held-out.jsonl")
+DEVELOPMENT_SPLITS = {
+    ROOT / "v1/development.jsonl": "v1-development",
+    ROOT / "archived-v2.jsonl": "v2-archive",
+}
+PUBLIC_SPLITS = (*DEVELOPMENT_SPLITS, ROOT / "v1/held-out.jsonl")
 CASE_ID = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
 ATTEMPT_RESULTS = {"ok", *(code.value for code in FailureCode)}
 
@@ -96,7 +100,7 @@ def validate_final(cases: dict, dataset: Path, protocol: dict, revision: str) ->
     public = {key: case for path in PUBLIC_SPLITS for key, case in read_jsonl(path).items()}
     public_reports = {normalised_report(case) for case in public.values()}
     if cases.keys() & public.keys() or any(normalised_report(case) in public_reports for case in cases.values()):
-        raise ValueError("The final split overlaps with the public v1 data")
+        raise ValueError("The final split overlaps with repository fixtures")
     if protocol["code_commit"] != revision or git("status", "--porcelain", "--untracked-files=no"):
         raise ValueError("Use the pinned code commit with no tracked changes for the final run")
     reviewers = protocol["critical_label_reviewers"]
@@ -266,6 +270,7 @@ def main() -> None:
                 raise ValueError("Each case needs reference labels and boolean review and alert flags")
         revision = git("rev-parse", "HEAD")
         protocol = json.loads(args.protocol.read_text(encoding="utf-8")) if args.protocol else None
+        development_version = DEVELOPMENT_SPLITS.get(args.dataset.resolve())
         evidence = read_jsonl(args.workflow) if args.workflow else None
         if evidence is not None and cases.keys() != evidence.keys():
             raise ValueError("Workflow evidence must contain exactly the same case IDs")
@@ -282,15 +287,15 @@ def main() -> None:
                     raise ValueError("Rate targets must be fractions between 0 and 1")
             number(protocol["targets"]["critical_misses"])
             number(protocol["targets"]["provider_p95_ms"])
-        elif args.dataset.resolve() != PUBLIC_SPLITS[0].resolve():
-            raise ValueError("Use the development split for dry runs and a pinned protocol for the final split")
+        elif development_version is None:
+            raise ValueError("Use a development split for dry runs and a pinned protocol for the final split")
         modes, model_versions = automatic_modes(cases, provider)
         if workflow is not None:
             modes["workflow"] = workflow
         report = {
             "scope": "final" if protocol else "development",
             "cases": len(cases),
-            "dataset_version": protocol["dataset_version"] if protocol else "v1-development",
+            "dataset_version": protocol["dataset_version"] if protocol else development_version,
             "dataset_sha256": digest(args.dataset),
             "code_commit": revision,
             "platform": platform.platform(),
