@@ -9,6 +9,10 @@ COPY . .
 # through its own default (src/app/config.ts) unless .env.local says otherwise.
 ARG VITE_ADAPTERS=http
 ENV VITE_ADAPTERS=${VITE_ADAPTERS}
+# `landing` builds the landing-only site (front page only, no sign-in, no backend calls) for a host with no backend.
+# Leave unset (`full`) for dev, local and the full production stack.
+ARG VITE_SITE_MODE=full
+ENV VITE_SITE_MODE=${VITE_SITE_MODE}
 RUN npm run build
 
 # Runtime stage (nginx:stable-alpine, digest read 2026-11-15)

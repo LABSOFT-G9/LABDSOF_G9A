@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createContainer } from "@/app/container";
 import { testConfig } from "@/test/render-app";
 import { stubIssueApi } from "@/test/fakes";
@@ -27,6 +27,17 @@ describe("createContainer", () => {
     // Issues mocked while sign-in is real: no persona to filter by, so every synthetic issue is listed.
     await expect(services.issues.list({})).resolves.toMatchObject({ items: { length: 6 } });
     expect(services.devPersonas).toBeUndefined();
+  });
+
+  it("wires no sign-in and no network in landing mode, whatever the adapters say", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const services = createContainer({ ...testConfig, adapters: "http", siteMode: "landing" }, {}, { issues: "http" });
+    expect(services.devPersonas).toBeUndefined();
+    await expect(services.auth.me()).resolves.toBeNull();
+    await services.auth.login("/dashboard");
+    await expect(services.auth.me()).resolves.toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
   });
 
   it("lets tests replace any port", async () => {

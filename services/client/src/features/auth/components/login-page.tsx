@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
-import { ChevronRight, CloudOff, LockKeyhole, LogIn, LogOut } from "lucide-react";
-import { useAppContext } from "@/app/context";
+import { ArrowRight, ChevronRight, CloudOff, Info, LockKeyhole, LogIn, LogOut } from "lucide-react";
+import { useAppConfig, useAppContext } from "@/app/context";
 import type { AuthState } from "@/features/auth/session";
 import { signOut, startSession } from "@/features/auth/session";
 import { InstallButton } from "@/features/install";
@@ -11,7 +11,7 @@ import { Logo } from "@/shared/components/logo";
 import { ThemeToggle } from "@/shared/components/theme-toggle";
 import { t } from "@/shared/i18n";
 import { isApiError } from "@/shared/lib/errors";
-import { Alert, AlertDescription } from "@/shared/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Spinner } from "@/shared/ui/spinner";
@@ -46,6 +46,7 @@ export function LoginPage({ auth, redirectTo }: { auth: AuthState; redirectTo: s
   });
 
   const personas = services.devPersonas?.list() ?? [];
+  const landingOnly = useAppConfig().siteMode === "landing";
 
   return (
     <main id="main" className="bg-background min-h-dvh lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -79,7 +80,9 @@ export function LoginPage({ auth, redirectTo }: { auth: AuthState; redirectTo: s
               <p className="text-muted-foreground text-pretty">{t.auth.subtitle}</p>
             </div>
 
-            {auth.kind === "unreachable" ? (
+            {landingOnly ? <LandingOnlyNotice /> : null}
+
+            {!landingOnly && auth.kind === "unreachable" ? (
               <Alert role="status">
                 <CloudOff aria-hidden />
                 <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
@@ -104,7 +107,7 @@ export function LoginPage({ auth, redirectTo }: { auth: AuthState; redirectTo: s
 
             {signIn.isError ? <ErrorState error={signIn.error} /> : null}
 
-            {auth.kind === "failed" ? null : personas.length > 0 ? (
+            {landingOnly || auth.kind === "failed" ? null : personas.length > 0 ? (
               <Card className="gap-4 py-5 shadow-sm">
                 <CardHeader className="px-5">
                   <CardTitle className="text-base">{t.auth.personasTitle}</CardTitle>
@@ -171,6 +174,30 @@ export function LoginPage({ auth, redirectTo }: { auth: AuthState; redirectTo: s
         </div>
       </div>
     </main>
+  );
+}
+
+/**
+ * The landing-only site has no sign-in behind it (VITE_SITE_MODE=landing): say what the site is and where the full
+ * platform is, instead of a button that cannot work. `role="status"` announces it to screen readers.
+ */
+function LandingOnlyNotice() {
+  const copy = t.auth.landingOnly;
+  return (
+    <Alert role="status">
+      <Info aria-hidden />
+      <AlertTitle className="line-clamp-none">{copy.title}</AlertTitle>
+      <AlertDescription className="space-y-2">
+        <p>{copy.body}</p>
+        <a
+          href={copy.href}
+          className="text-foreground inline-flex items-center gap-1 font-medium underline underline-offset-4"
+        >
+          {copy.link}
+          <ArrowRight className="size-3.5" aria-hidden />
+        </a>
+      </AlertDescription>
+    </Alert>
   );
 }
 

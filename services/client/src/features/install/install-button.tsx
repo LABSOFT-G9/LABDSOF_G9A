@@ -1,5 +1,6 @@
 import { Download, Share } from "lucide-react";
 import { type ComponentProps, useSyncExternalStore } from "react";
+import { useAppConfig } from "@/app/context";
 import { installPlatform, promptInstall, subscribeInstall } from "@/features/install/install";
 import { t } from "@/shared/i18n";
 import { cn } from "@/shared/lib/utils";
@@ -21,6 +22,7 @@ export function InstallButton({ variant = "ghost", size = "sm", className, label
     () => installPlatform(),
     () => "none" as const,
   );
+  const landingOnly = useAppConfig().siteMode === "landing";
 
   const content = (
     <>
@@ -38,6 +40,8 @@ export function InstallButton({ variant = "ghost", size = "sm", className, label
   // At least 24×24 CSS px on every width (NFR-07): the small size is 32 px tall.
   const classes = cn("min-w-8", className);
 
+  // An app installed from the landing-only site would hold only the front page: do not offer it there.
+  if (landingOnly) return null;
   if (platform === "prompt") {
     return (
       <Button variant={variant} size={size} className={classes} onClick={() => void promptInstall()}>

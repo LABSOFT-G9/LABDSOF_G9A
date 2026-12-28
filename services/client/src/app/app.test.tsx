@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/shared/lib/errors";
 import { rememberReturnTo, takeReturnTo } from "@/shared/lib/return-to";
 import { renderApp } from "@/test/render-app";
@@ -165,5 +165,43 @@ describe("app (mock adapters)", () => {
     expect(box).not.toBeNull();
     expect(within(box!).getByText("Reference: corr-42")).toBeInTheDocument();
     expect(within(box!).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+});
+
+/** The landing-only site (VITE_SITE_MODE=landing): the front page, and no way to sign in. */
+describe("app (landing-only site)", () => {
+  const landing = { config: { siteMode: "landing" as const } };
+
+  it("shows the front page", async () => {
+    renderApp("/", landing);
+    await screen.findByRole("heading", { level: 1, name: "Fault coordination for condominium buildings" });
+    expect(screen.getAllByRole("link", { name: /Sign in/ })[0]).toHaveAttribute("href", "/login");
+  });
+
+  it("explains on /login how to run BMC locally, with no sign-in and no personas", async () => {
+    renderApp("/login", landing);
+    const notice = await screen.findByRole("status");
+    expect(notice).toHaveTextContent("This site shows BMC's front page only.");
+    expect(within(notice).getByRole("link", { name: /See how to run BMC locally/ })).toHaveAttribute(
+      "href",
+      "https://github.com/LABSOFT-G9/LABDSOF_G9A#locally-with-docker",
+    );
+    expect(screen.queryByRole("button", { name: "Sign in" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Resident A1/ })).not.toBeInTheDocument();
+    expect(document.querySelector('a[href^="/oidc"]')).toBeNull();
+  });
+
+  it("sends a protected page to /login", async () => {
+    const { router } = renderApp("/dashboard", landing);
+    await screen.findByText("This site shows BMC's front page only.");
+    expect(router.state.location.pathname).toBe("/login");
+  });
+
+  it("calls no backend", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    renderApp("/issues", landing);
+    await screen.findByText("This site shows BMC's front page only.");
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
   });
 });

@@ -41,6 +41,12 @@ describe("accessibility (axe)", () => {
     await expectNoViolations(container);
   });
 
+  it("login page on the landing-only site", async () => {
+    const { container } = renderApp("/login", { config: { siteMode: "landing" } });
+    await screen.findByText("This site shows BMC's front page only.");
+    await expectNoViolations(container);
+  });
+
   it.each([
     ["/dashboard", "administrator-a", "Hello, Synthetic"],
     ["/issues", "administrator-a", "Issues"],

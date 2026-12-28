@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/shared/ui/tooltip";
 
 export const testConfig: AppConfig = {
   adapters: "mock",
+  siteMode: "full",
   mockLatencyMs: 0,
   loginUri: "/oidc/login",
   logoutUri: "/logout",

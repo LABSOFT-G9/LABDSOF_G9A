@@ -7,6 +7,13 @@ const AdapterModeSchema = z.enum(["mock", "http"]);
 export type AdapterMode = z.infer<typeof AdapterModeSchema>;
 
 /**
+ * `full`: the whole app. `landing`: the public front page only, for a host with no backend (the landing-only
+ * production site): no sign-in, no request to /api, /oidc, /logout or /auth, and /login explains how to run BMC locally.
+ */
+const SiteModeSchema = z.enum(["full", "landing"]);
+export type SiteMode = z.infer<typeof SiteModeSchema>;
+
+/**
  * Login and logout must be navigations the service worker lets reach the network: one of the edge prefixes in
  * vite.config.ts (EDGE_PATHS). Anything else would be answered by the cached app shell and sign-in would break.
  */
@@ -16,6 +23,7 @@ const edgePath = z
 
 const EnvSchema = z.object({
   VITE_ADAPTERS: AdapterModeSchema.default("mock"),
+  VITE_SITE_MODE: SiteModeSchema.default("full"),
   VITE_MOCK_LATENCY_MS: z.coerce.number().int().min(0).max(10_000).default(300),
   VITE_LOGIN_URI: edgePath.default("/oidc/login"),
   VITE_LOGOUT_URI: edgePath.default("/logout"),
@@ -28,6 +36,8 @@ const EnvSchema = z.object({
 export interface AppConfig {
   /** Which adapters the composition root wires by default. */
   readonly adapters: AdapterMode;
+  /** `landing` serves the front page only (see SiteModeSchema). */
+  readonly siteMode: SiteMode;
   readonly mockLatencyMs: number;
   readonly loginUri: string;
   readonly logoutUri: string;
@@ -50,8 +60,12 @@ export function readConfig(env: Record<string, unknown> = import.meta.env): AppC
   const dev = env.DEV === true;
   // Only the dev server answers /dev-sign-in: a build with the flag would offer buttons that cannot work.
   if (e.VITE_DEV_SIGN_IN && !dev) throw new Error("Invalid client configuration: VITE_DEV_SIGN_IN needs `npm run dev`");
+  // The landing-only site has no sign-in of any kind.
+  if (e.VITE_DEV_SIGN_IN && e.VITE_SITE_MODE === "landing")
+    throw new Error("Invalid client configuration: VITE_DEV_SIGN_IN cannot be used with VITE_SITE_MODE=landing");
   return {
     adapters: e.VITE_ADAPTERS,
+    siteMode: e.VITE_SITE_MODE,
     mockLatencyMs: e.VITE_MOCK_LATENCY_MS,
     loginUri: e.VITE_LOGIN_URI,
     logoutUri: e.VITE_LOGOUT_URI,

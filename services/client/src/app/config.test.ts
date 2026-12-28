@@ -5,6 +5,7 @@ describe("readConfig", () => {
   it("defaults to mock adapters and the placeholder edge paths", () => {
     expect(readConfig({})).toEqual({
       adapters: "mock",
+      siteMode: "full",
       mockLatencyMs: 300,
       loginUri: "/oidc/login",
       logoutUri: "/logout",
@@ -27,8 +28,14 @@ describe("readConfig", () => {
     expect(readConfig({ VITE_ADAPTERS: "http", VITE_DEV_SIGN_IN: "true", DEV: true }).devSignIn).toBe(true);
   });
 
+  it("reads the landing-only site mode", () => {
+    expect(readConfig({ VITE_SITE_MODE: "landing" }).siteMode).toBe("landing");
+  });
+
   it.each([
     { VITE_ADAPTERS: "graphql" },
+    { VITE_SITE_MODE: "demo" },
+    { VITE_SITE_MODE: "landing", VITE_DEV_SIGN_IN: "true", DEV: true },
     { VITE_LOGIN_URI: "https://idp.test/login" },
     { VITE_LOGOUT_URI: "//x" },
     { VITE_LOGIN_URI: "/sign-in" },

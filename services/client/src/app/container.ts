@@ -4,6 +4,7 @@ import { httpDevSignIn } from "@/adapters/http/dev-sign-in";
 import { httpDispatchApi } from "@/adapters/http/dispatch-api";
 import { httpIssueApi } from "@/adapters/http/issue-api";
 import { httpNotificationApi } from "@/adapters/http/notification-api";
+import { landingAuthSession } from "@/adapters/landing-auth-session";
 import { createMockIdentity, mockAuthSession } from "@/adapters/mock/auth-session";
 import { type IssueLookup, mockDispatchApi } from "@/adapters/mock/dispatch-api";
 import { createMockEvents } from "@/adapters/mock/events";
@@ -36,7 +37,9 @@ export function createContainer(
   overrides: Partial<Services> = {},
   portAdapters: Partial<Record<SwitchablePort, AdapterMode>> = PORT_ADAPTERS,
 ): Services {
-  const modeOf = (port: SwitchablePort): AdapterMode => portAdapters[port] ?? config.adapters;
+  const landing = config.siteMode === "landing";
+  // The landing-only site never calls a backend: every port is local, and nobody can sign in.
+  const modeOf = (port: SwitchablePort): AdapterMode => (landing ? "mock" : (portAdapters[port] ?? config.adapters));
   const clock = overrides.clock ?? systemClock;
 
   const http = createHttpClient();
@@ -49,8 +52,8 @@ export function createContainer(
   const edgeAuth = httpAuthSession(http, { loginUri: config.loginUri, logoutUri: config.logoutUri });
   // `npm run dev:stack`: the real API, with the seeded personas a click away instead of Keycloak's form.
   const devSignIn = !authIsMocked && config.devSignIn ? httpDevSignIn(http, edgeAuth, mockAuth.list()) : undefined;
-  const auth = authIsMocked ? mockAuth : (devSignIn?.auth ?? edgeAuth);
-  const devPersonas = authIsMocked ? mockAuth : devSignIn?.devPersonas;
+  const auth = landing ? landingAuthSession : authIsMocked ? mockAuth : (devSignIn?.auth ?? edgeAuth);
+  const devPersonas = landing ? undefined : authIsMocked ? mockAuth : devSignIn?.devPersonas;
 
   const issues =
     overrides.issues ??
