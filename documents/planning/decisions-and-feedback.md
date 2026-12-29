@@ -158,7 +158,7 @@ Requirement and story IDs refer to [requirements](../requirements.md) and the [p
 
 ### Duplicate-matching proposal — US-05 (2026-12-29)
 
-Proposed by Ricardo with the implementation of US-05 ([#57](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/57)); the team has not reviewed it yet. It covers only the duplicate part of DEC-05.
+Proposed by Ricardo with the implementation of US-05 ([#57](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/57)); the team has not reviewed it yet, and confirms or changes it in the review of [#239](https://github.com/LABSOFT-G9/LABDSOF_G9A/pull/239). It covers only the duplicate part of DEC-05.
 
 **Evidence for P2.** Mixed, and simulated only: the scenarios behind SF-02 describe six repeated communications in 20 for one administrator, one in 15 for another, two in five for a third and none in three for the last, and one of them also describes two similar but different faults ([user research](../03-user-research.md)). There is no real frequency. So the feature suggests and a person decides, and it stays optional for the main journey.
 
@@ -170,9 +170,10 @@ Proposed by Ricardo with the implementation of US-05 ([#57](https://github.com/L
 
 **Result.** On 30 pairs the rules were not tuned on, precision was 0.71 and recall 0.67, below the target of 0.80 for both ([runs](../../services/issue/src/test/resources/duplicate-pairs/v1/README.md)). The pairs are synthetic and have the same author as the rules.
 
+**Shown as an aid.** Decided by Ricardo (Tech Lead) on 2026-12-29: the suggestions are shown although they miss the target, because every link needs a person, can be undone, and changes neither issue's state. The alternative was to hide them until they meet it. The cost: 4 of the 14 suggestions in that check were wrong, so an administrator has to compare both reports each time. The target itself is not changed, and US-05 does not count as meeting it.
+
 **For the team to decide:**
 
-- Whether to accept rules that miss the target as an aid, given that every link needs a person and can be undone, or to hide them until they meet it.
 - Who writes and labels independent pairs for US-15.
 - Whether 14 days and the same area are the right limits.
 
