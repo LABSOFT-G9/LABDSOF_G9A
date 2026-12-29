@@ -19,6 +19,18 @@ export function stubIssueApi(overrides: Partial<IssueApi> = {}): IssueApi {
     closeIssue: unused("closeIssue"),
     cancelIssue: unused("cancelIssue"),
     reopenIssue: unused("reopenIssue"),
+    // Every administrator's issue page asks for it; most tests are about something else.
+    getDuplicates: async (issueId) => ({
+      issueId,
+      version: 1,
+      source: "rules",
+      rulesVersion: "duplicate-candidates-v1",
+      windowDays: 14,
+      reports: [],
+      candidates: [],
+      associations: [],
+    }),
+    associate: unused("associate"),
     setImpact: unused("setImpact"),
     setSubscription: unused("setSubscription"),
     ...overrides,

@@ -59,13 +59,13 @@ class DuplicateRulesTest {
 
         assertThat(candidates(subject, other)).singleElement().satisfies(candidate -> {
             assertThat(candidate.issue()).isEqualTo(other);
-            assertThat(candidate.sharedWords()).containsExactly("water", "dripping", "ceiling");
+            assertThat(candidate.sharedWords()).containsExactly("water", "dripping", "ceiling", "storage rooms");
             assertThat(candidate.apart()).isEqualTo(Duration.ofHours(30));
             assertThat(candidate.sameCategory()).isFalse();
             assertThat(candidate.toString()).doesNotContain("water");
         });
         // The words are the subject's own, so the same pair reads differently from the other side.
-        assertThat(candidates(other, subject).getFirst().sharedWords()).containsExactly("água", "pingar", "teto");
+        assertThat(candidates(other, subject).getFirst().sharedWords()).containsExactly("água", "pingar", "teto", "arrecadações");
     }
 
     @Test
@@ -176,15 +176,34 @@ class DuplicateRulesTest {
         }
     }
 
+    /** The pairs the rules were tuned on: a change that loses one of them shows here. */
     @Test
-    void developmentPairs() throws IOException {
-        Score score = score("development.jsonl");
-        System.out.println("DEV " + score + " p=" + score.precision() + " r=" + score.recall());
+    void theDevelopmentPairsStayAsTuned() throws IOException {
+        assertThat(score("development.jsonl")).isEqualTo(new Score(18, List.of(), List.of("DEV-07", "CHK-02")));
+    }
+
+    /**
+     * The one run on pairs the rules were not tuned on: precision 0.71 and
+     * recall 0.67, <b>below the 80% target</b> of US-05. Recorded as it is, so
+     * that nobody reads the development score as the quality of the rules. A
+     * new rule set needs new pairs, not these.
+     */
+    @Test
+    void theCheckPairsMissTheTargetAsRecorded() throws IOException {
+        Score score = score("check.jsonl");
+
+        assertThat(score).isEqualTo(new Score(10,
+                List.of("CHK2-17", "CHK2-21", "CHK2-28", "CHK2-29"),
+                List.of("CHK2-03", "CHK2-07", "CHK2-10", "CHK2-12", "CHK2-15")));
+        assertThat(score.precision()).isBetween(0.71, 0.72);
+        assertThat(score.recall()).isBetween(0.66, 0.67);
     }
 
     @Test
-    void checkPairs() throws IOException {
-        Score score = score("check.jsonl");
-        System.out.println("CHECK " + score + " p=" + score.precision() + " r=" + score.recall());
+    void oneThingWrittenInSeveralWordsIsOneMatch() {
+        assertThat(candidates(garage(NOW, "Lâmpada fundida junto às caixas do correio."),
+                garage(NOW, "A minha caixa do correio foi forçada."))).isEmpty();
+        assertThat(candidates(garage(NOW, "Smoke next to the storage rooms."),
+                garage(NOW, "Graffiti on the storage room."))).isEmpty();
     }
 }

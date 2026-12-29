@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import pt.isep.bmc.issue.domain.report.ReportText;
 
 /**
@@ -39,7 +40,8 @@ import pt.isep.bmc.issue.domain.report.ReportText;
  * <p><b>Terms.</b> Words are read in lower case, without accents, with doubled
  * letters as one and without their endings ({@code drips}, {@code dripping}).
  * Words of one meaning are one term, in English and Portuguese alike
- * ({@code gate}, {@code door}, {@code portão}). Small words, numbers and the
+ * ({@code gate}, {@code door}, {@code portão}), and so is one thing written in
+ * several ({@code casa de banho}). Small words, numbers and the
  * words of the area's own name do not count: two faults in the garage both
  * say "garage".
  *
@@ -60,7 +62,16 @@ public final class DuplicateRules {
     static final int MIN_SHARED_TERMS = 2;
     static final double MIN_OVERLAP = 0.25;
 
-    private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{M}]+");
+    /** One thing written in several words, so that it does not count as several matches. */
+    private static final Map<Pattern, String> PHRASES = Map.of(
+            phrase("casas? de banho"), "bathroom",
+            phrase("caixas? d[eo] correio"), "mailbox",
+            phrase("(?:mail|letter|post) ?box(?:es)?"), "mailbox",
+            phrase("storage rooms?|arrecada[cç][aã]o|arrecada[cç][oõ]es"), "storage");
+
+    private static final Pattern WORD = Pattern.compile(
+            PHRASES.keySet().stream().map(Pattern::pattern).collect(Collectors.joining("|")) + "|[\\p{L}\\p{M}]+",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final int MIN_WORD = 3;
     private static final int STEM_LENGTH = 5;
 
@@ -83,7 +94,7 @@ public final class DuplicateRules {
             "drain ralo",
             "sewage sewer esgoto",
             "toilet autoclismo sanita",
-            "bathroom wc",
+            "bathroom lavabo",
             "stairs escada",
             "rubbish garbage trash lixo",
             "bin container contentor",
@@ -91,6 +102,7 @@ public final class DuplicateRules {
             "leak drip fuga pinga goteja infiltracao verter",
             "smell stink cheiro odor",
             "noise noisy barulho ruido",
+            "fan extractor ventilation ventilacao ventilador exaustor",
             "damp mould humidade bolor",
             "blocked clogged entupido",
             "stuck stop jammed parado preso encravado",
@@ -177,6 +189,11 @@ public final class DuplicateRules {
         Matcher word = WORD.matcher(text);
         while (word.find()) {
             String written = word.group().toLowerCase(Locale.ROOT);
+            Optional<String> phrase = phraseOf(written);
+            if (phrase.isPresent()) {
+                terms.putIfAbsent(phrase.get(), written);
+                continue;
+            }
             String plain = fold(written);
             if (plain.length() >= MIN_WORD && !SMALL_WORDS.contains(plain)) {
                 String stem = stem(plain);
@@ -184,6 +201,17 @@ public final class DuplicateRules {
             }
         }
         return terms;
+    }
+
+    private static Pattern phrase(String words) {
+        return Pattern.compile("(?<!\\p{L})(?:" + words + ")(?!\\p{L})", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    }
+
+    private static Optional<String> phraseOf(String written) {
+        return PHRASES.entrySet().stream()
+                .filter(phrase -> phrase.getKey().matcher(written).matches())
+                .map(Map.Entry::getValue)
+                .findFirst();
     }
 
     /** Without accents. */

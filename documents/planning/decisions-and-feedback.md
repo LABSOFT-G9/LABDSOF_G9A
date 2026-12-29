@@ -156,6 +156,26 @@ Evidence: [scenario interpretations SF-01 to SF-07](../03-user-research.md#33-sc
 
 Requirement and story IDs refer to [requirements](../requirements.md) and the [product backlog](../05-product-backlog.md). Existing priorities and MVP boundaries are retained; this synthesis changes the problem's qualification and evidence traceability, not the implementation scope. Independent review should assess source-to-interpretation links and the scope rationale.
 
+### Duplicate-matching proposal — US-05 (2026-12-29)
+
+Proposed by Ricardo with the implementation of US-05 ([#57](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/57)); the team has not reviewed it yet. It covers only the duplicate part of DEC-05.
+
+**Evidence for P2.** Mixed, and simulated only: the scenarios behind SF-02 describe six repeated communications in 20 for one administrator, one in 15 for another, two in five for a third and none in three for the last, and one of them also describes two similar but different faults ([user research](../03-user-research.md)). There is no real frequency. So the feature suggests and a person decides, and it stays optional for the main journey.
+
+| Approach | For | Against | Outcome |
+|---|---|---|---|
+| Same text only | No wrong link from similar words | Two neighbours rarely write the same text | Rejected |
+| **Rules: same building and area, 14 days, shared words** | No cost, no network, report text stays in Issue; the shared words explain each suggestion | Needs a word list; misses other wordings; two faults of one thing look alike | **Proposed** |
+| Embeddings | May match other wordings and languages; not tested here | A model or provider that receives report text, a threshold to tune, a score that explains nothing; the issue's scope excludes them | Not now; compare on independent pairs first |
+
+**Result.** On 30 pairs the rules were not tuned on, precision was 0.71 and recall 0.67, below the target of 0.80 for both ([runs](../../services/issue/src/test/resources/duplicate-pairs/v1/README.md)). The pairs are synthetic and have the same author as the rules.
+
+**For the team to decide:**
+
+- Whether to accept rules that miss the target as an aid, given that every link needs a person and can be undone, or to hide them until they meet it.
+- Who writes and labels independent pairs for US-15.
+- Whether 14 days and the same area are the right limits.
+
 ## 2. Editorial harmonisation
 
 These are neither investor feedback nor user-validated choices.

@@ -17,6 +17,8 @@ public record IssueHistoryResponse(List<Entry> items) {
      *                  entries: the decision, the reason code or the booking state. Internal: {@code null}
      *                  for residents
      * @param window    on {@code booking_confirmed} and {@code booking_confirmed_manually}: the booked window
+     * @param relatedIssueId on {@code duplicate_linked}, {@code duplicate_rejected} and {@code duplicate_undone}:
+     *                  the other issue. Those entries are internal
      */
     public record Entry(
             int sequence,
@@ -30,7 +32,8 @@ public record IssueHistoryResponse(List<Entry> items) {
             String origin,
             Boolean applied,
             String code,
-            Window window) {
+            Window window,
+            String relatedIssueId) {
 
         @Override
         public String toString() {

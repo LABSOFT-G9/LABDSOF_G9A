@@ -289,6 +289,9 @@ export const KNOWN_HISTORY_TYPES = [
   "issue_resolved",
   "issue_cancelled",
   "issue_reopened",
+  "duplicate_linked",
+  "duplicate_rejected",
+  "duplicate_undone",
 ] as const;
 export type KnownHistoryType = (typeof KNOWN_HISTORY_TYPES)[number];
 
@@ -316,6 +319,8 @@ export const HistoryEntrySchema = z.object({
    * reason code (US-09-02). Administrators only.
    */
   code: z.string().nullish(),
+  /** `duplicate_*` only: the other issue (US-05). Administrators only. */
+  relatedIssueId: z.string().nullish(),
   /** `booking_confirmed` and `booking_confirmed_manually`: the booked window. */
   window: z.object({ start: z.iso.datetime({ offset: true }), end: z.iso.datetime({ offset: true }) }).nullish(),
 });
@@ -408,6 +413,76 @@ export const ClosureResultSchema = z.object({
   reasonCode: ReopenReasonSchema.nullable(),
 });
 export type ClosureResult = z.infer<typeof ClosureResultSchema>;
+
+/*
+ * Possible duplicates (US-05; services/issue README "Possible duplicates"). For the building's administrators only:
+ * the answers carry report text and internal reasons.
+ */
+
+export const AssociationStatusSchema = z.enum(["linked", "rejected"]);
+export type AssociationStatus = z.infer<typeof AssociationStatusSchema>;
+
+/** Another issue that may be the same fault, and why the rules think so. A suggestion, never a decision. */
+export const DuplicateCandidateSchema = z.object({
+  issueId: z.string(),
+  version: z.number().int(),
+  state: IssueStateSchema,
+  areaLabel: z.string(),
+  createdAt: z.iso.datetime({ offset: true }),
+  hoursApart: z.number().int(),
+  /** As written in the reports of the issue being looked at. */
+  sharedWords: z.array(z.string()),
+  sameCategory: z.boolean(),
+  reports: z.array(z.string()),
+});
+export type DuplicateCandidate = z.infer<typeof DuplicateCandidateSchema>;
+
+/** An issue an administrator linked to this one, or rejected as its duplicate. */
+export const AssociationSchema = z.object({
+  issueId: z.string(),
+  version: z.number().int(),
+  state: IssueStateSchema,
+  areaLabel: z.string(),
+  createdAt: z.iso.datetime({ offset: true }),
+  status: AssociationStatusSchema,
+  decidedAt: z.iso.datetime({ offset: true }),
+  reason: z.string(),
+});
+export type Association = z.infer<typeof AssociationSchema>;
+
+/** `GET /issues/{id}/duplicate-candidates`. `version` is this issue's, which a decision is based on. */
+export const DuplicateReviewSchema = z.object({
+  issueId: z.string(),
+  version: z.number().int(),
+  /** Who suggests. Only rules today; another source is shown without a name rather than refused. */
+  source: z.string(),
+  rulesVersion: z.string(),
+  windowDays: z.number().int(),
+  reports: z.array(z.string()),
+  candidates: z.array(DuplicateCandidateSchema),
+  associations: z.array(AssociationSchema),
+});
+export type DuplicateReview = z.infer<typeof DuplicateReviewSchema>;
+
+export type AssociationAction = "confirm" | "reject" | "undo";
+
+/** Body of `POST /issues/{id}/associations`. `otherVersion` is the other issue's version, as it was shown. */
+export interface AssociationRequest {
+  readonly otherIssueId: string;
+  readonly otherVersion: number;
+  readonly action: AssociationAction;
+  readonly reason: string;
+}
+
+/** `200`: both issues' new versions, and what holds for the pair now (`null` after an undo). */
+export const AssociationResultSchema = z.object({
+  issueId: z.string(),
+  version: z.number().int(),
+  otherIssueId: z.string(),
+  otherVersion: z.number().int(),
+  status: AssociationStatusSchema.nullable(),
+});
+export type AssociationResult = z.infer<typeof AssociationResultSchema>;
 
 /*
  * Reports (US-01-01, implemented: services/issue README "API"). Paths under /api/issue.

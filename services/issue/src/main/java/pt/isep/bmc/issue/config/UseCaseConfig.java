@@ -5,11 +5,12 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import pt.isep.bmc.issue.adapters.in.startup.PendingCriticalChecksRunner;
+import pt.isep.bmc.issue.application.command.ApplyDispatchEventService;
 import pt.isep.bmc.issue.application.command.CloseIssueService;
 import pt.isep.bmc.issue.application.command.CompletePendingCriticalChecksService;
 import pt.isep.bmc.issue.application.command.DecideTriageService;
 import pt.isep.bmc.issue.application.command.ImpactService;
-import pt.isep.bmc.issue.application.command.ApplyDispatchEventService;
+import pt.isep.bmc.issue.application.command.LinkIssuesService;
 import pt.isep.bmc.issue.application.command.MembershipAnnouncementService;
 import pt.isep.bmc.issue.application.command.NotificationRequests;
 import pt.isep.bmc.issue.application.command.PublishSummaryService;
@@ -18,16 +19,18 @@ import pt.isep.bmc.issue.application.command.RecordTriageSuggestionService;
 import pt.isep.bmc.issue.application.command.SubmitReportService;
 import pt.isep.bmc.issue.application.command.SubscriptionService;
 import pt.isep.bmc.issue.application.port.in.CompletePendingCriticalChecksUseCase;
+import pt.isep.bmc.issue.application.port.out.AssociationRepository;
 import pt.isep.bmc.issue.application.port.out.BuildingRepository;
 import pt.isep.bmc.issue.application.port.out.ClosureDecisionRepository;
 import pt.isep.bmc.issue.application.port.out.CriticalCheckLog;
 import pt.isep.bmc.issue.application.port.out.CriticalSignalRepository;
 import pt.isep.bmc.issue.application.port.out.DispatchEventLog;
+import pt.isep.bmc.issue.application.port.out.DuplicateReadModel;
 import pt.isep.bmc.issue.application.port.out.EventOutbox;
 import pt.isep.bmc.issue.application.port.out.IdGenerator;
-import pt.isep.bmc.issue.application.port.out.InterventionRepository;
 import pt.isep.bmc.issue.application.port.out.IdempotencyStore;
 import pt.isep.bmc.issue.application.port.out.ImpactRepository;
+import pt.isep.bmc.issue.application.port.out.InterventionRepository;
 import pt.isep.bmc.issue.application.port.out.IssueReadModel;
 import pt.isep.bmc.issue.application.port.out.IssueRepository;
 import pt.isep.bmc.issue.application.port.out.MembershipRepository;
@@ -40,6 +43,7 @@ import pt.isep.bmc.issue.application.port.out.TransactionRunner;
 import pt.isep.bmc.issue.application.port.out.TriageDecisionRepository;
 import pt.isep.bmc.issue.application.port.out.TriageSuggestionRepository;
 import pt.isep.bmc.issue.application.query.BuildingAreasQueryService;
+import pt.isep.bmc.issue.application.query.DuplicateQueryService;
 import pt.isep.bmc.issue.application.query.IssueQueryService;
 import pt.isep.bmc.issue.application.query.ProfileQueryService;
 import pt.isep.bmc.issue.application.query.ReportQueryService;
@@ -154,6 +158,31 @@ class UseCaseConfig {
             Clock clock) {
         return new CloseIssueService(transactions, memberships, buildings, issues, reports, interventions, decisions,
                 outbox, idempotency, ids, notifications, clock);
+    }
+
+    /** US-05: confirming, rejecting and undoing that two issues are the same fault. */
+    @Bean
+    LinkIssuesService linkIssuesService(
+            TransactionRunner transactions,
+            MembershipRepository memberships,
+            IssueRepository issues,
+            ReportRepository reports,
+            AssociationRepository associations,
+            IdempotencyStore idempotency,
+            Clock clock) {
+        return new LinkIssuesService(transactions, memberships, issues, reports, associations, idempotency, clock);
+    }
+
+    /** US-05: the possible duplicates of an issue. */
+    @Bean
+    DuplicateQueryService duplicateQueryService(
+            TransactionRunner transactions,
+            IssueRepository issues,
+            MembershipRepository memberships,
+            ReportRepository reports,
+            DuplicateReadModel readModel,
+            Clock clock) {
+        return new DuplicateQueryService(transactions, issues, memberships, reports, readModel, clock);
     }
 
     /** US-07-03: Dispatch's events from {@code issue.inbox}; the listener of EN-02-02 (#78) calls it. */
