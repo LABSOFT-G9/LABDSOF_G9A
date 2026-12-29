@@ -1,6 +1,6 @@
 # US-15-02 triage evaluation
 
-Status as of 2026-12-29. Development runs and a local workflow rehearsal recorded. Final evaluation pending the independently prepared and reviewed test set, approved targets, live Gemini measurements and observations from a human administrator. [US-15-02](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/111)
+Status as of 2026-12-29. Development runs, a local workflow rehearsal and a live Gemini run are recorded. Final acceptance awaits an independently prepared and reviewed test set, approved targets and an AI-enabled workflow run with observations from a human administrator. [US-15-02](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/111)
 
 ## Development run results
 
@@ -46,7 +46,7 @@ Local run on Windows 11 with Python 3.12.10, on all 60 archived cases:
 | Missed critical urgencies in the rules suggestions | 6/7 |
 | Local rules latency (p50 / p95) | 0.028 / 0.046 ms |
 
-The provider-attempt gate test passes at 10,000 ms and fails at 10,001 ms. It includes timeouts in the percentile calculation. A separate local experiment with a simulated HTTP transport and a shortened 50 ms deadline produced a p50 of 15.4 ms and a p95 of 56.2 ms across 64 attempts, including four timeouts and four retries. This validates measurement of the timeout tail. Live Gemini p95 and full-workflow p95 remain unmeasured. Gemini credentials for the verified Free-tier project were unavailable for this run.
+The provider-attempt gate test passes at 10,000 ms and fails at 10,001 ms. It includes timeouts in the percentile calculation. A separate local experiment with a simulated HTTP transport and a shortened 50 ms deadline produced a p50 of 15.4 ms and a p95 of 56.2 ms across 64 attempts, including four timeouts and four retries. See the later live run on private v3 for Gemini latency.
 
 ## Local workflow rehearsal on private v3
 
@@ -65,7 +65,23 @@ The recorded workflow used real local report submissions, RabbitMQ, Issue alerts
 
 The latency includes local HTTP calls and polling. It measures the scripted run with rules and carries no evidence of human effort or live Gemini performance. The offline provider fixture exercised timeout, retry, provider error and invalid output on the same inputs. Its canned responses are used for failure-path checks. The case-level output includes the confusion matrices, F1 scores and error examples.
 
-Keep the administrator decision in the workflow. Review the three alert misses with independent labels and measure live model quality, latency and cost before recommending whether to keep or revise the Gemini integration.
+Keep the administrator decision in the workflow. Review the three alert misses with independent labels. The following live run adds Gemini measurements on the same inputs.
+
+## Live Gemini rehearsal on private v3
+
+Run on 2026-12-29 with all 60 private v3 cases and the production Gemini adapter at `fb49e31`. The configured and reported model was `gemini-3.1-flash-lite`, with prompt `triage-v1` and schema `triage-output-v1`. The cases and preliminary reference labels match the workflow rehearsal above. The runner submitted only synthetic report text and area type. Spacing between calls was excluded from latency. [Google pricing, accessed 2026-12-29](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite)
+
+| Measure | Observed | Working target |
+| --- | ---: | ---: |
+| Category accuracy and macro F1 | 56/60 (93.3%) and 0.934 | ≥85% and ≥0.80 |
+| Urgency accuracy and macro F1 | 43/60 (71.7%) and 0.765 | ≥85% and ≥0.80 |
+| Valid suggestions | 60/60 (100%) | ≥95% |
+| Missed critical urgencies and critical urgency false positives | 0/7 and 1/53 | 0 misses |
+| Provider latency per attempt (p50 / p95) | 0.986 / 3.359 s | p95 ≤10 s |
+
+There were 62 calls. Two first attempts timed out and both retries returned valid suggestions. Both timeouts are included in the latency percentiles. Successful responses reported 10,556 input tokens and 3,826 output tokens through the adapter. Usage and cost metadata were absent for the two timed-out calls, so the evaluator recorded a known cost of EUR 0 under the Free-tier configuration and an unknown total. Project billing was not independently audited.
+
+Gemini met the working targets for category, valid responses, critical misses and p95 on these cases. Urgency accuracy and macro F1 fell short of both working targets. Keep administrator confirmation and review urgency errors before final acceptance. The live test measured the AI-only mode. The local workflow above used the rules and scripted administrator decisions. The case-level output and confusion matrices are retained alongside the private dataset.
 
 ## Record the final run
 
