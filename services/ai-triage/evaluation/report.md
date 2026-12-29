@@ -1,6 +1,6 @@
 # US-15-02 triage evaluation
 
-Status as of 2026-12-28. Development run recorded. Final evaluation pending the approved private split, the recorded label review and targets, and observations from a human administrator. [US-15-02](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/111)
+Status as of 2026-12-29. Development runs and a local workflow rehearsal recorded. Final evaluation pending the independently prepared and reviewed test set, approved targets, live Gemini measurements and observations from a human administrator. [US-15-02](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/111)
 
 ## Development run results
 
@@ -47,6 +47,25 @@ Local run on Windows 11 with Python 3.12.10, on all 60 archived cases:
 | Local rules latency (p50 / p95) | 0.028 / 0.046 ms |
 
 The provider-attempt gate test passes at 10,000 ms and fails at 10,001 ms. It includes timeouts in the percentile calculation. A separate local experiment with a simulated HTTP transport and a shortened 50 ms deadline produced a p50 of 15.4 ms and a p95 of 56.2 ms across 64 attempts, including four timeouts and four retries. This validates measurement of the timeout tail. Live Gemini p95 and full-workflow p95 remain unmeasured. Gemini credentials for the verified Free-tier project were unavailable for this run.
+
+## Local workflow rehearsal on private v3
+
+Run on 2026-12-29 with 60 new synthetic cases (10 per category) and the existing local Issue image `8401e7f59150`. The local worker was built from `7a54029` and ran with Gemini disabled. The baseline uses the same checkout. The dataset, review notes and case-level recordings remain private. The labels were checked by Codex in separate category and risk passes. The provisional targets above were used as working assumptions for this run. Independent team review and approval remain pending.
+
+The recorded workflow used real local report submissions, RabbitMQ, Issue alerts and persisted decisions made through synthetic administrator accounts. A script chose each decision from the report and the visible suggestion, without receiving the reference labels. There were 38 manual triages, 14 confirmations and 8 corrections. Access to the other building's report returned HTTP 404 in both directions. The Issue alert state was checked before and after each decision.
+
+| Measure | Observed |
+| --- | ---: |
+| Category accuracy of the rules suggestions | 22/60 (36.7%) |
+| Urgency accuracy of the rules suggestions | 12/60 (20.0%) |
+| Category accuracy after the scripted decisions | 55/60 (91.7%) |
+| Urgency accuracy after the scripted decisions | 49/60 (81.7%) |
+| Critical cases flagged by Issue | 4/7, with 0 false positives among 53 negatives |
+| Time from local submission to stored scripted decision (p50 / p95) | 0.531 / 1.029 s |
+
+The latency includes local HTTP calls and polling. It measures the scripted run with rules and carries no evidence of human effort or live Gemini performance. The offline provider fixture exercised timeout, retry, provider error and invalid output on the same inputs. Its canned responses are used for failure-path checks. The case-level output includes the confusion matrices, F1 scores and error examples.
+
+Keep the administrator decision in the workflow. Review the three alert misses with independent labels and measure live model quality, latency and cost before recommending whether to keep or revise the Gemini integration.
 
 ## Record the final run
 
