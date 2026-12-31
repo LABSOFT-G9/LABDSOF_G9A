@@ -243,7 +243,8 @@ The [access matrix](09-security-privacy.md#2-proposed-access-matrix) defines pol
 | `POST /issues/{id}/publication` | Issue | Building administrator | Sanitised summary visible to the same building |
 | `PUT` / `DELETE /issues/{id}/impact` | Issue | Resident of the building | One contribution per user; count only, no identities |
 | `PUT` / `DELETE /issues/{id}/subscription` | Issue | Anyone who may see the issue | The caller's own notification choice; separate from impact and off by default (row added with US-04-01 on 2026-11-24) |
-| `POST /issues/{id}/associations` | Issue | Building administrator | Audited link or reversal (US-05, Should) |
+| `GET /issues/{id}/duplicate-candidates` | Issue | Building administrator | Issues that may be the same fault (US-05, Should): same building and area, open, at most 14 days apart, similar words. Suggested by rules, with the reasons and both reports; decides nothing |
+| `POST /issues/{id}/associations` | Issue | Building administrator | Audited link or reversal (US-05, Should). As built: `{otherIssueId, otherVersion, action, reason}` with `confirm`, `reject` or `undo`; `If-Match` and `Idempotency-Key`. One unordered pair; both issues move to their next version; no event, no state change. `409 ASSOCIATION_CONFLICT` when it does not fit what is already decided |
 | `POST /issues/{id}/closure` | Issue | Building administrator | Kind `validated` or `manual` (with justification); `If-Match`. As built in US-09-02: `{kind, reason}`, reason 1–500 characters, optional for `validated`; `Idempotency-Key` |
 | `POST /issues/{id}/cancellation` | Issue | Building administrator | Reason; `If-Match`. As built in US-09-02: `{reason}`; `Idempotency-Key` |
 | `POST /issues/{id}/reopening` | Issue | Building administrator | Reason; `If-Match`. As built in US-09-02: `{reasonCode, reason}` with `problem_returned`, `work_incomplete`, `closed_by_mistake` or `other`; `Idempotency-Key` |

@@ -271,3 +271,45 @@ describe("httpIssueApi (US-09 closure)", () => {
     await expect(api.closeIssue("i/1", 7, { kind: "validated" }, "key-1")).rejects.toBeInstanceOf(ContractError);
   });
 });
+
+describe("possible duplicates (US-05)", () => {
+  const other = {
+    issueId: "i-2",
+    version: 4,
+    state: "triaged",
+    areaLabel: "Stairwell",
+    createdAt: "2026-12-20T10:00:00Z",
+  };
+  const review = {
+    issueId: "i-1",
+    version: 7,
+    source: "rules",
+    rulesVersion: "duplicate-candidates-v1",
+    windowDays: 14,
+    reports: ["Water on the stairs."],
+    candidates: [
+      { ...other, hoursApart: 7, sharedWords: ["water"], sameCategory: true, reports: ["Água nas escadas."] },
+    ],
+    associations: [{ ...other, status: "rejected", decidedAt: "2026-12-21T10:00:00Z", reason: "Another floor." }],
+  };
+
+  it("reads the candidates and the decided pairs", async () => {
+    const { api, fetcher } = setup(review);
+    await expect(api.getDuplicates("i/1")).resolves.toEqual(review);
+    expect((fetcher.mock.calls[0]! as unknown as [string])[0]).toBe("/api/issue/issues/i%2F1/duplicate-candidates");
+  });
+
+  it("sends both versions with a decision", async () => {
+    const undone = { issueId: "i-1", version: 8, otherIssueId: "i-2", otherVersion: 5, status: null };
+    const { api, fetcher } = setup(undone);
+    const association = { otherIssueId: "i-2", otherVersion: 4, action: "undo", reason: "Two leaks." } as const;
+    await expect(api.associate("i/1", 7, association, "key-1")).resolves.toEqual(undone);
+    const [url, init] = fetcher.mock.calls[0]! as unknown as [string, RequestInit];
+    const headers = new Headers(init.headers);
+    expect(url).toBe("/api/issue/issues/i%2F1/associations");
+    expect(init.method).toBe("POST");
+    expect(headers.get("If-Match")).toBe('"7"');
+    expect(headers.get("Idempotency-Key")).toBe("key-1");
+    expect(JSON.parse(init.body as string)).toEqual(association);
+  });
+});

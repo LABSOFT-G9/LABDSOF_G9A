@@ -7,6 +7,7 @@ import { hasBuildingRole, useSession } from "@/features/auth";
 import { BookingPanel, InterventionRequestPanel, WorkPanel } from "@/features/interventions";
 import { historyQuery, issueQuery } from "@/features/issues/api";
 import { ClosurePanel } from "@/features/issues/closure-panel";
+import { DuplicatesPanel } from "@/features/issues/duplicates-panel";
 import { IssueHistory } from "@/features/issues/issue-history";
 import { IssueStateBadge } from "@/features/issues/issue-state";
 import { OwnChoices, PublishSummary, SharedIssuePanel } from "@/features/issues/shared-issue";
@@ -98,6 +99,8 @@ export function IssuePage({ issueId }: { issueId: string }) {
               </CardContent>
             </Card>
           ) : null}
+
+          {isAdministrator ? <DuplicatesPanel issue={issue} /> : null}
 
           {isAdministrator && DISPATCHABLE.includes(issue.state) ? <InterventionRequestPanel issue={issue} /> : null}
 

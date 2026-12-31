@@ -19,6 +19,7 @@ import pt.isep.bmc.issue.application.error.IdempotencyKeyReusedException;
 import pt.isep.bmc.issue.application.error.NotFoundException;
 import pt.isep.bmc.issue.application.error.StorageUnavailableException;
 import pt.isep.bmc.issue.domain.shared.AccessDeniedException;
+import pt.isep.bmc.issue.domain.shared.AssociationConflictException;
 import pt.isep.bmc.issue.domain.shared.DomainException;
 import pt.isep.bmc.issue.domain.shared.ForbiddenException;
 import pt.isep.bmc.issue.domain.shared.InterventionEndingException;
@@ -82,6 +83,14 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<ProblemDetail> invalidTransition(InvalidTransitionException e, HttpServletRequest request) {
         ProblemDetail problem = problem(HttpStatus.CONFLICT, e, request);
         problem.setProperty("currentState", e.currentState());
+        return respond(problem);
+    }
+
+    /** The decision does not fit what is already decided about the two issues (US-05). Nothing was changed. */
+    @ExceptionHandler(AssociationConflictException.class)
+    ResponseEntity<ProblemDetail> associationConflict(AssociationConflictException e, HttpServletRequest request) {
+        ProblemDetail problem = problem(HttpStatus.CONFLICT, e, request);
+        problem.setProperty("currentStatus", e.currentStatus());
         return respond(problem);
     }
 

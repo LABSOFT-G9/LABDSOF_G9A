@@ -1,7 +1,9 @@
 import type { HttpClient } from "@/adapters/http/client";
 import {
   AreaListSchema,
+  AssociationResultSchema,
   ClosureResultSchema,
+  DuplicateReviewSchema,
   HistorySchema,
   IssuePageSchema,
   ImpactSchema,
@@ -70,6 +72,15 @@ export function httpIssueApi(http: HttpClient): IssueApi {
       http.request("POST", `${PREFIX}/issues/${segment(issueId)}/reopening`, {
         schema: ClosureResultSchema,
         body: reopening,
+        ifMatch: version,
+        idempotencyKey,
+      }),
+    getDuplicates: (issueId, signal) =>
+      http.get(`${PREFIX}/issues/${segment(issueId)}/duplicate-candidates`, DuplicateReviewSchema, signal),
+    associate: (issueId, version, association, idempotencyKey) =>
+      http.request("POST", `${PREFIX}/issues/${segment(issueId)}/associations`, {
+        schema: AssociationResultSchema,
+        body: association,
         ifMatch: version,
         idempotencyKey,
       }),

@@ -97,6 +97,30 @@ class LogPrivacyIT extends IntegrationTestSupport {
         assertThat(output.getAll()).contains("triage_suggestions").doesNotContain("PrivateMarker", "Jane Synthetic");
     }
 
+    /** US-05: comparing reports reads their text, and a link's reason may quote one: neither is logged. */
+    @Test
+    void duplicateReviewNeverReachesTheLogs(CapturedOutput output) {
+        String text = MARKER + " reports water dripping from the ceiling.";
+        String[] issues = new String[2];
+        for (int i = 0; i < 2; i++) {
+            issues[i] = (String) api.post("/reports", tokens.token(RESIDENT_A1), UUID.randomUUID().toString(),
+                    report(BUILDING_A, AREA_A_GARAGE, text)).json().get("issueId");
+        }
+        assertThat(api.get("/issues/" + issues[0] + "/duplicate-candidates", tokens.token(ADMIN_A)).body())
+                .contains("sharedWords", "PrivateMarker");
+        java.util.Map<String, Object> body = java.util.Map.of(
+                "otherIssueId", issues[1], "otherVersion", 1, "action", "confirm", "reason", MARKER + " saw both.");
+        String path = "/issues/" + issues[0] + "/associations";
+        java.util.Map<String, String> headers = java.util.Map.of("If-Match", "\"1\"", "Idempotency-Key", "log-link");
+        assertThat(api.postWithHeaders(path, tokens.token(ADMIN_A), headers, body).status()).isEqualTo(200);
+        api.postWithHeaders(path, tokens.token(ADMIN_A), headers, body);                                      // replay
+        api.postWithHeaders(path, tokens.token(ADMIN_A),
+                java.util.Map.of("If-Match", "\"1\"", "Idempotency-Key", "log-link-2"), body);               // 409
+        api.postWithHeaders(path, tokens.token(RESIDENT_A1), headers, body);                                  // 403
+
+        assertThat(output.getAll()).contains("/associations").doesNotContain("PrivateMarker", "Jane Synthetic");
+    }
+
     private SuggestionResult suggest(String issueId, UUID eventId, long sourceVersion, String category, String rationale) {
         return suggestions.record(new RecordTriageSuggestionCommand(
                 new IssueId(UUID.fromString(issueId)),
