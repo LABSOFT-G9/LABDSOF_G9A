@@ -189,13 +189,19 @@ function LandingOnlyNotice() {
       <AlertTitle className="line-clamp-none">{copy.title}</AlertTitle>
       <AlertDescription className="space-y-2">
         <p>{copy.body}</p>
-        <a
-          href={copy.href}
-          className="text-foreground inline-flex items-center gap-1 font-medium underline underline-offset-4"
-        >
-          {copy.link}
-          <ArrowRight className="size-3.5" aria-hidden />
-        </a>
+        <ul className="flex flex-wrap gap-x-4 gap-y-2">
+          {copy.links.map((link) => (
+            <li key={link.href}>
+              <a
+                href={link.href}
+                className="text-foreground inline-flex items-center gap-1 font-medium underline underline-offset-4"
+              >
+                {link.label}
+                <ArrowRight className="size-3.5" aria-hidden />
+              </a>
+            </li>
+          ))}
+        </ul>
       </AlertDescription>
     </Alert>
   );

@@ -7,8 +7,9 @@ const AdapterModeSchema = z.enum(["mock", "http"]);
 export type AdapterMode = z.infer<typeof AdapterModeSchema>;
 
 /**
- * `full`: the whole app. `landing`: the public front page only, for a host with no backend (the landing-only
- * production site): no sign-in, no request to /api, /oidc, /logout or /auth, and /login explains how to run BMC locally.
+ * `full`: the whole app. `landing`: the public front page only, for a host with no backend (the
+ * fallback site, proposal.md): no sign-in, no request to /api, /oidc, /logout or /auth, and /login links to the live
+ * site and to the steps to run BMC locally.
  */
 const SiteModeSchema = z.enum(["full", "landing"]);
 export type SiteMode = z.infer<typeof SiteModeSchema>;

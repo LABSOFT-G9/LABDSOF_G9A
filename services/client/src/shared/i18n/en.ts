@@ -37,9 +37,11 @@ export const en = {
     /** The landing-only site (VITE_SITE_MODE=landing): what it is, and where the full platform is. */
     landingOnly: {
       title: "This site shows BMC's front page only.",
-      body: "To use the full platform, run it on your computer. It takes a few minutes with Docker.",
-      link: "See how to run BMC locally",
-      href: "https://github.com/LABSOFT-G9/LABDSOF_G9A#locally-with-docker",
+      body: "The full platform runs on BMC's live site. If that is offline, you can run it on your computer with Docker.",
+      links: [
+        { label: "Open the live site", href: "https://bmc-g9.duckdns.org/login" },
+        { label: "See how to run BMC locally", href: "https://github.com/LABSOFT-G9/LABDSOF_G9A#locally-with-docker" },
+      ],
     },
   },
   common: {

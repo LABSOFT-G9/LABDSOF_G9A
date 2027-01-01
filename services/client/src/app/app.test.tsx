@@ -178,10 +178,14 @@ describe("app (landing-only site)", () => {
     expect(screen.getAllByRole("link", { name: /Sign in/ })[0]).toHaveAttribute("href", "/login");
   });
 
-  it("explains on /login how to run BMC locally, with no sign-in and no personas", async () => {
+  it("links /login to the live site and the local steps, with no sign-in and no personas", async () => {
     renderApp("/login", landing);
     const notice = await screen.findByRole("status");
     expect(notice).toHaveTextContent("This site shows BMC's front page only.");
+    expect(within(notice).getByRole("link", { name: "Open the live site" })).toHaveAttribute(
+      "href",
+      "https://bmc-g9.duckdns.org/login",
+    );
     expect(within(notice).getByRole("link", { name: /See how to run BMC locally/ })).toHaveAttribute(
       "href",
       "https://github.com/LABSOFT-G9/LABDSOF_G9A#locally-with-docker",
