@@ -20,6 +20,21 @@ describe("floorOf", () => {
     ["Attic", "roof"],
     ["Ground floor", 0],
     ["Piso 2", 2],
+    // The ground floor by name wins over what is on it.
+    ["Ground floor terrace", 0],
+    ["Ground floor garage", 0],
+    // Portuguese.
+    ["2.º andar", 2],
+    ["3º andar", 3],
+    ["1.o piso", 1],
+    ["Garagem", -1],
+    ["Cave", -1],
+    ["Rés-do-chão", 0],
+    ["R/C", 0],
+    ["Entrada", 0],
+    ["Terraço", "roof"],
+    ["Sótão", "roof"],
+    ["Apartamento 12", 1],
   ] as const)("%s → %s", (label, floor) => {
     expect(floorOf(label)).toBe(floor);
   });

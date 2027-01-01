@@ -252,6 +252,8 @@ export const en = {
     here: "Here",
     hereHint: "Where this is",
     unknownFloor: "The floor of this area is not known, so nothing is highlighted.",
+    /** Open issues whose area names no floor, so the floors and these add up to all of them. */
+    floorNotKnown: "Floor not known",
     openIssues: (count: number) => (count === 1 ? "1 open issue" : `${count} open issues`),
     model: "3D model",
     modelHint: "Drag to turn the building.",

@@ -39,6 +39,20 @@ describe("dashboard", () => {
     ).toContain("Garage level -1");
   });
 
+  it("counts the open issues whose floor is not known, so the floors add up to the open ones", async () => {
+    signIn("administrator-a");
+    renderApp("/dashboard");
+
+    const tiles = await screen.findByRole("region", { name: "Synthetic Building A" });
+    const open = Number(within(tiles).getByText("Open issues").nextElementSibling!.textContent);
+    const count = (row: HTMLElement) => Number.parseInt(within(row).getByText(/^\d+ open issues?$/).textContent, 10);
+    // "Stairwell" names no floor.
+    const unplaced = count(screen.getByText("Floor not known").parentElement!);
+    const placed = screen.getAllByRole("button", { name: /\d+ open issues?$/ }).map(count);
+    expect(unplaced).toBeGreaterThan(0);
+    expect(placed.reduce((sum, n) => sum + n, unplaced)).toBe(open);
+  });
+
   it("gives a resident their building, their floor and their latest issues", async () => {
     signIn("resident-a1");
     renderApp("/dashboard");

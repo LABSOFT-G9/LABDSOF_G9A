@@ -2,19 +2,22 @@
  * Where in a building an area is, worked out from its label.
  *
  * ASSUMPTION: the Issue service's areas carry only a label and a kind (`common_area` or `unit`), no floor. Until they
- * do, the client reads the floor from words people use in labels ("Garage level -1", "Unit 2B", "Roof terrace"). A
- * label it cannot place gives `null`, and the building view then highlights nothing rather than guessing.
+ * do, the client reads the floor from words people use in labels, in English or Portuguese ("Garage level -1",
+ * "Unit 2B", "Roof terrace", "2.º andar", "Garagem"). A label it cannot place gives `null`, and the building view then highlights nothing rather than guessing.
  */
 
 /** A storey: 0 is the ground floor, negatives are below ground, `"roof"` is the top. */
 export type FloorLevel = number | "roof";
 
 const EXPLICIT = /\b(?:level|floor|storey|piso|andar)\s*(-?\d{1,2})\b/i;
-const ORDINAL = /\b(\d{1,2})(?:st|nd|rd|th)\s+floor\b/i;
-const ROOF = /\b(?:roof|rooftop|terrace|attic|loft)\b/i;
-const BELOW = /\b(?:basement|cellar|underground|garage|parking|car\s*park|storage\s+room)\b/i;
-const UNIT = /\b(?:unit|apt|apartment|flat|fra[cç][aã]o)\s*(\d{1,4})/i;
-const GROUND = /\b(?:ground|entrance|hall|lobby|reception|mailbox(?:es)?|concierge|r\/c)\b/i;
+const ORDINAL = /\b(\d{1,2})(?:(?:st|nd|rd|th)\s+floor|\.?\s*[ºo°]\s*(?:andar|piso))\b/i;
+/** The ground floor by name: it wins over what is on it ("Ground floor terrace" is not the roof). */
+const GROUND_FLOOR = /\b(?:ground\s+(?:floor|level)|r\/c|r[eé]s[-\s]do[-\s]ch[aã]o)\b/i;
+const ROOF = /\b(?:roof|rooftop|terrace|attic|loft|telhado|terra[cç]o|cobertura|s[oó]t[aã]o)\b/i;
+const BELOW =
+  /\b(?:basement|cellar|underground|garage|parking|car\s*park|storage\s+room|garagem|cave|estacionamento)\b/i;
+const UNIT = /\b(?:unit|apt|apartment|apartamento|flat|fra[cç][aã]o)\s*(\d{1,4})/i;
+const GROUND = /\b(?:ground|entrance|hall|lobby|reception|mailbox(?:es)?|concierge|entrada|rece[cç][aã]o)\b/i;
 
 /** A unit number's floor: "2B" → 2, "12" → 1, "304" → 3 (the usual numbering of the floor first). */
 const unitFloor = (digits: string) => {
@@ -25,6 +28,7 @@ const unitFloor = (digits: string) => {
 export function floorOf(label: string): FloorLevel | null {
   const explicit = label.match(EXPLICIT) ?? label.match(ORDINAL);
   if (explicit) return Number(explicit[1]);
+  if (GROUND_FLOOR.test(label)) return 0;
   if (ROOF.test(label)) return "roof";
   if (BELOW.test(label)) return -1;
   const unit = label.match(UNIT);

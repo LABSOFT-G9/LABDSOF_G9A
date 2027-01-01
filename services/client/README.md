@@ -260,8 +260,9 @@ keyboard pass each UI story records in its PR.
   `aria-hidden`: the floor list beside it carries the same information, and replaces it without WebGL (jsdom, old or
   locked-down browsers). Its colours are read from the page's tokens, so it follows the theme and palette.
 - **Floors** (`src/shared/lib/building.ts`): ASSUMPTION. Areas have no floor in the Issue service, so `floorOf()` reads
-  it from the area's name ("Garage level -1" → -1, "Unit 2B" → 2, "Roof terrace" → roof); a name it cannot place
-  highlights nothing. A `floor` field on areas would replace it.
+  it from the area's name ("Garage level -1" → -1, "Unit 2B" → 2, "Roof terrace" → roof), in English or
+  Portuguese ("2.º andar" → 2, "Garagem" → -1); a name it cannot place highlights nothing, and the dashboard counts
+  its open issues under "Floor not known". A `floor` field on areas would replace it.
 - **Landing page** (`/` without a session, `src/features/landing/`): what BMC does, the six steps with a live issue
   frame, the roles and the privacy points. Signed-in visitors are still sent to the dashboard or their return path.
   An "Install app" button (header, and the "On any phone" card) appears only where the browser can install BMC.

@@ -47,6 +47,7 @@ export interface BuildingViewProps extends FloorListProps {
 export function BuildingView({ name, variant = "card", className, ...floors }: BuildingViewProps) {
   const reducedMotion = useReducedMotion();
   const hero = variant === "hero";
+  const unplaced = floors.counts?.get(null) ?? 0;
   const model = supportsWebGL() ? (
     <div
       aria-hidden
@@ -83,6 +84,12 @@ export function BuildingView({ name, variant = "card", className, ...floors }: B
             {t.building.floorsOf(name)}
           </h3>
           <FloorList {...floors} />
+          {unplaced > 0 ? (
+            <p className="text-muted-foreground mt-1 flex items-center justify-between gap-3 border-t px-2 pt-2 text-sm">
+              <span className="pl-5.5">{t.building.floorNotKnown}</span>
+              <span className="tabular text-xs whitespace-nowrap">{t.building.openIssues(unplaced)}</span>
+            </p>
+          ) : null}
           {floors.highlight === null ? (
             <p className="text-muted-foreground mt-2 text-xs">{t.building.unknownFloor}</p>
           ) : null}
