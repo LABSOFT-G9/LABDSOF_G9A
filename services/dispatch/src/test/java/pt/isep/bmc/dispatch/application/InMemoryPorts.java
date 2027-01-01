@@ -18,6 +18,7 @@ import java.util.function.Supplier;
 import pt.isep.bmc.dispatch.application.port.out.BookingRepository;
 import pt.isep.bmc.dispatch.application.port.out.CompletionReportRepository;
 import pt.isep.bmc.dispatch.application.port.out.ContractorCatalogue;
+import pt.isep.bmc.dispatch.application.port.out.CostRepository;
 import pt.isep.bmc.dispatch.application.port.out.DuplicateIdempotencyKeyException;
 import pt.isep.bmc.dispatch.application.port.out.DuplicateProjectionRowException;
 import pt.isep.bmc.dispatch.application.port.out.EventOutbox;
@@ -39,6 +40,7 @@ import pt.isep.bmc.dispatch.domain.contractor.ContractorId;
 import pt.isep.bmc.dispatch.domain.event.NotificationRequested;
 import pt.isep.bmc.dispatch.domain.intervention.CompletionReport;
 import pt.isep.bmc.dispatch.domain.intervention.ContractorResponse;
+import pt.isep.bmc.dispatch.domain.intervention.CostRecord;
 import pt.isep.bmc.dispatch.domain.intervention.Intervention;
 import pt.isep.bmc.dispatch.domain.intervention.InterventionId;
 import pt.isep.bmc.dispatch.domain.intervention.ProposalVersion;
@@ -57,7 +59,7 @@ import pt.isep.bmc.dispatch.domain.shared.UserId;
  */
 public final class InMemoryPorts implements TransactionRunner, IssueProjectionRepository,
         MembershipProjectionRepository, ContractorCatalogue, InterventionRepository, EventOutbox, IdempotencyStore,
-        IdGenerator, BookingRepository, CompletionReportRepository {
+        IdGenerator, BookingRepository, CompletionReportRepository, CostRepository {
 
     public final Map<IssueId, ProjectedIssue> issues = new HashMap<>();
     public final Map<MembershipId, ProjectedMembership> memberships = new HashMap<>();
@@ -73,6 +75,7 @@ public final class InMemoryPorts implements TransactionRunner, IssueProjectionRe
     public final List<String> calls = new ArrayList<>();
     public final Map<ContractorId, String> calendarRefs = new HashMap<>();
     public final List<CompletionReport> completions = new ArrayList<>();
+    public final List<CostRecord> costs = new ArrayList<>();
     public final Map<IdempotencyScope, IdempotencyRecord> keys = new HashMap<>();
     /** When set, the next record() acts as if a concurrent transaction committed this record first. */
     public Runnable beforeNextRecord;
@@ -209,6 +212,26 @@ public final class InMemoryPorts implements TransactionRunner, IssueProjectionRe
     @Override
     public Optional<String> findCalendarRef(ContractorId id) {
         return Optional.ofNullable(calendarRefs.get(id));
+    }
+
+    // Costs
+
+    @Override
+    public void add(CostRecord cost) {
+        costs.add(cost);
+        journal(() -> costs.remove(cost));
+    }
+
+    @Override
+    public Optional<CostRecord> findLatestCost(InterventionId interventionId) {
+        return costs.stream().filter(c -> c.interventionId().equals(interventionId))
+                .max(Comparator.comparingInt(CostRecord::number));
+    }
+
+    @Override
+    public Optional<CostRecord> findCostAt(InterventionId interventionId, long interventionVersion) {
+        return costs.stream().filter(c -> c.interventionId().equals(interventionId)
+                && c.interventionVersion() == interventionVersion).findFirst();
     }
 
     // Completion reports

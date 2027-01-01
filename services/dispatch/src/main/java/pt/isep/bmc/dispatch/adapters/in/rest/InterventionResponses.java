@@ -6,10 +6,12 @@ import java.util.List;
 import pt.isep.bmc.dispatch.adapters.in.rest.dto.AssignmentResponse;
 import pt.isep.bmc.dispatch.adapters.in.rest.dto.BookingResponse;
 import pt.isep.bmc.dispatch.adapters.in.rest.dto.CompletionResponse;
+import pt.isep.bmc.dispatch.adapters.in.rest.dto.CostResponse;
 import pt.isep.bmc.dispatch.adapters.in.rest.dto.InterventionResponse;
 import pt.isep.bmc.dispatch.application.query.AssignmentView;
 import pt.isep.bmc.dispatch.application.query.BookingView;
 import pt.isep.bmc.dispatch.application.query.CompletionView;
+import pt.isep.bmc.dispatch.application.query.CostView;
 import pt.isep.bmc.dispatch.application.query.InterventionView;
 import pt.isep.bmc.dispatch.domain.booking.BookingAction;
 import pt.isep.bmc.dispatch.domain.booking.BookingSource;
@@ -39,6 +41,8 @@ final class InterventionResponses {
                         .map(r -> new InterventionResponse.Cancellation(r.value(), view.cancelNote().orElse(null)))
                         .orElse(null),
                 completions(view.completions()),
+                currentCost(view.costs()),
+                costs(view.costs()),
                 time(view.createdAt()),
                 time(view.updatedAt()));
     }
@@ -47,6 +51,16 @@ final class InterventionResponses {
         return completions.stream().map(c -> new CompletionResponse(c.number(), c.summary(), time(c.performedAt()),
                 c.reporterRole(), c.reason().orElse(null), time(c.reportedAt()), c.reworkReason().orElse(null),
                 c.reworkRequestedAt().map(InterventionResponses::time).orElse(null))).toList();
+    }
+
+    private static List<CostResponse> costs(List<CostView> costs) {
+        return costs.stream().map(c -> new CostResponse(c.number(), c.amount().toPlainString(), c.currency(),
+                c.source(), c.action().value(), c.reason().orElse(null), time(c.recordedAt()))).toList();
+    }
+
+    /** The last saved cost; {@code null} while it is unknown, which is not the same as 0.00. */
+    private static CostResponse currentCost(List<CostView> costs) {
+        return costs.isEmpty() ? null : costs(costs).getLast();
     }
 
     private static BookingResponse booking(BookingView b) {
@@ -88,6 +102,8 @@ final class InterventionResponses {
                 view.booking().map(b -> new AssignmentResponse.Booking(b.state().value(),
                         b.source().map(BookingSource::value).orElse(null), window(b.window()))).orElse(null),
                 completions(view.completions()),
+                currentCost(view.costs()),
+                costs(view.costs()),
                 time(view.updatedAt()));
     }
 

@@ -28,4 +28,10 @@ public final class BusinessRuleException extends DomainException {
         return new BusinessRuleException("CONTRACTOR_ALREADY_CONTACTED",
                 "The request was already sent to this contractor; the contractor cannot be replaced.");
     }
+
+    /** An administrator confirmed the cost, so a contractor's proposal can no longer replace it (US-11). */
+    public static BusinessRuleException costAlreadyConfirmed() {
+        return new BusinessRuleException("COST_ALREADY_CONFIRMED",
+                "An administrator already confirmed the cost; only an administrator can correct it.");
+    }
 }

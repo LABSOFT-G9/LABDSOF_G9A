@@ -30,6 +30,7 @@ import pt.isep.bmc.dispatch.domain.shared.UserId;
  * @param cancelNote              the administrator's text with a cancellation
  * @param bookings                every booking, oldest first; the last one is the current booking (US-08)
  * @param completions             every completion report, oldest first (US-09)
+ * @param costs                   every saved cost, oldest first; the last one is the current cost, none means unknown
  */
 public record InterventionView(
         InterventionId interventionId,
@@ -47,6 +48,7 @@ public record InterventionView(
         Optional<String> cancelNote,
         List<BookingView> bookings,
         List<CompletionView> completions,
+        List<CostView> costs,
         Instant createdAt,
         Instant updatedAt) implements InterventionRead {
 
@@ -58,6 +60,7 @@ public record InterventionView(
         proposals = List.copyOf(proposals);
         bookings = List.copyOf(bookings);
         completions = List.copyOf(completions);
+        costs = List.copyOf(costs);
     }
 
     /** The current booking: the latest one. */

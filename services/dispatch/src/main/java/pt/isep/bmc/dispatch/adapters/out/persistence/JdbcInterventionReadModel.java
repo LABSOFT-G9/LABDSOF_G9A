@@ -16,6 +16,7 @@ import org.springframework.stereotype.Repository;
 import pt.isep.bmc.dispatch.application.port.out.InterventionReadModel;
 import pt.isep.bmc.dispatch.application.query.BookingView;
 import pt.isep.bmc.dispatch.application.query.CompletionView;
+import pt.isep.bmc.dispatch.application.query.CostView;
 import pt.isep.bmc.dispatch.application.query.InterventionView;
 import pt.isep.bmc.dispatch.domain.booking.BookingAction;
 import pt.isep.bmc.dispatch.domain.booking.BookingId;
@@ -24,6 +25,7 @@ import pt.isep.bmc.dispatch.domain.booking.BookingState;
 import pt.isep.bmc.dispatch.domain.booking.ManualSource;
 import pt.isep.bmc.dispatch.domain.contractor.ContractorId;
 import pt.isep.bmc.dispatch.domain.intervention.CancelReason;
+import pt.isep.bmc.dispatch.domain.intervention.CostAction;
 import pt.isep.bmc.dispatch.domain.intervention.DeclineReason;
 import pt.isep.bmc.dispatch.domain.intervention.InterventionId;
 import pt.isep.bmc.dispatch.domain.intervention.InterventionState;
@@ -37,7 +39,7 @@ import pt.isep.bmc.dispatch.domain.shared.UserId;
 /**
  * Query side for interventions (CQRS as packages, ADR-009): the intervention
  * with its contractor, then its proposal versions with their approval and
- * response, oldest first, then its bookings and completion reports. A list
+ * response, oldest first, then its bookings, completion reports and costs. A list
  * reads each kind of child row for all its interventions in one query, so
  * the number of queries does not grow with its length.
  */
@@ -81,6 +83,11 @@ class JdbcInterventionReadModel implements InterventionReadModel {
             SELECT intervention_id, number, summary, performed_at, reporter_role, reason, reported_at, rework_reason,
                    rework_at
               FROM completion_reports WHERE intervention_id IN (:ids) ORDER BY intervention_id, number
+            """;
+
+    private static final String COSTS = """
+            SELECT intervention_id, number, amount, currency, source, action, reason, recorded_at
+              FROM intervention_costs WHERE intervention_id IN (:ids) ORDER BY intervention_id, number
             """;
 
     private final JdbcClient jdbc;
@@ -133,7 +140,7 @@ class JdbcInterventionReadModel implements InterventionReadModel {
 
     /**
      * The rows, in their order, each with its proposals, bookings (with their
-     * calls) and completion reports: one query for each kind, for all rows.
+     * calls), completion reports and costs: one query for each kind, for all rows.
      */
     private List<InterventionView> withProposals(List<Row> rows) {
         if (rows.isEmpty()) {
@@ -151,8 +158,11 @@ class JdbcInterventionReadModel implements InterventionReadModel {
                 .toList());
         Map<InterventionId, List<CompletionView>> completions = grouped(
                 jdbc.sql(COMPLETIONS).param("ids", ids).query(JdbcInterventionReadModel::completionOf).list());
+        Map<InterventionId, List<CostView>> costs = grouped(
+                jdbc.sql(COSTS).param("ids", ids).query(JdbcInterventionReadModel::costOf).list());
         return rows.stream().map(row -> view(row, proposals.getOrDefault(row.id(), List.of()),
-                bookings.getOrDefault(row.id(), List.of()), completions.getOrDefault(row.id(), List.of()))).toList();
+                bookings.getOrDefault(row.id(), List.of()), completions.getOrDefault(row.id(), List.of()),
+                costs.getOrDefault(row.id(), List.of()))).toList();
     }
 
     /** One child row and the intervention it belongs to. */
@@ -181,14 +191,14 @@ class JdbcInterventionReadModel implements InterventionReadModel {
 
     private static InterventionView view(
             Row row, List<InterventionView.Proposal> proposals, List<BookingView> bookings,
-            List<CompletionView> completions) {
+            List<CompletionView> completions, List<CostView> costs) {
         InterventionView.Proposal current = proposals.stream()
                 .filter(p -> p.proposalVersion() == row.currentProposalVersion())
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("the current proposal version is missing"));
         return new InterventionView(row.id(), row.issueId(), row.buildingId(), row.contractor(), row.state(),
                 row.version(), current, proposals, row.approvedProposalVersion(), row.agreedProposalVersion(),
-                row.contractorContacted(), row.cancelReason(), row.cancelNote(), bookings, completions,
+                row.contractorContacted(), row.cancelReason(), row.cancelNote(), bookings, completions, costs,
                 row.createdAt(), row.updatedAt());
     }
 
@@ -224,6 +234,17 @@ class JdbcInterventionReadModel implements InterventionReadModel {
                 time(rs, "reported_at"),
                 Optional.ofNullable(rs.getString("rework_reason")),
                 Optional.ofNullable(rs.getObject("rework_at", LocalDateTime.class)).map(Timestamps::fromColumn)));
+    }
+
+    private static Owned<CostView> costOf(ResultSet rs, int n) throws SQLException {
+        return new Owned<>(interventionOf(rs), new CostView(
+                rs.getInt("number"),
+                rs.getBigDecimal("amount"),
+                rs.getString("currency"),
+                rs.getString("source"),
+                CostAction.fromValue(rs.getString("action")),
+                Optional.ofNullable(rs.getString("reason")),
+                time(rs, "recorded_at")));
     }
 
     private static Owned<BookingView> bookingOf(ResultSet rs, int n) throws SQLException {
