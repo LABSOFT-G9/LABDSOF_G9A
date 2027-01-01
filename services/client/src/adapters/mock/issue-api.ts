@@ -4,9 +4,14 @@ import { buildingKpis } from "@/adapters/mock/kpis";
 import { createMockEvents, type MockEvent, type MockEvents } from "@/adapters/mock/events";
 import type { MockRuntime } from "@/adapters/mock/runtime";
 import {
+  type Association,
+  type AssociationRequest,
+  type AssociationResult,
   type BuildingRole,
   type ClosureResult,
   closureReasonViolation,
+  type DuplicateCandidate,
+  type DuplicateReview,
   type HistoryEntry,
   type Issue,
   type IssueState,
@@ -80,6 +85,9 @@ export function mockIssueApi(
   const replays = new Map<string, { body: string; answer: unknown }>();
   /** Issues whose intervention Dispatch is still cancelling: they cannot be reopened yet. */
   const ending = new Set<string>();
+  /** What is decided about two issues now, by both IDs in order: one pair, whichever issue it was decided from. */
+  const pairs = new Map<string, { status: Association["status"]; reason: string; decidedAt: string }>();
+  const pairKey = (one: string, other: string) => [one, other].sort().join(":");
 
   const record = (issue: IssueRecord, entry: Omit<HistoryEntry, "sequence" | "occurredAt">) => {
     issue.history = [
@@ -133,7 +141,15 @@ export function mockIssueApi(
    */
   function project(
     me: Session | null,
-    { reporterIds: _r, history: _h, impactUserIds = [], subscriberIds = [], ...issue }: IssueRecord,
+    {
+      reporterIds: _r,
+      history: _h,
+      reportTexts: _t,
+      similar: _s,
+      impactUserIds = [],
+      subscriberIds = [],
+      ...issue
+    }: IssueRecord,
   ): Issue {
     const own = {
       impact: issue.summary ? { count: impactUserIds.length, mine: !!me && impactUserIds.includes(me.sub) } : null,
@@ -250,6 +266,112 @@ export function mockIssueApi(
         events.publish({ type: action === "closure" ? "IssueResolved" : "IssueCancelled", issueId });
       }
       return result;
+    });
+  }
+
+  const reportTexts = (issue: IssueRecord) => [
+    ...(issue.reportTexts ?? []),
+    ...reports.filter((report) => report.issueId === issue.issueId).map((report) => report.text),
+  ];
+
+  function administered(me: Session | null, issueId: string): IssueRecord {
+    const issue = findIssue(me, issueId);
+    if (!administers(me, issue.buildingId)) {
+      throw new ApiError(403, "FORBIDDEN", "Only the building's administrators may do this.", "mock-correlation-id");
+    }
+    return issue;
+  }
+
+  function reviewDuplicates(issueId: string): DuplicateReview {
+    const issue = administered(caller(), issueId);
+    const others = issues.filter((other) => other.buildingId === issue.buildingId && other !== issue);
+    const summary = ({ issueId, version, state, areaLabel, createdAt }: IssueRecord) => ({
+      issueId,
+      version,
+      state,
+      areaLabel,
+      createdAt,
+    });
+    return {
+      issueId,
+      version: issue.version,
+      source: "rules",
+      rulesVersion: "duplicate-candidates-v1",
+      windowDays: 14,
+      reports: reportTexts(issue),
+      candidates: others.flatMap((other): DuplicateCandidate[] => {
+        const match = issue.similar?.find((similar) => similar.issueId === other.issueId);
+        if (!match || !isOpen(issue.state) || !isOpen(other.state) || pairs.has(pairKey(issueId, other.issueId))) {
+          return [];
+        }
+        const apart = Math.abs(Date.parse(issue.createdAt) - Date.parse(other.createdAt));
+        return [
+          {
+            ...summary(other),
+            hoursApart: Math.floor(apart / 3_600_000),
+            sharedWords: [...match.sharedWords],
+            sameCategory: !!issue.triage && issue.triage.category === other.triage?.category,
+            reports: reportTexts(other),
+          },
+        ];
+      }),
+      associations: others.flatMap((other): Association[] => {
+        const pair = pairs.get(pairKey(issueId, other.issueId));
+        return pair ? [{ ...summary(other), ...pair }] : [];
+      }),
+    };
+  }
+
+  /** `IssueLinking`: who may act, every field, the other issue (404), both versions, then what is already decided. */
+  function decideAssociation(
+    issueId: string,
+    version: number,
+    input: AssociationRequest,
+    key: string,
+  ): AssociationResult {
+    const me = caller();
+    const issue = administered(me, issueId);
+    const reasonProblem = closureReasonViolation(input.reason, true);
+    if (reasonProblem) throw validationError([{ path: ["reason"], message: reasonProblem }]);
+    return idempotent(me, "associations", key, { issueId, version, ...input }, (): AssociationResult => {
+      const other = issues.find((i) => i.issueId === input.otherIssueId && i.buildingId === issue.buildingId);
+      if (!other) throw notFound();
+      const stale = version !== issue.version ? issue : input.otherVersion !== other.version ? other : null;
+      if (stale) {
+        throw new ApiError(409, "VERSION_CONFLICT", "The issue changed since you loaded it.", "mock-correlation-id", {
+          currentVersion: stale.version,
+          currentState: stale.state,
+        });
+      }
+      const pair = pairKey(issueId, other.issueId);
+      const current = pairs.get(pair)?.status ?? null;
+      if ((input.action === "undo") === (current === null)) {
+        throw new ApiError(
+          409,
+          "ASSOCIATION_CONFLICT",
+          "It does not fit what is already decided.",
+          "mock-correlation-id",
+          { currentStatus: current },
+        );
+      }
+      const status = input.action === "undo" ? null : input.action === "confirm" ? "linked" : "rejected";
+      const reason = input.reason.trim();
+      if (status) pairs.set(pair, { status, reason, decidedAt: clock.now().toISOString() });
+      else pairs.delete(pair);
+      for (const [changed, related] of [
+        [issue, other],
+        [other, issue],
+      ] as const) {
+        changed.version += 1;
+        record(changed, {
+          type: status ? `duplicate_${status}` : "duplicate_undone",
+          visibility: "internal",
+          actorRole: "administrator",
+          reason,
+          relatedIssueId: related.issueId,
+        });
+      }
+      return { issueId, version: issue.version, otherIssueId: other.issueId, otherVersion: other.version, status };
     });
   }
 
@@ -509,6 +631,11 @@ export function mockIssueApi(
 
     reopenIssue: (issueId, version, reopening, key) =>
       runtime.call(() => decideClosure("reopening", issueId, version, key, { ...reopening }, true)),
+
+    getDuplicates: (issueId) => runtime.call(() => reviewDuplicates(issueId)),
+
+    associate: (issueId, version, association, key) =>
+      runtime.call(() => decideAssociation(issueId, version, association, key)),
 
     setImpact: (issueId, affected) =>
       runtime.call(() => {

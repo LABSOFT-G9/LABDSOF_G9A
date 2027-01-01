@@ -1,8 +1,11 @@
 import type {
   Area,
+  AssociationRequest,
+  AssociationResult,
   BuildingKpis,
   ClosureRequest,
   ClosureResult,
+  DuplicateReview,
   History,
   Impact,
   Issue,
@@ -99,6 +102,23 @@ export interface IssueApi {
     reopening: ReopeningRequest,
     idempotencyKey: string,
   ): Promise<ClosureResult>;
+
+  /**
+   * Issues that may be the same fault as this one, with the reasons and both reports' text, and the pairs already
+   * decided (US-05). Administrators only.
+   */
+  getDuplicates(issueId: string, signal?: AbortSignal): Promise<DuplicateReview>;
+
+  /**
+   * Confirm or reject that two issues are the same fault, or undo that (US-05). Neither issue is merged or closed.
+   * `version` is sent as `If-Match`, and the other issue's version is in the body: a change to either answers `409`.
+   */
+  associate(
+    issueId: string,
+    version: number,
+    association: AssociationRequest,
+    idempotencyKey: string,
+  ): Promise<AssociationResult>;
 
   /**
    * Say the issue affects the caller (`true`) or withdraw that (`false`). Only the caller's own contribution changes;

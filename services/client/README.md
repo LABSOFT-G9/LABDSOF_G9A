@@ -359,6 +359,16 @@ keyboard pass each UI story records in its PR.
     takes 15 seconds to cancel (`MOCK_CANCELLATION_MS`), and one confirmed by hand is cancelled at once. To try it in
     `npm run dev`: as Administrator A, report completion on "Unit 2B", then validate it and reopen it; as Administrator
     B, close "Roof terrace" manually and watch the pending cancellation.
+- US-05 (possible duplicates) reads `GET /issues/{id}/duplicate-candidates` and sends `POST /issues/{id}/associations`.
+  On the issue page a "Possible duplicates" card shows the building's administrators the other issues that may be the
+  same fault, with both reports side by side and why each one is suggested. They link the two, mark them as different
+  or undo that, always with a reason.
+  - A decision is sent with both issues' versions as shown. After a conflict the form offers a reload and starts again,
+    because the pair may have been decided meanwhile.
+  - The card loads on its own: when it fails or finds nothing, triage and closure work as before. Residents never see
+    it, and the client does not ask for it on their behalf.
+  - The mock Issue suggests one fixed pair and does not compare text. To try it in `npm run dev`: as Administrator A,
+    open "Stairwell".
 - US-10-02 (in-app notifications) reads the Notification service's inbox as merged in #163 (US-10-01):
   `GET /notifications`, `/unread-count`, `POST /notifications/{id}/read` and `/read-all`, under `/api/notifications`.
   - The client writes each notification's text from its `templateKey` and `params`, and shows the service's `title` for
@@ -377,5 +387,7 @@ keyboard pass each UI story records in its PR.
 - The edge ignores a return path on sign-in and always lands on `/`; the client keeps it in `sessionStorage` instead
   (#80). The CSRF header and the edge paths match EN-02-04 (#139) but are untested against the real edge until it
   reaches dev.
-- `npm audit` reports moderate advisories in `glob`/`minimatch` under `workbox-build`, a build-time dependency of
-  vite-plugin-pwa 2.0.0. The production dependencies report none.
+- `package.json`'s `overrides` gives `workbox-build` (a build-time dependency of vite-plugin-pwa 2.0.0) `glob` 14.0.6
+  instead of the `^11` it asks for, because glob 11 and its `minimatch` 10 have moderate advisories. The service
+  worker precaches the same 81 files as with glob 11. Remove the override once a `workbox-build` release accepts a fixed
+  `glob`. `npm audit` reports no advisories.

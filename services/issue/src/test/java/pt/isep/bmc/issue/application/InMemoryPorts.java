@@ -13,12 +13,15 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.function.Supplier;
+import pt.isep.bmc.issue.application.command.NotificationRequests;
+import pt.isep.bmc.issue.application.port.out.AssociationRepository;
 import pt.isep.bmc.issue.application.port.out.BuildingRepository;
 import pt.isep.bmc.issue.application.port.out.ClosureDecisionRepository;
 import pt.isep.bmc.issue.application.port.out.CriticalCheckLog;
 import pt.isep.bmc.issue.application.port.out.CriticalSignalRepository;
 import pt.isep.bmc.issue.application.port.out.DispatchEventLog;
 import pt.isep.bmc.issue.application.port.out.DuplicateIdempotencyKeyException;
+import pt.isep.bmc.issue.application.port.out.DuplicateReadModel;
 import pt.isep.bmc.issue.application.port.out.EventOutbox;
 import pt.isep.bmc.issue.application.port.out.IdGenerator;
 import pt.isep.bmc.issue.application.port.out.IdempotencyRecord;
@@ -27,7 +30,6 @@ import pt.isep.bmc.issue.application.port.out.IdempotencyStore;
 import pt.isep.bmc.issue.application.port.out.ImpactRepository;
 import pt.isep.bmc.issue.application.port.out.InterventionRepository;
 import pt.isep.bmc.issue.application.port.out.IssueRepository;
-import pt.isep.bmc.issue.application.command.NotificationRequests;
 import pt.isep.bmc.issue.application.port.out.MembershipRepository;
 import pt.isep.bmc.issue.application.port.out.OutboxEvent;
 import pt.isep.bmc.issue.application.port.out.ReportRepository;
@@ -36,22 +38,27 @@ import pt.isep.bmc.issue.application.port.out.SummaryRepository;
 import pt.isep.bmc.issue.application.port.out.TransactionRunner;
 import pt.isep.bmc.issue.application.port.out.TriageDecisionRepository;
 import pt.isep.bmc.issue.application.port.out.TriageSuggestionRepository;
+import pt.isep.bmc.issue.application.query.AssociationView;
 import pt.isep.bmc.issue.domain.building.Area;
 import pt.isep.bmc.issue.domain.building.AreaId;
 import pt.isep.bmc.issue.domain.building.BuildingId;
 import pt.isep.bmc.issue.domain.dispatch.DispatchEventRecord;
 import pt.isep.bmc.issue.domain.dispatch.InterventionProjection;
-import pt.isep.bmc.issue.domain.issue.CriticalCheckStatus;
+import pt.isep.bmc.issue.domain.event.NotificationRequested;
+import pt.isep.bmc.issue.domain.issue.AssociationDecision;
+import pt.isep.bmc.issue.domain.issue.AssociationStatus;
 import pt.isep.bmc.issue.domain.issue.ClosureDecision;
+import pt.isep.bmc.issue.domain.issue.ComparableIssue;
+import pt.isep.bmc.issue.domain.issue.CriticalCheckStatus;
 import pt.isep.bmc.issue.domain.issue.CriticalSignal;
 import pt.isep.bmc.issue.domain.issue.Issue;
 import pt.isep.bmc.issue.domain.issue.IssueHistoryEntry;
 import pt.isep.bmc.issue.domain.issue.IssueId;
+import pt.isep.bmc.issue.domain.issue.IssuePair;
 import pt.isep.bmc.issue.domain.issue.IssueSummary;
 import pt.isep.bmc.issue.domain.issue.TriageDecision;
 import pt.isep.bmc.issue.domain.issue.TriageSuggestion;
 import pt.isep.bmc.issue.domain.membership.BuildingAccess;
-import pt.isep.bmc.issue.domain.event.NotificationRequested;
 import pt.isep.bmc.issue.domain.membership.Membership;
 import pt.isep.bmc.issue.domain.membership.UserId;
 import pt.isep.bmc.issue.domain.report.Report;
@@ -75,6 +82,8 @@ public final class InMemoryPorts implements TransactionRunner, MembershipReposit
     public final Map<IdempotencyScope, IdempotencyRecord> keys = new HashMap<>();
     public final List<TriageDecision> decisions = new ArrayList<>();
     public final List<ClosureDecision> closures = new ArrayList<>();
+    public final List<AssociationDecision> associationDecisions = new ArrayList<>();
+    public final Map<IssuePair, AssociationDecision> associations = new java.util.LinkedHashMap<>();
     public final List<TriageSuggestion> suggestions = new ArrayList<>();
     public final List<IssueSummary> summaries = new ArrayList<>();
     public final List<Mark> confirmations = new ArrayList<>();
@@ -433,6 +442,83 @@ public final class InMemoryPorts implements TransactionRunner, MembershipReposit
                         .count();
             }
         };
+    }
+
+    /** Decisions about duplicates (US-05), appended and undone with the transaction. */
+    public AssociationRepository associationRepository() {
+        return new AssociationRepository() {
+            @Override
+            public Optional<AssociationStatus> statusOf(IssuePair pair) {
+                return Optional.ofNullable(associations.get(pair)).flatMap(AssociationDecision::resultingStatus);
+            }
+
+            @Override
+            public void add(AssociationDecision decision) {
+                associationDecisions.add(decision);
+                AssociationDecision previous = decision.resultingStatus().isPresent()
+                        ? associations.put(decision.pair(), decision)
+                        : associations.remove(decision.pair());
+                journal(() -> {
+                    associationDecisions.remove(decision);
+                    if (previous == null) {
+                        associations.remove(decision.pair());
+                    } else {
+                        associations.put(decision.pair(), previous);
+                    }
+                });
+            }
+
+            @Override
+            public Optional<AssociationDecision> find(IssueId issueId, long resultingVersion) {
+                return associationDecisions.stream()
+                        .filter(d -> d.pair().first().equals(issueId) || d.pair().second().equals(issueId))
+                        .filter(d -> d.versionOf(issueId) == resultingVersion)
+                        .findFirst();
+            }
+        };
+    }
+
+    /** What the duplicate rules compare (US-05), read from the issues and reports held here. */
+    public DuplicateReadModel duplicateReadModel() {
+        return new DuplicateReadModel() {
+            @Override
+            public Optional<ComparableIssue> findComparable(IssueId id) {
+                return InMemoryPorts.this.find(id).map(InMemoryPorts.this::comparable);
+            }
+
+            @Override
+            public List<ComparableIssue> findOpenInSameArea(ComparableIssue subject, Instant from, Instant to,
+                                                            int limit) {
+                return issues.stream()
+                        .filter(issue -> !issue.id().equals(subject.id()))
+                        .filter(issue -> issue.buildingId().equals(subject.buildingId()))
+                        .filter(issue -> issue.areaId().equals(subject.areaId()))
+                        .filter(issue -> issue.state().isOpen())
+                        .filter(issue -> !issue.createdAt().isBefore(from) && !issue.createdAt().isAfter(to))
+                        .limit(limit)
+                        .map(InMemoryPorts.this::comparable)
+                        .toList();
+            }
+
+            @Override
+            public List<AssociationView> findAssociations(IssueId id) {
+                return associations.values().stream()
+                        .filter(d -> d.pair().first().equals(id) || d.pair().second().equals(id))
+                        .map(d -> {
+                            Issue other = InMemoryPorts.this.find(d.otherThan(id)).orElseThrow();
+                            return new AssociationView(other.id(), other.version(), other.state(),
+                                    areas.get(other.areaId()).label(), other.createdAt(),
+                                    d.resultingStatus().orElseThrow(), d.decidedAt(), d.reason());
+                        })
+                        .toList();
+            }
+        };
+    }
+
+    private ComparableIssue comparable(Issue issue) {
+        return new ComparableIssue(issue.id(), issue.buildingId(), issue.areaId(), areas.get(issue.areaId()).label(),
+                issue.state(), issue.version(), issue.createdAt(), issue.category(),
+                findByIssue(issue.id()).stream().map(Report::text).toList());
     }
 
     /** Closure decisions (US-09-02), appended and undone with the transaction. */

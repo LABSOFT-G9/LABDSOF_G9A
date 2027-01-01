@@ -158,6 +158,8 @@ describe("mockIssueApi triage and history (same rules as the Issue service)", ()
   const roof = "0199f2a1-0000-7000-8000-000000002004"; // Building B
   const lift = "0199f2a1-0000-7000-8000-000000002006"; // Building A, in coordination, Resident A2's (US-08)
   const critical = "0199f2a1-0000-7000-8000-000000002005"; // Building B, fallback suggestion, critical alert
+  const leak = "0199f2a1-0000-7000-8000-000000002007"; // Building A, Resident A1's; the next one may be a duplicate (US-05)
+  const sameLeak = "0199f2a1-0000-7000-8000-000000002008"; // Building A, Resident A2's
   const decision = { category: "electrical", urgency: "high", reason: "Exposed wiring by the door." } as const;
 
   function world() {
@@ -173,11 +175,11 @@ describe("mockIssueApi triage and history (same rules as the Issue service)", ()
   it("lists the administered buildings' issues, and residents their own and their building's shared ones", async () => {
     const { as } = world();
     const ids = async (persona: string) => (await as(persona).list({})).items.map((i) => i.issueId).sort();
-    expect(await ids("administrator-a")).toEqual([suggested, pending, scheduled, lift].sort());
+    expect(await ids("administrator-a")).toEqual([suggested, pending, scheduled, lift, leak, sameLeak].sort());
     expect(await ids("administrator-b")).toEqual([roof, critical].sort());
     // The garage issue is shared with Building A, so Resident A1 sees it too; Building B's residents do not.
-    expect(await ids("resident-a1")).toEqual([suggested, pending, scheduled].sort());
-    expect(await ids("resident-a2")).toEqual([pending, lift].sort());
+    expect(await ids("resident-a1")).toEqual([suggested, pending, scheduled, leak].sort());
+    expect(await ids("resident-a2")).toEqual([pending, lift, sameLeak].sort());
   });
 
   it("pages the list, and never puts the triage reason in it", async () => {

@@ -474,6 +474,9 @@ export const en = {
       issue_resolved: "Issue resolved",
       issue_cancelled: "Issue cancelled",
       issue_reopened: "Issue reopened",
+      duplicate_linked: "Linked to another issue as the same fault",
+      duplicate_rejected: "Marked as different from another issue",
+      duplicate_undone: "Decision about another issue undone",
       other: "Update",
     },
     suggestedBy: {
@@ -1036,6 +1039,73 @@ export const en = {
       conflictBody: "Someone changed it before you. Nothing was sent. Reload to see it as it is now.",
       notAllowedTitle: "Not possible now",
       notAllowed: (state: string) => `It is now “${state}”. Nothing was sent.`,
+    },
+  },
+  duplicates: {
+    title: "Possible duplicates",
+    hint: (days: number) =>
+      `Open issues in the same area, reported within ${days} days, whose reports use similar words. Similar words are not proof: compare the reports before you decide.`,
+    source: "Suggested by rules, without AI.",
+    empty: "No similar issue found. You can triage and coordinate this issue as usual.",
+    thisReport: "This issue's report",
+    otherReport: "The other issue's report",
+    noReport: "No report text.",
+    why: "Why it is suggested",
+    sameArea: (area: string) => `Same area: ${area}`,
+    apart: (hours: number) =>
+      hours < 1
+        ? "Reported less than an hour apart"
+        : hours < 48
+          ? `Reported ${hours} ${hours === 1 ? "hour" : "hours"} apart`
+          : `Reported ${Math.floor(hours / 24)} days apart`,
+    sharedWords: (words: readonly string[]) => `Similar words: ${words.join(", ")}`,
+    sameCategory: "Same category decided for both",
+    candidate: (when: string) => `Issue reported ${when}`,
+    openOther: "Open the other issue",
+    decided: "Already decided",
+    statuses: { linked: "Same fault", rejected: "Different faults" },
+    decidedAt: (when: string) => `Decided ${when}`,
+    reasonLabel: "Reason",
+    reasonHint: "Up to 500 characters. Visible to the building's administrators only.",
+    reasonCount: (count: number, max: number) => `${count} of ${max} characters`,
+    back: "Back",
+    actions: {
+      confirm: {
+        open: "Same fault",
+        title: "Link the two issues as the same fault",
+        intro:
+          "Both issues and their reports stay as they are: nothing is merged, closed or sent. You can undo the link later.",
+        submit: "Link the issues",
+        submitting: "Linking…",
+        done: "The issues are linked.",
+      },
+      reject: {
+        open: "Different faults",
+        title: "Mark the two issues as different faults",
+        intro: "The other issue is no longer suggested here. You can undo this later.",
+        submit: "Mark as different",
+        submitting: "Saving…",
+        done: "Marked as different faults.",
+      },
+      undo: {
+        open: "Undo",
+        title: "Undo the decision about the two issues",
+        intro: "Both issues and their reports stay. The earlier decision and its reason stay in the history.",
+        submit: "Undo the decision",
+        submitting: "Undoing…",
+        done: "The decision was undone.",
+      },
+    },
+    errors: {
+      reason: {
+        required: "Write a reason.",
+        too_long: "Use at most 500 characters.",
+        invalid_characters: "Remove the characters that cannot be shown.",
+      } as Record<string, string>,
+      unknown: "Check this field.",
+      conflictTitle: "One of the two issues changed",
+      conflictBody: "Nothing was saved. Reload to see both issues as they are now, then decide.",
+      reload: "Reload",
     },
   },
   closure: {

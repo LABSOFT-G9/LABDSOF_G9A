@@ -273,6 +273,18 @@ public final class Issue {
         return moveTo(IssueState.IN_TRIAGE, now);
     }
 
+    /**
+     * An administrator decided whether this issue and another one are the same
+     * fault, or took that back (US-05). Only the version moves, in any state:
+     * a decision based on a page that did not show this one is then refused.
+     *
+     * @throws VersionConflictException if the issue has changed since {@code expectedVersion}
+     */
+    public Issue recordAssociation(long expectedVersion, Instant now) {
+        checkVersion(expectedVersion);
+        return moveTo(state, now);
+    }
+
     private void checkVersion(long expectedVersion) {
         if (expectedVersion != version) {
             throw new VersionConflictException(version, state.value());

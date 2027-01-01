@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import {
   Ban,
   CalendarCheck,
@@ -11,6 +12,8 @@ import {
   HandHelping,
   Hourglass,
   Inbox,
+  Link2,
+  Link2Off,
   Lock,
   type LucideIcon,
   Megaphone,
@@ -21,6 +24,7 @@ import {
   ThumbsDown,
   ThumbsUp,
   Undo2,
+  Unlink,
   UserCheck,
 } from "lucide-react";
 import { type HistoryEntry, KNOWN_HISTORY_TYPES, type KnownHistoryType } from "@/contracts/issue";
@@ -52,6 +56,9 @@ const ICONS: Record<KnownHistoryType, LucideIcon> = {
   issue_resolved: CircleCheck,
   issue_cancelled: CircleSlash,
   issue_reopened: Undo2,
+  duplicate_linked: Link2,
+  duplicate_rejected: Link2Off,
+  duplicate_undone: Unlink,
 };
 
 const isKnown = (type: string): type is KnownHistoryType => (KNOWN_HISTORY_TYPES as readonly string[]).includes(type);
@@ -102,6 +109,17 @@ export function IssueHistory({ entries }: { entries: readonly HistoryEntry[] }) 
               {entry.category && entry.urgency ? (
                 <p>
                   {t.issues.categories[entry.category]} · {t.issues.urgency[entry.urgency]}
+                </p>
+              ) : null}
+              {entry.relatedIssueId ? (
+                <p>
+                  <Link
+                    to="/issues/$issueId"
+                    params={{ issueId: entry.relatedIssueId }}
+                    className="underline underline-offset-4"
+                  >
+                    {t.duplicates.openOther}
+                  </Link>
                 </p>
               ) : null}
               {entry.reason ? (
