@@ -291,6 +291,11 @@ keyboard pass each UI story records in its PR.
   cancelled issue); it learns the issue through the Issue port, which a contractor may not read, so for them that last
   check is skipped. To try it in `npm run dev`: as the Contractor persona open "Unit 2B" under Requests, start the work
   and report it; then as Administrator A open the issue and send it back.
+- US-11 (cost) sends `PUT /interventions/{id}/cost` and reads `costs` on both views. The "Work" card, on the issue page
+  and on the contractor's request page, shows the current cost or "Not provided", and every value saved with its source.
+  The contractor proposes; an administrator confirms or corrects with a reason the contractor does not see, also once the
+  work is closed. `85` and `85,50` are sent as `85.00` and `85.50`. To try it in `npm run dev`: as the Contractor persona
+  open "Unit 2B" under Requests and propose a cost; then as Administrator A open the issue and confirm it.
 - US-09-03 (closure) sends `POST /issues/{id}/closure`, `/cancellation` and `/reopening` as built in Issue (US-09-02,
   #182). On the issue page a "Closure" card lets the building's
   administrators validate the reported work, close the issue manually, cancel it for good, or reopen a resolved one.

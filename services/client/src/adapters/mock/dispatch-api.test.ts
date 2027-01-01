@@ -585,3 +585,58 @@ describe("mockDispatchApi work and completion (US-09, same rules as the Dispatch
     });
   });
 });
+
+describe("mockDispatchApi cost (US-11, same rules as the Dispatch service)", () => {
+  const UNIT_2B_INTERVENTION = "0199f2a2-0000-7000-8000-000000000001";
+  const cost = { amount: "123.45", currency: "EUR", source: "Invoice 12" };
+
+  it("keeps the proposal, the confirmation and the correction, and moves no state", async () => {
+    const identity = createMockIdentity();
+    const api = mockDispatchApi(identity, runtime, clock, true);
+    identity.set("contractor");
+    await expect(api.recordCost(UNIT_2B_INTERVENTION, 5, cost, "p1")).resolves.toMatchObject({
+      version: 6,
+      action: "proposed",
+    });
+    identity.set("administrator-a");
+    await api.recordCost(UNIT_2B_INTERVENTION, 6, { ...cost, reason: "Matches the invoice." }, "a1");
+    await expect(
+      api.recordCost(UNIT_2B_INTERVENTION, 7, { ...cost, amount: "0.00", reason: "Under guarantee." }, "a2"),
+    ).resolves.toMatchObject({ number: 3, action: "corrected" });
+
+    identity.set("contractor");
+    const request = await api.getAssignment(UNIT_2B_INTERVENTION);
+    expect(request.state).toBe("booked");
+    expect(request.costs.map((c) => [c.amount, c.action, c.reason])).toEqual([
+      ["123.45", "proposed", null],
+      ["123.45", "confirmed", null],
+      ["0.00", "corrected", null],
+    ]);
+    await expect(rejection(api.recordCost(UNIT_2B_INTERVENTION, 8, cost, "p2"))).resolves.toMatchObject({
+      status: 422,
+      code: "COST_ALREADY_CONFIRMED",
+    });
+  });
+
+  it("checks who, then the fields, then the version, and replays a repeated save", async () => {
+    await expect(
+      rejection(world("administrator-b").recordCost(UNIT_2B_INTERVENTION, 5, cost, "x")),
+    ).resolves.toMatchObject({ status: 404 });
+    const admin = world("administrator-a");
+    const invalid = await rejection(
+      admin.recordCost(UNIT_2B_INTERVENTION, 99, { amount: "-1.00", currency: "USD", source: " " }, "a0"),
+    );
+    expect(invalid!.extensions["errors"]).toEqual([
+      { field: "amount", reason: "negative" },
+      { field: "currency", reason: "unsupported" },
+      { field: "source", reason: "required" },
+      { field: "reason", reason: "required" },
+    ]);
+    const confirmed = { ...cost, reason: "Checked." };
+    await expect(rejection(admin.recordCost(UNIT_2B_INTERVENTION, 4, confirmed, "a1"))).resolves.toMatchObject({
+      code: "VERSION_CONFLICT",
+    });
+    const first = await admin.recordCost(UNIT_2B_INTERVENTION, 5, confirmed, "a2");
+    await expect(admin.recordCost(UNIT_2B_INTERVENTION, 5, confirmed, "a2")).resolves.toEqual(first);
+  });
+});

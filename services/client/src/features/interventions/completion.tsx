@@ -102,7 +102,7 @@ export function CompletionHistory({ completions, now }: { completions: readonly 
 }
 
 /** A `409` from a work command: someone changed the intervention first, or it (or the issue) moved on. */
-function ConflictAlert({ error, onReload }: { error: ApiError; onReload: () => void }) {
+export function ConflictAlert({ error, onReload }: { error: ApiError; onReload: () => void }) {
   const invalid = error.code === "INVALID_TRANSITION";
   return (
     <Alert variant="destructive">
@@ -131,7 +131,7 @@ export function WorkNotice({ children }: { children: ReactNode }) {
 }
 
 /** What every work form shares: the version it is based on, the idempotency key, and the reload after a conflict. */
-interface WorkTarget {
+export interface WorkTarget {
   readonly interventionId: string;
   readonly version: number;
   /** Fetches the intervention again; resolves to its version now, if it is still there. */

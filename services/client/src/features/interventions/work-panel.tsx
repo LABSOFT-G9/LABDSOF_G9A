@@ -12,6 +12,7 @@ import {
   StartWork,
   WorkNotice,
 } from "@/features/interventions/completion";
+import { CostSection } from "@/features/interventions/cost";
 import { interventionStateText, isWorkState } from "@/features/interventions/form-helpers";
 import { t } from "@/shared/i18n";
 import { Badge } from "@/shared/ui/badge";
@@ -94,6 +95,15 @@ function AdministratorWork({ intervention, now }: { intervention: Intervention; 
           </Button>
         )
       ) : null}
+
+      <Separator />
+      <CostSection
+        costs={intervention.costs}
+        target={target}
+        scope={{ issueId: intervention.issueId }}
+        byAdministrator
+        canRecord={isWorkState(intervention.state)}
+      />
     </div>
   );
 }
@@ -172,6 +182,14 @@ export function ContractorWork({ request }: { request: Assignment }) {
             />
           </>
         ) : null}
+        <Separator />
+        <CostSection
+          costs={request.costs}
+          target={target}
+          scope={{ contractor: true }}
+          byAdministrator={false}
+          canRecord={isWorkState(request.state)}
+        />
       </CardContent>
     </Card>
   );

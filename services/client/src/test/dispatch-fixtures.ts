@@ -2,6 +2,7 @@ import type {
   Assignment,
   Booking,
   Completion,
+  CostRecord,
   EligibleContractor,
   EligibleContractors,
   Intervention,
@@ -90,6 +91,7 @@ export function intervention(overrides: Partial<Intervention> = {}): Interventio
     bookings: current ? [current] : [],
     cancellation: null,
     completions: [],
+    costs: [],
     createdAt: "2026-11-27T10:00:00Z",
     updatedAt: "2026-11-28T10:00:00Z",
     ...overrides,
@@ -120,6 +122,7 @@ export function assignment(overrides: Partial<Assignment> = {}): Assignment {
     proposals: [sent],
     booking: null,
     completions: [],
+    costs: [],
     updatedAt: "2026-11-27T11:00:00Z",
     ...overrides,
   };
@@ -136,6 +139,20 @@ export function completion(overrides: Partial<Completion> = {}): Completion {
     reportedAt: "2026-12-03T11:00:00Z",
     reworkReason: null,
     reworkRequestedAt: null,
+    ...overrides,
+  };
+}
+
+/** The contractor's first cost (`CostResponse`): proposed, not confirmed. */
+export function costRecord(overrides: Partial<CostRecord> = {}): CostRecord {
+  return {
+    number: 1,
+    amount: "123.45",
+    currency: "EUR",
+    source: "Invoice 12",
+    action: "proposed",
+    reason: null,
+    recordedAt: "2026-12-03T11:30:00Z",
     ...overrides,
   };
 }

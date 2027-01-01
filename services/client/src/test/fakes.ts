@@ -53,6 +53,7 @@ export function stubDispatchApi(overrides: Partial<DispatchApi> = {}): DispatchA
     startWork: unused("startWork"),
     reportCompletion: unused("reportCompletion"),
     requestRework: unused("requestRework"),
+    recordCost: unused("recordCost"),
     ...overrides,
   };
 }

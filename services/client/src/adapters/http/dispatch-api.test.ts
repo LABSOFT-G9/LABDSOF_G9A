@@ -204,4 +204,17 @@ describe("httpDispatchApi (US-09 work and completion)", () => {
     expect(url).toBe("/api/dispatch/interventions/v%2F1/rework");
     expect(JSON.parse(init.body as string)).toEqual({ reason: "The tap still drips." });
   });
+
+  it("puts the cost on the version it was based on", async () => {
+    const { api, fetcher } = setup({ interventionId: "v/1", version: 8, number: 1, action: "proposed" });
+    const cost = { amount: "85.00", currency: "EUR", source: "Invoice 12" };
+    await expect(api.recordCost("v/1", 7, cost, "key-4")).resolves.toMatchObject({ version: 8, action: "proposed" });
+    const { url, init } = lastCall(fetcher);
+    expect(url).toBe("/api/dispatch/interventions/v%2F1/cost");
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body as string)).toEqual(cost);
+    const headers = new Headers(init.headers);
+    expect(headers.get("If-Match")).toBe('"7"');
+    expect(headers.get("Idempotency-Key")).toBe("key-4");
+  });
 });

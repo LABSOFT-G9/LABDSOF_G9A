@@ -11,6 +11,10 @@ import {
   type ContractorReplaced,
   COMPLETION_SUMMARY_MAX,
   COMPLETION_SUMMARY_MIN,
+  COST_REASON_MAX,
+  COST_SOURCE_MAX,
+  costAmountViolation,
+  type CostRecorded,
   type DraftReceipt,
   EXECUTION_REASON_MAX,
   type ExecutionResult,
@@ -245,6 +249,7 @@ export function seedInterventions(now: Date): InterventionRecord[] {
       | "proposals"
       | "approvedProposalVersion"
       | "completions"
+      | "costs"
     >,
   ): InterventionRecord => {
     const issue = issues.find((i) => i.issueId === rest.issueId)!;
@@ -262,6 +267,7 @@ export function seedInterventions(now: Date): InterventionRecord[] {
       proposals: [proposal],
       approvedProposalVersion: 1,
       completions: [],
+      costs: [],
       ...rest,
       bookings: rest.booking ? [rest.booking] : [],
     };
@@ -452,6 +458,7 @@ export function mockDispatchApi(
       : null,
     // The administrator's reason for reporting on their behalf is not the contractor's to see.
     completions: record.completions.map((c) => ({ ...c, reason: null })),
+    costs: record.costs.map((c) => ({ ...c, reason: null })),
     updatedAt: record.updatedAt,
   });
 
@@ -660,6 +667,7 @@ export function mockDispatchApi(
           bookings: [],
           cancellation: null,
           completions: [],
+          costs: [],
           createdAt: now,
           updatedAt: now,
         };
@@ -1201,6 +1209,67 @@ export function mockDispatchApi(
           body,
           "ReworkRequested",
         );
+      }),
+
+    recordCost: (id, version, cost, idempotencyKey) =>
+      runtime.call(async () => {
+        const me = caller();
+        const index = interventions.findIndex((i) => i.interventionId === id);
+        const current = interventions[index];
+        // The assigned contractor proposes; an administrator of the building confirms or corrects; `404` otherwise.
+        const byContractor = !!current && isAssigned(me, current);
+        if (!current || (!byContractor && !administers(me, current.buildingId))) throw notFound();
+
+        const scopedKey = `${me?.sub ?? "anonymous"}:cost:${id}:${idempotencyKey}`;
+        const body = JSON.stringify({ version, cost });
+        const previous = replayed<CostRecorded>(scopedKey, body);
+        if (previous) return previous;
+
+        const errors: { field: string; reason: string }[] = [];
+        const amount = costAmountViolation(cost.amount);
+        if (amount) errors.push({ field: "amount", reason: amount });
+        if (!cost.currency?.trim()) errors.push({ field: "currency", reason: "required" });
+        else if (cost.currency !== "EUR") errors.push({ field: "currency", reason: "unsupported" });
+        const source = textViolation(cost.source, 1, COST_SOURCE_MAX);
+        if (source) errors.push({ field: "source", reason: source });
+        const reason = byContractor ? null : textViolation(cost.reason, 1, COST_REASON_MAX);
+        if (reason) errors.push({ field: "reason", reason });
+        if (errors.length > 0) throw validationFailed(errors);
+
+        requireCurrent(current, version, ["booked", "in_progress", "completion_reported", "closed"]);
+        const latest = current.costs.at(-1);
+        if (byContractor && latest && latest.action !== "proposed") {
+          throw new ApiError(
+            422,
+            "COST_ALREADY_CONFIRMED",
+            "An administrator already confirmed the cost.",
+            "mock-correlation-id",
+          );
+        }
+        const now = clock.now().toISOString();
+        const saved = {
+          number: current.costs.length + 1,
+          amount: cost.amount,
+          currency: cost.currency,
+          source: cost.source.trim(),
+          action: byContractor
+            ? ("proposed" as const)
+            : latest && latest.amount !== cost.amount
+              ? ("corrected" as const)
+              : ("confirmed" as const),
+          reason: byContractor ? null : (cost.reason ?? "").trim(),
+          recordedAt: now,
+        };
+        const next = { ...current, version: current.version + 1, costs: [...current.costs, saved], updatedAt: now };
+        interventions[index] = next;
+        const answer: CostRecorded = {
+          interventionId: id,
+          version: next.version,
+          number: saved.number,
+          action: saved.action,
+        };
+        replays.set(scopedKey, { body, answer });
+        return answer;
       }),
   };
 }
