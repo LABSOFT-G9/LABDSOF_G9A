@@ -1,148 +1,111 @@
-# Proposal: a landing-only production site, with the full platform run locally
+# Proposal: keep a front-page-only fallback site on an ISEP server
+
+**Status:** proposed, for the team to decide. Rewritten on 2027-01-01. The first version (2026-12-23) proposed a front-page-only site as production; that no longer applies, because production has run in AWS since 2026-12-26 ([#84](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/84)).
 
 ## The idea
 
-Production would serve only BMC's public front page. That covers what BMC does, the six steps, the 3D building, the roles, privacy and "About us". Nothing behind it would run: no Issue, Dispatch, Notification, AI or Keycloak.
+AWS stays the only production site. The ISEP (DEI) virtual server keeps a small second site that shows BMC's public front page and nothing else. It has no sign-in, no data and no backend.
 
-Anyone who wants the full platform runs it on their own computer with the existing local stack. The production site keeps its "Sign in" buttons, but the sign-in page shows a clear message instead of trying to sign in. The message points to the steps for running BMC locally.
+It matters most after the evaluation. `labdsof-infra` sets production up so that it *"can be removed after the showcase"* ([README](https://github.com/LABSOFT-G9/labdsof-infra#readme)). Once AWS is paused or destroyed, the fallback still shows what BMC is, at no cost.
 
-The site would run on a DEI virtual server (VS). Those are free to DEI users and can stay up indefinitely (see [Hosting](#hosting-a-dei-virtual-server)). It must be up at least for the evaluation week, and it can stay up afterwards while someone looks after it.
-
-## Why
-
-- **Cost:** running the full stack in production costs a lot of time, and some money if it isn't on DEI (see [Cost](#cost)). That means provisioning, secrets, Keycloak, databases and RabbitMQ.
-- **Little to build:** the landing page needs no backend. All its content is fixed demo data built into the client.
-- **Real product kept:** the local stack already runs the whole platform with synthetic accounts, using `compose.yaml` and `compose.local.yaml`. Dev keeps deploying the full stack on every merge to `main`, so this doesn't change.
-
-## Cost
-
-| | Full stack in production | Landing-only (this proposal) |
+| | Production (AWS) | Fallback (ISEP server, vs624) |
 | --- | --- | --- |
-| Machines | Three in the design (application, database and backup hosts; H1/H2 in `decisions-and-feedback.md`). The application host needs several GB, which has not been measured (ADR-004) | One small machine running the client's nginx image |
-| Money on a DEI VS | €0 | €0 |
-| Money on a paid VPS, for one week | Roughly €5–10 plus VAT (Hetzner hourly billing, secondary sources after the June 2026 price rise; not checked on Hetzner's live page) | Roughly €1–2 |
-| Team time | Several days of DevOps work: three hosts and the private link between them, secrets, Keycloak, MySQL, RabbitMQ, backups, the DAST gate, then watching it during the week | About a day of client work, a few hours to deploy and check, almost nothing to watch |
+| Address | https://bmc-g9.duckdns.org | https://vs-gate.dei.isep.ipp.pt:10624 |
+| Shows | The full platform | The front page; "Sign in" points to the live site and to the local steps |
+| Data and accounts | Yes, with nightly backups | None |
+| Expected life | Until the team removes it after the showcase | As long as someone looks after the server |
 
-On a DEI VS the money is €0 either way. The difference is team time and risk.
+**What it is not:** a failover. Visitors aren't redirected to it when AWS is down, and nobody can report or manage an issue there.
 
-Price sources (accessed 2026-12-23, secondary): [Better Stack](https://betterstack.com/community/guides/web-servers/hetzner-cloud-review/), [Northflank](https://northflank.com/blog/hetzner-cloud-server-price-increases), [Bitdoze](https://www.bitdoze.com/hetzner-cloud-cost-optimized-plans/), [Findstack](https://findstack.com/resources/hetzner-price-increase-2026).
+## Where it stands (2027-01-01)
 
-## Hosting: a DEI virtual server
+- Both sites answer. The fallback was built by hand on 2026-12-23, judging by its file dates, from code that isn't on `main`.
+- Its front page is newer than production's: `v1.0.0` doesn't include the landing page of [#232](https://github.com/LABSOFT-G9/LABDSOF_G9A/pull/232).
+- The code is on `feature/US-17-02-landing-only-site`, which builds on #232. The client has a build setting, `VITE_SITE_MODE=landing`, that removes the sign-in, sends protected pages to `/login`, hides the install button and calls no backend.
+- The site that is up still has the old sign-in message, which mentions only the local steps. The branch has the new one:
+  > **This site shows BMC's front page only.** The full platform runs on BMC's live site. If that is offline, you can run it on your computer with Docker. **Open the live site →** **See how to run BMC locally →**
 
-What the DEI Virtual Servers documentation says (accessed 2026-12-23), separated from what it doesn't:
+## Can the pipeline deploy it?
 
-**Stated in the documentation**
-- **Who:** *"All DEI users are allowed access to this infrastructure."* Default quota 15 per user, which can be raised for projects or classes ([credit](https://vs-gate.dei.isep.ipp.pt:10124/credit.html)).
-- **Staying up:** a started VS has a 30-day timer (DTR) and stops when it reaches zero. *"If you press this button once a month, your VS will never be stopped"* ("Reset DTR" on the VS dashboard). A VS stopped for more than a year may be deleted ([Q&A](https://vs-gate.dei.isep.ipp.pt:10124/questions-answers.html)).
-- **Docker:** to run several containers, *"You need a Virtual Machine"*; container templates are not suitable ([Q&A](https://vs-gate.dei.isep.ipp.pt:10124/questions-answers.html)).
-- **Public access:** a VS has a private address. The gateway `vs-gate.dei.isep.ipp.pt` forwards fixed ports by VS number. For the web, `https://vs-gate.dei.isep.ipp.pt:<30000+ID>/` reaches plain HTTP on port **2228** of the VS, and the gateway provides a valid certificate. SSH is at `vsgate-ssh.dei.isep.ipp.pt:<10000+ID>` ([static addresses](https://vs-gate.dei.isep.ipp.pt:10124/static-addr.html), [networking](https://vs-gate.dei.isep.ipp.pt:10124/networking.html)).
+**Yes. We recommend that the server fetches each release itself, rather than GitHub connecting to the server.**
 
-**Observed on vs624 (2026-12-23)**
-- The Debian 13 VM template (quota cost 15) has 4 vCPUs, 833 MB of RAM and 9.6 GB of disk: enough for the landing site, far too little for the full stack.
-- Its browser terminals (GoTTY, TTYd) take port 2228, so the site uses port **2226**, public as `https://vs-gate.dei.isep.ipp.pt:10624/` (HTTPS at the gateway, HTTP on the VS).
+| | Server pulls the release (recommended) | GitHub pushes over SSH |
+| --- | --- | --- |
+| Access from the internet | None needed | SSH must be opened on port 2222. Today the public SSH port refuses connections (checked 2027-01-01) |
+| Secrets | None: our release images and releases can be read without signing in (checked for `client:1.0.0`) | An SSH key for the server, stored in GitHub |
+| When it updates | Within an hour of a release | As part of the release run |
+| If it fails | The old version keeps running; the release isn't affected | The release run shows the failure |
 
-**Not stated, to ask DEI support**
-- What happens to an account and its servers when the owner finishes their degree. Access depends on a DEI login, so if the owner's account is switched off, nobody can press Reset DTR, the VS stops within 30 days and may be deleted a year later.
-- Whether a VS can be handed over to another user, such as a lecturer.
+How it would work:
 
-**What follows for the site**
-- The public address includes a port: `https://vs-gate.dei.isep.ipp.pt:10624/` for vs624. There is no port 80 or 443 and no domain of our own.
-- The client's container is published on port 2226 of the VS. Its CSP and security headers still reach the browser, and the browser sees HTTPS.
-- **Ownership:** if the site should outlive the team's degrees, a lecturer should own the VS, or the team accepts that it ends when the owner's account does. Decide this in the DEC.
-- **Portability:** the site is one image, so it can move to another VM (for example Oracle Always Free) in about an hour. The deploy record says how.
+1. **Build.** Add `client-landing` to `.github/services.json`: the client's folder, plus the build setting `VITE_SITE_MODE=landing`. `pr.yml` and `dev.yml` need a small change to pass that setting to the image build. The image then gets the same tests, scan and signature as the others.
+2. **Release.** Nothing new: a `v*` tag already gives every image in that file its version.
+3. **Deploy.** A timer on the server runs a short script every hour:
+   - read the latest GitHub release;
+   - if it's newer than the running version, pull `labdsof-client-landing:<version>` and verify its signature, as `deploy.yml` does;
+   - start it on port 2226, check that the page answers, and go back to the previous version if it doesn't.
+4. **Keep it in Git.** The script and timer live in `labdsof-infra`, next to the other hosts' setup.
 
-## What a visitor sees
+AWS would also get a `client-landing` version tag in the registry, but it wouldn't run it: its `compose.yaml` doesn't list that image.
 
-1. **Front page:** exactly as today.
-2. **"Sign in":** opens `/login` as usual.
-3. **Sign-in page in this mode:**
-   - A message above the form, announced to screen readers:
-     > **This site shows BMC's front page only.** To use the full platform, run it on your computer. It takes a few minutes with Docker. **See how to run BMC locally →**
-   - The link goes to the README's local stack section in the repository.
-   - The button that signs in through the identity provider is disabled or hidden.
-   - No demo personas are shown.
-4. **Other app pages,** such as `/dashboard` or `/issues`, send the visitor to `/login`, which shows the same message.
+**To confirm when building it:** that the new image is public in the registry, that the server can reach GitHub and the registry, and that the signature check runs in its 833 MB of memory.
 
-On wording: say what the site is. Don't say "the services are down", which reads as an outage and invites bug reports.
+## Can the "days to run" be renewed automatically?
 
-## How to build it
+**Not in a way we'd recommend. We can automate the reminder, but a person should press the button.**
 
-**1. A site-mode setting for the client.** Add something like `VITE_SITE_MODE=landing`. Dev and local builds leave it unset and behave exactly as now. Where it's set:
-- `/login` shows the message and disables the sign-in;
-- routes that need a session send the visitor to `/login`, not to `/oidc/login`;
-- nothing calls `/api`, `/oidc` or `/auth`.
+The server has a 30-day counter, "days to run" (DTR). It drops by one each day, and the server stops at zero. *"If you press this button once a month, your VS will never be stopped"* ([DEI Q&A](https://vs-gate.dei.isep.ipp.pt:10124/questions-answers.html)).
 
-Prefer an explicit setting to checking at runtime whether the backend answers. That check would flash the wrong state, and it would treat a real outage on dev as "landing only".
+- **No documented way to automate it.** DEI's public documentation describes only the "RESET DTR" button on the dashboard, behind a DEI login. It mentions no API. We haven't looked for one inside the dashboard.
+- **A script would need someone's DEI password.** That password also opens their other DEI services, so it must not be stored in GitHub or on the server.
+- **It would defeat the purpose.** The counter *"prevents user-abandoned Virtual Servers (VS) from running indefinitely"* ([DEI credit page](https://vs-gate.dei.isep.ipp.pt:10124/credit.html)). If we want a server without it, we should ask DEI.
 
-A build-time setting means a separate image: `prod.yml` never rebuilds, it retags the images `dev.yml` built. That is fine for a hand deploy to the DEI VS (see below). If the team wants to keep "one image everywhere", the alternative is a setting the nginx container reads at start-up and serves to the client, such as a small config file; decide when building it.
+What we'd do instead:
 
-**2. Text.** Add the message, the link label and the local steps URL to `shared/i18n/en.ts`, next to the other landing strings.
+1. **Calendar reminder:** the owner sets one for every three weeks. This is the one that counts.
+2. **GitHub reminder:** a scheduled workflow, on the 1st and 15th, checks that the site answers and comments on the tracking issue, mentioning the owner. It comments on one issue instead of opening new ones, because `check-sprints.yml` expects labels and a sprint on every issue. GitHub disables scheduled workflows in a public repository after 60 days without activity ([GitHub docs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)), so this stops some time after the project ends.
+3. **Ask DEI support** whether a project server can be exempt from the counter, or renewed through an API.
 
-**3. README.** Make sure the local stack section can be followed by someone new:
-- Docker installed;
-- copy `.env.example` to `.env`;
-- `docker compose -f compose.yaml -f compose.local.yaml up --build`;
-- open `http://localhost`;
-- sign in with the seeded synthetic accounts.
+**First deadline:** the server was already running on 2026-12-23, so unless someone has pressed the button since, it stops by about **22 January 2027**.
 
-The message links straight to that section.
+## The server
 
-**4. Install button.** Decide whether the production site should offer it. An app installed from that site would only contain the landing page, so hiding the button in this mode is simplest.
+From DEI's documentation (accessed 2027-01-01):
 
-**5. Tests.** Add Vitest cases for the mode:
-- the message shows on `/login`;
-- there's no sign-in link to `/oidc/login`;
-- protected routes send the visitor to `/login`;
-- the axe check on `/login` passes in this mode.
+- Any DEI user can have servers, within a quota of 15 by default ([credit page](https://vs-gate.dei.isep.ipp.pt:10124/credit.html)).
+- A server that stays stopped for more than a year may be deleted ([credit page](https://vs-gate.dei.isep.ipp.pt:10124/credit.html)).
+- The gateway publishes a fixed set of ports, with HTTPS and a valid certificate on the web ones. Port 2226 of vs624 is public as `vs-gate.dei.isep.ipp.pt:10624` ([static addresses](https://vs-gate.dei.isep.ipp.pt:10124/static-addr.html)).
 
-## How to deploy it
-
-- **Don't use the existing workflows as they are.** `deploy.yml` deploys to AWS: it finds the hosts by EC2 tags and runs the deploy over SSM, with no SSH. `prod.yml` retags and deploys every service in `.github/services.json`, not one image. Neither reaches a DEI VS.
-- **Deploy by hand to the DEI VS.** Create a VM, install Docker, run the client image built with `VITE_SITE_MODE=landing`, published on port 2226 (`docker run -d --name bmc-landing --restart unless-stopped -p 2226:80 …`). Write down in #84 what was deployed (image and commit), on which VS, its public address, who owns it, and until when.
-- **Optional later:** because SSH is public through vs-gate, a small workflow could deploy over SSH. Only worth it if the site changes often.
-- **Serve the client through its nginx image.** It sends the CSP and the other security headers, which a plain static host such as GitHub Pages can't.
-- **Need nothing else from the backend.** No Keycloak, databases, broker or secrets.
-
-## Keeping it up, and taking it down
-
-- **While it runs:** the VS owner presses Reset DTR at least once a month. Put a recurring reminder on the owner's calendar.
-- **Taking it down:** stop and delete the VS, and record in #84 that it was removed, and when.
-- Nothing in the code needs to change: the mode stays off unless the setting is passed.
-
-## Checks before going live
-
-- `npm run verify` in `services/client` passes, with the new tests.
-- Open the built image with the setting on and check:
-  - the front page loads with no console or CSP errors;
-  - "Sign in" leads to the message;
-  - no requests go to `/api`, `/oidc` or `/auth`;
-  - the page works at phone width and in dark mode.
-- On the DEI VS, check the same through the public `vs-gate` address from outside ISEP's network.
-- Someone who hasn't run BMC before follows the README steps on a clean machine and reaches the dashboard with a synthetic account.
+Seen on vs624 (2026-12-23): Debian 13, 4 vCPUs, 833 MB of memory, 9.6 GB of disk. That's enough for the front page and far too little for the full platform, so this server can't replace AWS.
 
 ## Risks
 
-- **The evaluators may expect a working deployed product.** The assignment treats the teaching staff as investors judging a credible MVP. Check this against the assignment's delivery requirements before committing to it. Dev still has the full stack and can be shown live.
-- **Running locally suits developers and evaluators, not residents or administrators.** Say so in the DEC.
-- **The local stack has no RabbitMQ yet,** so flows between Issue and Dispatch need manual steps. The README should say so.
-- **The site depends on one person's DEI account.** If they forget Reset DTR, it stops within 30 days; when their account ends, it may go for good.
-- **The address has a port in it,** which looks less finished than a plain domain.
+- **It depends on one person's DEI account.** If they forget the button, the site stops within 30 days. If their account closes when they graduate, nobody can restart it.
+- **Two public addresses can confuse people.** Share the AWS address as the product. Share this one only when AWS is gone.
+- **The live-site link will stop working once AWS is removed.** The message already offers the local steps, but the link should be removed in a final release.
+- **No more releases means no more security updates.** The site is static, with no data or accounts, so the risk is low, but the server itself still needs system updates.
 
-## Open questions
+## Decisions needed
 
-In the code:
-1. Does the session check at `/` cope with no backend, or would it show an error instead of the front page?
-2. Where does `/login` get its sign-in address, and how do protected routes redirect today?
-3. Build-time setting with a separate image, or a start-up setting with one image?
-4. Does the PWA manifest's start page need changing in this mode?
+1. Keep the fallback, in this role? Record it as a DEC in `documents/planning/decisions-and-feedback.md`, agreed with Martim (DevOps).
+2. Who owns vs624 and renews it, and until when? If it should outlive the team's degrees, can a lecturer take it over?
+3. Pull-based deploy as described, or keep deploying by hand? By hand is reasonable if only one or two more releases are expected.
 
-For DEI support:
-5. What happens to an account and its virtual servers when the owner finishes their degree?
-6. Can a VS be handed over to another user, such as a lecturer?
+Questions for DEI support: what happens to a server when its owner's account closes, whether it can be handed over, and the DTR question above.
 
-## Tracking
+## Plan
 
-- **Decision:** record it as a DEC in `documents/planning/decisions-and-feedback.md`, with author, date, evidence and the documents it affects. Decided by the team, with Martim (DevOps) agreeing. Include who owns the VS.
-- **EN01-U3:** add the DEI VS findings (public address format, DTR rule, the open questions above) to that item.
-- **#84 (US-17-02):** reference it with `Refs #84`. Only use `Closes #84` if the team changes #84's acceptance criteria to match.
-- **Implementation:** its own small PR, not #232. Commit as `US-17-02: …` if it's tracked under #84, or under a new task ID if the team creates one.
+| Step | Depends on | Done when |
+| --- | --- | --- |
+| 1. Renew vs624 and set the calendar reminder | Nothing; before 22 January | The dashboard shows 30 days |
+| 2. Record the decision and open a task under EP-04 ([#27](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/27)), since #84 is closed | Team agreement | The DEC and the task exist, with owner and end date |
+| 3. Merge #232, then release it to AWS | Martim's approval | Production shows the new landing page |
+| 4. Merge the front-page-only mode in its own PR | Steps 2 and 3 | The PR is merged with its tests passing |
+| 5. Add `client-landing` to the pipeline | Step 4 | A release publishes the signed image |
+| 6. Set up the hourly update on vs624 | Step 5 | A release reaches the site without anyone signing in to the server |
+| 7. Add the reminder workflow | Step 2 | The first comment appears on the task |
+| 8. Correct the design documents | Step 2 | `07-technical-design.md`, `07b-physical-views.md` and ADR-004 no longer say college servers are expected to run the full application |
+
+**Before sharing the fallback address, check:** the front page loads with no console or security-policy errors, "Sign in" shows the message, both links work, nothing calls `/api`, `/oidc` or `/auth`, and it works on a phone and from outside ISEP's network.
+
+**To take it down:** stop and delete the server in the dashboard, disable the reminder workflow, and record the date in the task.
