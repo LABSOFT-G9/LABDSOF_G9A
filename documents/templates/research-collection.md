@@ -40,7 +40,7 @@ The method options below preserve the DISC-01-01 plan. They are not executed par
 | Short online survey | Q8, explore reported frequency (non-representative) | Residents | Low |
 | Review of documented experiences (articles, forums, app reviews) | Q1, Q6 | Public sources | Low |
 | Public competitor documentation / demos | Q6 | n/a | Low |
-| Prototype testing (separately planned) | Q7, usability | Administrators, residents | Medium |
+| Prototype testing ([usability test plan](../research/usability-test-plan.md), not executed) | Q7, usability | Administrators, residents | Medium |
 
 Use semi-structured administrator/contractor interviews (30–40 minutes) and the optional resident survey below. Recruitment targets from preparation:
 
@@ -103,7 +103,7 @@ Unexecuted option for P5. Pedro prepares Microsoft Forms and checks its settings
 - Summarise interviews in structured notes immediately after each session; code by theme and retain counterexamples.
 - Separate answers/observations from interpretation. Empirical findings cite actual participant/source counts; scenario interpretations cite fictional record IDs and question numbers, never participant counts.
 - Record quotations only with permission and after the anonymity check.
-- Plan prototype testing separately. Record completion, errors, time and assistance on equivalent current-process and BMC tasks, following the [vision's measurement protocol](../04-product-vision.md#51-primary-success-criterion-dec-08). Stated interest alone does not establish benefit or adoption.
+- Usability tests of the main journeys follow the [usability test plan](../research/usability-test-plan.md). For the separate comparison with the current process, record completion, errors, time and assistance on equivalent current-process and BMC tasks, following the [vision's measurement protocol](../04-product-vision.md#51-primary-success-criterion-dec-08). Stated interest alone does not establish benefit or adoption.
 
 Risks to revisit when planning real collection:
 
