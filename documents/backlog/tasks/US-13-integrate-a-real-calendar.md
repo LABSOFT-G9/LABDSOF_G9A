@@ -66,9 +66,10 @@ References: RF-08, P6, J2–J3 and NFR-01/02/04/06/09/11. Assignment: 6.5–6.8.
 
 **To enable it later:**
 1. Merge #230. The mapping (#228) and the adapter (#229) were merged on 2026-12-31.
-2. Add the `egress` network and the secret file to the deployment, and set the three `CALENDAR_*` values on the host.
-3. Create a calendar and a key for that environment. Do not reuse the test ones.
-4. Set `CALENDAR_PROVIDER=google`, restart Dispatch, and check one booking and its cancellation from end to end. Earlier bookings stay with the simulator ([Dispatch README](../../../services/dispatch/README.md)).
+2. Show in the API whether a booking's calendar is the active one, or refuse a check on demand when it is not ([mapping, section 7](../../adr/US-13-google-calendar-mapping.md#7-switching-provider)).
+3. Add the `egress` network and the secret file to the deployment, and set the three `CALENDAR_*` values on the host.
+4. Create a calendar and a key for that environment. Do not reuse the test ones.
+5. Set `CALENDAR_PROVIDER=google`, restart Dispatch, and check one booking and its cancellation from end to end. Earlier bookings stay with the simulator ([Dispatch README](../../../services/dispatch/README.md)).
 
 **Test access:** removed on 2026-12-28. The calendar's share was taken away and then the key deleted, and the adapter was checked against Google after each step (checks 11 and 12). Running the live tests again needs a new key and share.
 

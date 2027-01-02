@@ -144,13 +144,15 @@ The list only returns events tagged with this booking's ID, so the adapter never
 A booking made with one provider must not be sent or looked up through the other. Otherwise a switch from the simulator to Google would find every earlier booking absent and re-create it. Implemented as follows (Dispatch migration V8):
 - A `calendar_provider` column on bookings, set when the worker first takes the booking, before any call. It stays empty while nothing has been sent anywhere, so a booking saved but never sent goes to whichever provider is active. This differs from the first proposal (set when the booking is saved), which would have held such bookings back for no reason.
 - The worker takes only bookings of the active provider, or not yet sent, and never claims a booking for another provider.
-- A booking of another provider keeps its state, reference and pending action (lookup, check or cancellation) until someone switches back or handles it by hand. The API shows the provider as `booking.calendar`. An intervention cancelled meanwhile stays `cancellation_pending`.
+- A booking of another provider keeps its state, reference and pending action (lookup, check or cancellation) until someone switches back. There is no procedure to finish it by hand. The API shows the provider as `booking.calendar`. An intervention cancelled meanwhile stays `cancellation_pending`, and its issue cannot get another intervention.
+- **Known gap** (found in the review of [#230](https://github.com/LABSOFT-G9/LABDSOF_G9A/pull/230)): the API does not say whether a booking's calendar is the active one. After a switch, a check on demand is accepted but never runs, and the client keeps polling. To fix before Google is enabled anywhere: a flag such as `calendarActive`, or refusing the check.
 - The migration marks every existing booking as the simulator's, the only provider until then.
 
 Switching configuration therefore never recreates a booking (US-13, criterion 8). To disable Google safely:
-1. Set `CALENDAR_PROVIDER=simulator`.
-2. Restart Dispatch.
-3. Remove the key and the share (section 3).
+1. Keep Google active, with the key and the share, until no Google booking still needs it. The [Dispatch README](../../services/dispatch/README.md#configuration) has the query.
+2. Set `CALENDAR_PROVIDER=simulator` and restart Dispatch.
+3. Run the query again. If a booking was sent just before the restart, switch back and repeat.
+4. Only then remove the key and the share (section 3).
 
 The Google bookings keep their event IDs for later reconciliation.
 

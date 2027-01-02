@@ -172,10 +172,22 @@ Every answer from Google becomes one of the outcomes above:
 - The adapter never reports a slot conflict. Google accepted two events for the same window on the test calendar. So the slot conflict (`409`) comes from the simulator only.
 
 **Operating it:**
-- To stop using Google: set `CALENDAR_PROVIDER=simulator`, restart, then delete the key and remove the calendar's share.
+- To stop using Google, finish its bookings first. Once the provider is `simulator`, the worker no longer takes Google bookings: an intervention cancelled then stays `cancellation_pending`, no API action moves it on, and its issue cannot get another intervention.
+  1. List the bookings that may still need Google:
+
+     ```sql
+     SELECT b.id, b.intervention_id, b.state, b.pending_action, i.state AS intervention_state
+     FROM bookings b JOIN interventions i ON i.id = b.intervention_id
+     WHERE b.calendar_provider = 'google'
+       AND (b.pending_action IS NOT NULL
+         OR (b.active_intervention_id IS NOT NULL AND i.state NOT IN ('declined', 'cancelled', 'closed')));
+     ```
+  2. While it returns rows, keep `CALENDAR_PROVIDER=google`, the key and the share, until those interventions are closed or cancelled and nothing is pending.
+  3. When it returns none, set `CALENDAR_PROVIDER=simulator`, restart, and run it again: a booking may have been sent just before the restart. If it returns rows, switch back to `google` and return to step 2.
+  4. Only then delete the key and remove the calendar's share.
 - To rotate the key: create a new one, replace the file, restart, delete the old one.
 
-**Switching calendar:** each booking records the calendar it was sent to (`calendar_provider`, migration V8), set when the worker first takes it and before any call. The worker only takes bookings of the active calendar, or not yet sent anywhere. A booking of the other calendar keeps its state, reference and pending action (a lookup, a check or a cancellation) and waits until that calendar is active again, so switching never recreates a booking. The API shows it as `booking.calendar` (`simulator`, `google`, or null while nothing was sent). An intervention cancelled meanwhile stays `cancellation_pending`. The migration marks every booking saved before it as the simulator's, the only calendar until then.
+**Switching calendar:** each booking records the calendar it was sent to (`calendar_provider`, migration V8), set when the worker first takes it and before any call. The worker only takes bookings of the active calendar, or not yet sent anywhere. A booking of the other calendar keeps its state, reference and pending action (a lookup, a check or a cancellation) and waits until that calendar is active again, so switching never recreates a booking. The API shows it as `booking.calendar` (`simulator`, `google`, or null while nothing was sent). An intervention cancelled meanwhile stays `cancellation_pending`, and there is no procedure to finish it by hand: the way out is to switch back. The migration marks every booking saved before it as the simulator's, the only calendar until then.
 
 ## Build and test
 
