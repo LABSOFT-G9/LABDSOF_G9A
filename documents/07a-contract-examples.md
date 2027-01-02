@@ -103,15 +103,34 @@ GET /contractors?issueId=0199f2a1-0000-7000-8000-000000002001
 { "issueId": "0199f2a1-0000-7000-8000-000000002001",
   "criteria": { "category": "plumbing", "issueState": "triaged", "dispatchable": true,
                 "eligibility": ["active", "specialisation", "coverage:building"],
-                "order": ["displayName", "contractorId"] },
+                "order": ["score", "displayName", "contractorId"],
+                "ranking": { "applied": true, "fallbackReason": null,
+                             "weights": { "price": 50, "distance": 30, "availability": 20 },
+                             "priceScaleEur": "150", "distanceScaleKm": "30", "availabilityMaxDays": 7 } },
   "items": [
     { "contractorId": "0199f2a0-0000-7000-8000-000000000401",
       "displayName": "Synthetic Plumbing Co.",
       "synthetic": true,
       "specialisations": ["plumbing"],
       "matched": ["specialisation:plumbing", "coverage:building"],
-      "unknown": ["price", "distance", "availability"] } ] }
+      "unknown": [], "stale": [],
+      "price": { "amount": "55.00", "currency": "EUR", "updatedAt": "2026-12-15T09:00:00Z" },
+      "distance": { "km": "4.0", "updatedAt": "2026-12-15T09:00:00Z" },
+      "availability": { "level": "available", "updatedAt": "2027-01-02T09:00:00Z" },
+      "score": { "total": "77.7", "price": "31.7", "distance": "26.0", "availability": "20.0" } },
+    { "contractorId": "0199f2a0-0000-7000-8000-00000000e007",
+      "displayName": "Synthetic Canal Plumbing",
+      "synthetic": true,
+      "specialisations": ["plumbing"],
+      "matched": ["specialisation:plumbing", "coverage:building"],
+      "unknown": ["price"], "stale": [],
+      "price": null,
+      "distance": { "km": "3.0", "updatedAt": "2026-12-15T09:00:00Z" },
+      "availability": { "level": "available", "updatedAt": "2027-01-02T09:00:00Z" },
+      "score": null } ] }
 ```
+
+Two of the answer's contractors are shown. `score` is `null` for a contractor that is not ranked. With fewer than two comparable contractors, every `score` is `null`, `ranking.applied` is `false`, `fallbackReason` is `fewer_than_two_comparable` and `order` is `["displayName", "contractorId"]` (US-12).
 
 ```http
 POST /interventions

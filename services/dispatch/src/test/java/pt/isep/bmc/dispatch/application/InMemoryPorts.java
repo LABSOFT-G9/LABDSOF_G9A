@@ -36,6 +36,7 @@ import pt.isep.bmc.dispatch.domain.booking.BookingAction;
 import pt.isep.bmc.dispatch.domain.booking.BookingId;
 import pt.isep.bmc.dispatch.domain.contractor.Contractor;
 import pt.isep.bmc.dispatch.domain.contractor.ContractorId;
+import pt.isep.bmc.dispatch.domain.contractor.RankingFacts;
 import pt.isep.bmc.dispatch.domain.event.NotificationRequested;
 import pt.isep.bmc.dispatch.domain.intervention.CompletionReport;
 import pt.isep.bmc.dispatch.domain.intervention.ContractorResponse;
@@ -62,6 +63,8 @@ public final class InMemoryPorts implements TransactionRunner, IssueProjectionRe
     public final Map<IssueId, ProjectedIssue> issues = new HashMap<>();
     public final Map<MembershipId, ProjectedMembership> memberships = new HashMap<>();
     public final Map<ContractorId, Contractor> contractors = new HashMap<>();
+    /** What the ranking compares (US-12), for whatever building is asked about. */
+    public final Map<ContractorId, RankingFacts> rankingFacts = new HashMap<>();
     public final Map<InterventionId, Intervention> interventions = new HashMap<>();
     public final List<ProposalVersion> proposals = new ArrayList<>();
     public final List<ContractorResponse> responses = new ArrayList<>();
@@ -204,6 +207,11 @@ public final class InMemoryPorts implements TransactionRunner, IssueProjectionRe
     @Override
     public List<Contractor> findCovering(BuildingId building) {
         return contractors.values().stream().filter(c -> c.coverage().contains(building)).toList();
+    }
+
+    @Override
+    public Map<ContractorId, RankingFacts> findRankingFacts(BuildingId building) {
+        return Map.copyOf(rankingFacts);
     }
 
     @Override

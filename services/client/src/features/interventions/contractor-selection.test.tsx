@@ -15,6 +15,8 @@ const LIFT = "0199f2a1-0000-7000-8000-000000002006"; // Building A, in coordinat
 const UNIT_2B = "0199f2a1-0000-7000-8000-000000002003"; // Building A, scheduled
 const AQUA_PLUMBERS = "0199f2a0-0000-7000-8000-00000000e006";
 const PLUMBING_CO = "0199f2a0-0000-7000-8000-000000000401";
+const CANAL_PLUMBING = "0199f2a0-0000-7000-8000-00000000e007";
+const RIVERSIDE_PLUMBING = "0199f2a0-0000-7000-8000-00000000e008";
 
 const signInAs = (persona: string) => localStorage.setItem("bmc-mock-persona", persona);
 const panel = async () =>
@@ -59,17 +61,26 @@ describe("contractor selection (administrator)", () => {
     expect(
       await within(card).findByText("active in the catalogue · specialises in plumbing · covers this building"),
     ).toBeInTheDocument();
-    expect(within(card).getByText("By name, then by ID")).toBeInTheDocument();
-    // Only the eligible ones, in the documented order; unknown data is labelled, never invented.
+    expect(within(card).getByText("By score, then by name, then by ID")).toBeInTheDocument();
+    expect(within(card).getByText(/Up to 100 points: price 50, distance 30, availability 20\./)).toBeInTheDocument();
+    expect(within(card).getByText(/you may choose any contractor listed/)).toBeInTheDocument();
+    expect(within(card).getByText(/invented examples, not real offers/)).toBeInTheDocument();
+    // Only the eligible ones, in the documented order; unknown and stale data is labelled, never invented.
     expect(
       within(card)
         .getAllByRole("radio")
         .map((radio) => radio.getAttribute("value")),
-    ).toEqual([AQUA_PLUMBERS, PLUMBING_CO]);
+    ).toEqual([PLUMBING_CO, AQUA_PLUMBERS, CANAL_PLUMBING, RIVERSIDE_PLUMBING]);
     const aqua = within(card).getByRole("radio", { name: /Synthetic Aqua Plumbers/ });
     expect(aqua).toHaveAccessibleDescription(/specialises in plumbing, covers this building/);
-    expect(aqua).toHaveAccessibleDescription(/price, distance, availability\. The catalogue does not hold these/);
-    expect(within(card).getAllByText("Synthetic")).toHaveLength(2);
+    expect(aqua).toHaveAccessibleDescription(/40\.00 EUR per visit \(updated 15 Dec 2026/);
+    expect(aqua).toHaveAccessibleDescription(/58\.7 points: price 36\.7 \+ distance 12\.0 \+ availability 10\.0/);
+    const canal = within(card).getByRole("radio", { name: /Synthetic Canal Plumbing.*Not ranked/ });
+    expect(canal).toHaveAccessibleDescription(/Not known price\. The catalogue does not hold these/);
+    const riverside = within(card).getByRole("radio", { name: /Synthetic Riverside Plumbing.*Not ranked/ });
+    expect(riverside).toHaveAccessibleDescription(/Out of date availability\. Older than 7 days/);
+    expect(riverside).toBeEnabled();
+    expect(within(card).getAllByText("Synthetic")).toHaveLength(4);
     expect(within(card).queryByText("Synthetic Aqua Repairs")).not.toBeInTheDocument();
 
     const form = within(card).getByRole("form", { name: "Intervention request" });
@@ -108,6 +119,19 @@ describe("contractor selection (administrator)", () => {
       "No active contractor in the catalogue specialises in lift and covers this building. Coordinate this issue by hand: no request was created or sent.",
     );
     expect(within(card).queryByRole("button", { name: "Save draft request" })).not.toBeInTheDocument();
+  });
+
+  it("says why the score is not used, and marks nobody as unranked, when too few can be compared", async () => {
+    signInAs("administrator-a");
+    const { dispatch } = stubbed();
+    renderApp(`/issues/${LIFT}`, { services: { dispatch } });
+    const card = await panel();
+    expect(await within(card).findByText(/Not used: fewer than two contractors/)).toBeInTheDocument();
+    expect(within(card).getByText("By name, then by ID")).toBeInTheDocument();
+    expect(within(card).queryByText("Not ranked")).not.toBeInTheDocument();
+    expect(within(card).getByRole("radio", { name: /Synthetic Aqua Plumbers/ })).toHaveAccessibleDescription(
+      /price, distance, availability\. The catalogue does not hold these/,
+    );
   });
 
   it("says that nobody can be matched while the category is undecided", async () => {

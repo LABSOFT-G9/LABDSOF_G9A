@@ -1,6 +1,7 @@
 package pt.isep.bmc.dispatch.config;
 
 import java.time.Clock;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import pt.isep.bmc.dispatch.application.command.ApproveProposalService;
@@ -31,6 +32,7 @@ import pt.isep.bmc.dispatch.application.query.InterventionQueryService;
 
 /** Registers the use cases, built from their ports. */
 @Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties(RankingProperties.class)
 class UseCaseConfig {
 
     @Bean
@@ -57,8 +59,10 @@ class UseCaseConfig {
             IssueProjectionRepository issues,
             MembershipProjectionRepository memberships,
             ContractorCatalogue catalogue,
+            RankingProperties ranking,
             Clock clock) {
-        return new EligibleContractorsQueryService(transactions, issues, memberships, catalogue, clock);
+        return new EligibleContractorsQueryService(
+                transactions, issues, memberships, catalogue, ranking.policy(), clock);
     }
 
     @Bean

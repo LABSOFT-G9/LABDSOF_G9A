@@ -17,17 +17,15 @@ import pt.isep.bmc.dispatch.domain.projection.ProjectedIssue;
  *       a decided category has no eligible contractor.</li>
  *   <li><b>Order:</b> display name (ignoring case), then the exact display
  *       name, then the contractor ID as the final tie-breaker, so the order
- *       is the same on every call. Price, distance and availability play no
- *       part: they are unknown and reported as such, never invented.</li>
+ *       is the same on every call. {@link ContractorRanking} (US-12) may
+ *       reorder the result by price, distance and availability; it keeps this
+ *       order for ties and when it cannot compare.</li>
  * </ul>
  */
 public final class ContractorEligibility {
 
     public static final String COVERAGE_BUILDING = "coverage:building";
     public static final String SPECIALISATION_PREFIX = "specialisation:";
-
-    /** What the catalogue does not know, shown as unknown rather than guessed (US-06). */
-    public static final List<String> UNKNOWN = List.of("price", "distance", "availability");
 
     /** The documented order (US-06): display name, then ID. */
     public static final List<String> ORDER = List.of("displayName", "contractorId");

@@ -738,7 +738,7 @@ export const en = {
       specialisation: "specialises in the issue's category",
       "coverage:building": "covers this building",
     } as Record<string, string>,
-    orderFields: { displayName: "name", contractorId: "ID" } as Record<string, string>,
+    orderFields: { score: "score", displayName: "name", contractorId: "ID" } as Record<string, string>,
     order: (fields: readonly string[]) => `By ${fields.join(", then by ")}`,
     matched: {
       "coverage:building": "covers this building",
@@ -751,6 +751,35 @@ export const en = {
     unknownLabel: "Not known",
     unknownHint: "The catalogue does not hold these. BMC does not estimate them.",
     synthetic: "Synthetic",
+    rankingLabel: "Score",
+    ranking: (r: { price: number; distance: number; availability: number; eur: string; km: string }) =>
+      `Up to 100 points: price ${r.price}, distance ${r.distance}, availability ${r.availability}. Cheaper, nearer and more available contractors score higher; from ${r.eur} EUR per visit or ${r.km} km, that part scores 0.`,
+    rankingFallback: {
+      fewer_than_two_comparable:
+        "Not used: fewer than two contractors have a known price, a known distance and an up-to-date availability.",
+    } as Record<string, string>,
+    rankingFallbackOther: "Not used for this list.",
+    rankingAdvice:
+      "The score is a guide: you may choose any contractor listed. Availability is only an indication, not an acceptance or a booking.",
+    rankingSynthetic: "These prices, distances and availability are invented examples, not real offers.",
+    points: (total: string) => `${total} points`,
+    notRanked: "Not ranked",
+    scoreLabel: "Score",
+    scoreParts: (s: { price: string; distance: string; availability: string }) =>
+      `price ${s.price} + distance ${s.distance} + availability ${s.availability}`,
+    priceLabel: "Price",
+    perVisit: (amount: string, currency: string) => `${amount} ${currency} per visit`,
+    distanceLabel: "Distance",
+    km: (km: string) => `${km} km`,
+    availabilityLabel: "Availability",
+    availability: {
+      available: "available",
+      limited: "limited",
+      unavailable: "unavailable",
+    } as Record<string, string>,
+    updated: (when: string) => `updated ${when}`,
+    staleLabel: "Out of date",
+    staleHint: (days: number) => `Older than ${days} days, so this contractor is not ranked.`,
     noneTitle: "No eligible contractor",
     noneNoCategory:
       "The issue has no decided category yet, so no contractor can be matched. Decide the triage first. No request was created.",

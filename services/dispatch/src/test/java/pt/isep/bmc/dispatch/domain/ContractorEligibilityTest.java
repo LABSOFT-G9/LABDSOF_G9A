@@ -65,8 +65,7 @@ class ContractorEligibilityTest {
     }
 
     @Test
-    void priceDistanceAndAvailabilityAreReportedAsUnknown() {
-        assertThat(ContractorEligibility.UNKNOWN).containsExactly("price", "distance", "availability");
+    void theDocumentedOrderIsNameThenId() {
         assertThat(ContractorEligibility.ORDER).containsExactly("displayName", "contractorId");
     }
 }

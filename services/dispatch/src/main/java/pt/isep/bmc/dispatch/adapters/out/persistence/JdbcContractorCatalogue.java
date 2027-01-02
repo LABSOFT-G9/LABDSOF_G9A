@@ -1,5 +1,9 @@
 package pt.isep.bmc.dispatch.adapters.out.persistence;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -10,8 +14,10 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import pt.isep.bmc.dispatch.application.port.out.ContractorCatalogue;
+import pt.isep.bmc.dispatch.domain.contractor.Availability;
 import pt.isep.bmc.dispatch.domain.contractor.Contractor;
 import pt.isep.bmc.dispatch.domain.contractor.ContractorId;
+import pt.isep.bmc.dispatch.domain.contractor.RankingFacts;
 import pt.isep.bmc.dispatch.domain.shared.BuildingId;
 import pt.isep.bmc.dispatch.domain.shared.UserId;
 
@@ -66,6 +72,41 @@ class JdbcContractorCatalogue implements ContractorCatalogue {
                             rs.getBoolean("synthetic"));
                 })
                 .list();
+    }
+
+    @Override
+    public Map<ContractorId, RankingFacts> findRankingFacts(BuildingId building) {
+        Map<ContractorId, RankingFacts> facts = new HashMap<>();
+        jdbc.sql("""
+                        SELECT c.id, c.price_per_visit_eur, c.price_updated_at, c.availability, c.availability_updated_at,
+                               v.distance_km, v.distance_updated_at
+                        FROM contractor_coverage v JOIN contractors c ON c.id = v.contractor_id
+                        WHERE v.building_id = :building
+                        """)
+                .param("building", building.toString())
+                .query((rs, n) -> facts.put(
+                        new ContractorId(UUID.fromString(rs.getString("id"))),
+                        new RankingFacts(
+                                rs.getBigDecimal("price_per_visit_eur") == null
+                                        ? Optional.empty()
+                                        : Optional.of(new RankingFacts.Price(
+                                                rs.getBigDecimal("price_per_visit_eur"),
+                                                instant(rs, "price_updated_at"))),
+                                rs.getBigDecimal("distance_km") == null
+                                        ? Optional.empty()
+                                        : Optional.of(new RankingFacts.Distance(
+                                                rs.getBigDecimal("distance_km"), instant(rs, "distance_updated_at"))),
+                                rs.getString("availability") == null
+                                        ? Optional.empty()
+                                        : Optional.of(new RankingFacts.AvailabilityIndication(
+                                                Availability.of(rs.getString("availability")),
+                                                instant(rs, "availability_updated_at"))))))
+                .list();
+        return facts;
+    }
+
+    private static Instant instant(ResultSet rs, String column) throws SQLException {
+        return Timestamps.fromColumn(rs.getObject(column, LocalDateTime.class));
     }
 
     @Override

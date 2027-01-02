@@ -186,6 +186,22 @@ export const TERMINAL_INTERVENTION_STATES: readonly InterventionState[] = ["decl
  * `PATCH /interventions/{id}` (services/dispatch README, "Contractor selection").
  */
 
+/** How the score is made (US-12), and whether it decided the order (`EligibleContractorsResponse.Ranking`). */
+export const ContractorRankingSchema = z.object({
+  /** `false`: too few contractors could be compared, so the order is US-06's and nobody has a score. */
+  applied: z.boolean(),
+  /** `fewer_than_two_comparable`, or `null` when applied. */
+  fallbackReason: z.string().nullable(),
+  /** The most points each criterion can earn; they add up to 100. */
+  weights: z.object({ price: z.number(), distance: z.number(), availability: z.number() }),
+  /** The price per visit and the distance from which that criterion earns nothing. */
+  priceScaleEur: z.string(),
+  distanceScaleKm: z.string(),
+  /** An older availability indication is stale. */
+  availabilityMaxDays: z.number(),
+});
+export type ContractorRanking = z.infer<typeof ContractorRankingSchema>;
+
 /**
  * What Dispatch used to choose the contractors (`EligibleContractorsResponse.Criteria`). Codes are plain strings, so
  * a rule or order field added later is still shown, by its code.
@@ -199,8 +215,9 @@ export const EligibilityCriteriaSchema = z.object({
   dispatchable: z.boolean(),
   /** What every listed contractor meets: `active`, `specialisation`, `coverage:building`. */
   eligibility: z.array(z.string()),
-  /** The fields of the order, first one first: `displayName`, then `contractorId`. */
+  /** The fields of the order, first one first: `score` when ranked, `displayName`, then `contractorId`. */
   order: z.array(z.string()),
+  ranking: ContractorRankingSchema,
 });
 export type EligibilityCriteria = z.infer<typeof EligibilityCriteriaSchema>;
 
@@ -214,6 +231,15 @@ export const EligibleContractorSchema = z.object({
   matched: z.array(z.string()),
   /** What the catalogue does not know (`price`, `distance`, `availability`): shown as unknown, never invented. */
   unknown: z.array(z.string()),
+  /** What it knows, but too old to compare (`availability`). */
+  stale: z.array(z.string()),
+  /** Per visit; `null` when unknown, as are the next two. */
+  price: z.object({ amount: z.string(), currency: z.string(), updatedAt: z.string() }).nullable(),
+  distance: z.object({ km: z.string(), updatedAt: z.string() }).nullable(),
+  /** `available`, `limited` or `unavailable`: an indication, never an acceptance or a booking. */
+  availability: z.object({ level: z.string(), updatedAt: z.string() }).nullable(),
+  /** Points per criterion, adding up to `total`; `null` when not ranked, and then still selectable. */
+  score: z.object({ total: z.string(), price: z.string(), distance: z.string(), availability: z.string() }).nullable(),
 });
 export type EligibleContractor = z.infer<typeof EligibleContractorSchema>;
 
