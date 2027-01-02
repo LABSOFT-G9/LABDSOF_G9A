@@ -1,9 +1,9 @@
 # US-13 — Google Calendar behind CalendarPort: request and answer mapping
 
-**Status:** Proposed, for review before [US-13](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/64) is Ready. The adapter ran against a Google test calendar on 2026-12-28 (section 8). It is not enabled in any deployed environment: see the [deferral record](../backlog/tasks/US-13-integrate-a-real-calendar.md#deferral-record-2026-12-28).
+**Status:** Reviewed by Ricardo and merged on 2026-12-31 ([#228](https://github.com/LABSOFT-G9/LABDSOF_G9A/pull/228)), for [US-13](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/64). The adapter ran against a Google test calendar on 2026-12-28 (section 8). It is not enabled in any deployed environment: see the [deferral record](../backlog/tasks/US-13-integrate-a-real-calendar.md#deferral-record-2026-12-28).
 **Date:** 2026-12-20
 **Author:** Afonso (P3, BA/PO, intervention backend), owner of US-13; drafting and source reading AI-assisted
-**Reviewer:** to agree (proposed: Ricardo, P2, who proposed [ADR-006](ADR-006-calendar-simulator.md))
+**Reviewer:** Ricardo (P2), who proposed [ADR-006](ADR-006-calendar-simulator.md)
 **Related:** [ADR-006](ADR-006-calendar-simulator.md), [technical design §4.5–§4.6 and §6](../07-technical-design.md#45-calendarsimulator-contract-outline), [US-13 draft](../backlog/tasks/US-13-integrate-a-real-calendar.md), [Dispatch README](../../services/dispatch/README.md), EN01-U2 item (14) in the [register](../planning/decisions-and-feedback.md)
 
 ADR-006 chose Google Calendar as the live system's calendar and left "how Google's answers map to the outcomes in design §4.5" as a spike item. This document is that mapping. It answers US-13's first acceptance criterion and the questions in its Ready section: the Google requests, how each answer becomes one of the `CalendarReply` outcomes that `BookingWorker` already applies, authentication, the failure examples, and what is still unknown. The booking workflow of US-08 does not change. Only a second adapter is added behind the same port.

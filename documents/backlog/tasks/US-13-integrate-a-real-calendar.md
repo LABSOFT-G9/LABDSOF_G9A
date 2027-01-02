@@ -40,7 +40,7 @@ References: RF-08, P6, J2–J3 and NFR-01/02/04/06/09/11. Assignment: 6.5–6.8.
 
 ## Deferral record (2026-12-28)
 
-**Status:** Proposed by Afonso (owner of US-13), AI-assisted; pending review by Ricardo (Tech Lead) and Martim (deployment).
+**Status:** Agreed. Proposed by Afonso (owner of US-13), AI-assisted, on 2026-12-28; confirmed by Ricardo (Tech Lead) on 2026-12-29 ([review](https://github.com/LABSOFT-G9/LABDSOF_G9A/pull/238#pullrequestreview-6543037430)) and, for the deployment, by Martim on 2026-12-31 ([comment](https://github.com/LABSOFT-G9/LABDSOF_G9A/pull/238#issuecomment-8261514646)).
 
 **Decision.** Defer enabling Google Calendar in the deployed environments. The simulator stays the calendar of dev, of the demonstrations and of the release. The Google adapter stays in Dispatch, switched off (`CALENDAR_PROVIDER=simulator` is the default). **No deployed environment synchronises with a real calendar, and none may be presented as doing so.**
 
@@ -51,11 +51,11 @@ References: RF-08, P6, J2–J3 and NFR-01/02/04/06/09/11. Assignment: 6.5–6.8.
 - **Little time is left.** Sprint C ends on 2027-01-03, and on 2026-12-28 the pull requests with the mapping, the adapter and the provider column (#228, #229, #230) still had no review.
 - **Low cost of waiting.** This is a Could story. The core cycle does not need it ([EP-03](../epics/EP-03-intervention-and-closure.md)), and the failure demonstrations need the simulator, because Google's failures cannot be forced.
 
-**Acceptance criteria on 2026-12-28** (the code is in review, not merged):
+**Acceptance criteria on 2026-12-28** (review and merge state updated on 2027-01-02):
 
 | # | Criterion, in short | State |
 |---|---|---|
-| 1 | Reason, provider, test calendar and mapping recorded | Written; review pending |
+| 1 | Reason, provider, test calendar and mapping recorded | Written; mapping reviewed and merged on 2026-12-31 (#228) |
 | 2 | Credentials outside Git and logs; permissions, renewal, removal documented | Documented. The test access was removed on 2026-12-28: the calendar's share and the key |
 | 3 | Booking only when approved and accepted; reference and window checked; minimal context | Built and tested; the event contents were also accepted by Google |
 | 4 | US-08's failure behaviour preserved | Tested with the local stand-in. Removed access and a deleted key also tested against Google. Rate limits and outages cannot be forced there |
@@ -65,7 +65,7 @@ References: RF-08, P6, J2–J3 and NFR-01/02/04/06/09/11. Assignment: 6.5–6.8.
 | 8 | Simulator kept; safe switching; deferral recorded | Simulator is the default; switching never recreates a booking (tested); this record |
 
 **To enable it later:**
-1. Merge #228, #229 and #230, in that order.
+1. Merge #230. The mapping (#228) and the adapter (#229) were merged on 2026-12-31.
 2. Add the `egress` network and the secret file to the deployment, and set the three `CALENDAR_*` values on the host.
 3. Create a calendar and a key for that environment. Do not reuse the test ones.
 4. Set `CALENDAR_PROVIDER=google`, restart Dispatch, and check one booking and its cancellation from end to end. Earlier bookings stay with the simulator ([Dispatch README](../../../services/dispatch/README.md)).
