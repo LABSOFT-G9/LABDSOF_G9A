@@ -13,6 +13,7 @@ import pt.isep.bmc.dispatch.application.query.CompletionView;
 import pt.isep.bmc.dispatch.application.query.InterventionView;
 import pt.isep.bmc.dispatch.domain.booking.BookingAction;
 import pt.isep.bmc.dispatch.domain.booking.BookingSource;
+import pt.isep.bmc.dispatch.domain.booking.CalendarProvider;
 import pt.isep.bmc.dispatch.domain.intervention.DeclineReason;
 import pt.isep.bmc.dispatch.domain.intervention.TimeWindow;
 
@@ -54,6 +55,7 @@ final class InterventionResponses {
                 b.bookingId().toString(),
                 b.state().value(),
                 b.source().map(BookingSource::value).orElse(null),
+                b.calendar().map(CalendarProvider::value).orElse(null),
                 window(b.requestedWindow()),
                 window(b.bookedWindow()),
                 b.externalRef().orElse(null),
