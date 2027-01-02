@@ -29,7 +29,7 @@ export const AREAS: Readonly<Record<string, readonly Area[]>> = {
   ],
 };
 
-interface MockPersona extends Persona {
+interface MockPersona extends Omit<Persona, "sub"> {
   readonly session: Session;
 }
 
@@ -118,6 +118,13 @@ export interface MockIssueRecord extends Omit<Issue, "impact" | "subscribed"> {
   readonly impactUserIds?: readonly string[];
   /** Users subscribed to the issue's notifications (US-04). */
   readonly subscriberIds?: readonly string[];
+  /** The text of its reports (US-05): shown to the building's administrators when they compare issues. */
+  readonly reportTexts?: readonly string[];
+  /**
+   * What the service's rules would suggest for this issue (US-05). Fixed here: the mock does not compare text. The
+   * words are the ones in this issue's own reports.
+   */
+  readonly similar?: readonly { readonly issueId: string; readonly sharedWords: readonly string[] }[];
 }
 
 const issueId = (suffix: string) => `0199f2a1-0000-7000-8000-${suffix}`;
@@ -188,11 +195,77 @@ export function seedIssues(now: Date): MockIssueRecord[] {
         publishedAt: at(18),
       },
       reporterIds: [residentA2],
+      reportTexts: ["The garage door on level -1 stays half open."],
       impactUserIds: [residentA2],
       subscriberIds: [residentA2],
       history: [
         received(20),
         entry(2, { type: "summary_published", visibility: "public", actorRole: "administrator", occurredAt: at(18) }),
+      ],
+    },
+    {
+      // US-05: two residents reported the same water in the stairwell. Suggested as a possible duplicate, not decided.
+      issueId: issueId("000000002007"),
+      ...BUILDINGS.a,
+      areaLabel: "Stairwell",
+      state: "triaged",
+      version: 2,
+      createdAt: at(52),
+      triage: {
+        category: "plumbing",
+        urgency: "normal",
+        reason: "Water marks on the wall. The caretaker checks the pipe.",
+        decidedAt: at(50),
+        decisionSource: "human",
+      },
+      suggestion: null,
+      criticalCheck: { status: "completed", rulesVersion: "critical-alerts-v1", signals: [] },
+      reporterIds: [residentA1],
+      reportTexts: ["Water is dripping from the ceiling between the second and third floor."],
+      similar: [{ issueId: issueId("000000002008"), sharedWords: ["water", "dripping", "ceiling"] }],
+      history: [
+        received(52),
+        entry(2, {
+          type: "triage_decided",
+          visibility: "public",
+          actorRole: "administrator",
+          occurredAt: at(50),
+          category: "plumbing",
+          urgency: "normal",
+          reason: "Water marks on the wall. The caretaker checks the pipe.",
+        }),
+      ],
+    },
+    {
+      issueId: issueId("000000002008"),
+      ...BUILDINGS.a,
+      areaLabel: "Stairwell",
+      state: "triaged",
+      version: 2,
+      createdAt: at(45),
+      triage: {
+        category: "plumbing",
+        urgency: "normal",
+        reason: "Leak on the stairs. No electrical risk.",
+        decidedAt: at(44),
+        decisionSource: "human",
+      },
+      suggestion: null,
+      criticalCheck: { status: "completed", rulesVersion: "critical-alerts-v1", signals: [] },
+      reporterIds: [residentA2],
+      reportTexts: ["Está a pingar água do teto nas escadas, o chão fica escorregadio."],
+      similar: [{ issueId: issueId("000000002007"), sharedWords: ["pingar", "água", "teto"] }],
+      history: [
+        received(45),
+        entry(2, {
+          type: "triage_decided",
+          visibility: "public",
+          actorRole: "administrator",
+          occurredAt: at(44),
+          category: "plumbing",
+          urgency: "normal",
+          reason: "Leak on the stairs. No electrical risk.",
+        }),
       ],
     },
     {

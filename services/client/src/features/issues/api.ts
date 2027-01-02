@@ -1,5 +1,5 @@
 import { infiniteQueryOptions, mutationOptions, type QueryClient, queryOptions } from "@tanstack/react-query";
-import type { Issue, PublicationRequest, ReopenReason, TriageRequest } from "@/contracts/issue";
+import type { AssociationRequest, Issue, PublicationRequest, ReopenReason, TriageRequest } from "@/contracts/issue";
 import type { IssueApi } from "@/ports/issue-api";
 
 /** Key factory: every issue query key starts with "issues", so one invalidation reaches them all. */
@@ -8,6 +8,7 @@ export const issueKeys = {
   list: () => [...issueKeys.all, "list"] as const,
   detail: (issueId: string) => [...issueKeys.all, "detail", issueId] as const,
   history: (issueId: string) => [...issueKeys.all, "history", issueId] as const,
+  duplicates: (issueId: string) => [...issueKeys.all, "duplicates", issueId] as const,
 };
 
 /** One `queryOptions` per resource, shared by the route loader and the component. */
@@ -126,6 +127,29 @@ export const closureMutation = (issues: IssueApi, queryClient: QueryClient, issu
         queryClient.invalidateQueries({ queryKey: ["reports"] }),
         queryClient.invalidateQueries({ queryKey: ["interventions"] }),
       ]);
+    },
+  });
+
+/** Possible duplicates (US-05). Administrators only: the service refuses anyone else. */
+export const duplicatesQuery = (issues: IssueApi, issueId: string) =>
+  queryOptions({
+    queryKey: issueKeys.duplicates(issueId),
+    queryFn: ({ signal }) => issues.getDuplicates(issueId, signal),
+  });
+
+export interface AssociationVariables {
+  readonly version: number;
+  readonly association: AssociationRequest;
+  readonly idempotencyKey: string;
+}
+
+/** A decision moves both issues to a new version, with a history entry each: refetch everything about issues. */
+export const associationMutation = (issues: IssueApi, queryClient: QueryClient, issueId: string) =>
+  mutationOptions({
+    mutationFn: ({ version, association, idempotencyKey }: AssociationVariables) =>
+      issues.associate(issueId, version, association, idempotencyKey),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: issueKeys.all });
     },
   });
 

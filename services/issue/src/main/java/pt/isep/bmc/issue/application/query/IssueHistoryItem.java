@@ -6,6 +6,7 @@ import java.util.Optional;
 import pt.isep.bmc.issue.domain.dispatch.VisitWindow;
 import pt.isep.bmc.issue.domain.issue.HistoryVisibility;
 import pt.isep.bmc.issue.domain.issue.IssueCategory;
+import pt.isep.bmc.issue.domain.issue.IssueId;
 import pt.isep.bmc.issue.domain.issue.IssueUrgency;
 import pt.isep.bmc.issue.domain.issue.SuggestionOrigin;
 import pt.isep.bmc.issue.domain.issue.TriageReason;
@@ -19,9 +20,10 @@ import pt.isep.bmc.issue.domain.issue.TriageReason;
  * @param origin   who suggested, on a suggestion only
  * @param applied  on a suggestion only: whether it moved the issue to {@code in_triage}; false for a late one
  * @param reason   internal, present only for administrators of the building: the reason of a triage decision or
- *                 of a closure decision (resolution, cancellation, reopening)
+ *                 of a closure decision (resolution, cancellation, reopening) or of one about a duplicate
  * @param code     the code of the rule that matched on a critical alert, Dispatch's code on its events, the
  *                 resolution kind on {@code issue_resolved}, the reason code on {@code issue_reopened}
+ * @param relatedIssue internal, on a decision about a duplicate only: the other issue
  */
 public record IssueHistoryItem(
         int sequence,
@@ -35,7 +37,8 @@ public record IssueHistoryItem(
         Optional<SuggestionOrigin> origin,
         Optional<Boolean> applied,
         Optional<String> code,
-        Optional<VisitWindow> window) {
+        Optional<VisitWindow> window,
+        Optional<IssueId> relatedIssue) {
 
     public IssueHistoryItem {
         Objects.requireNonNull(type, "type");
@@ -49,6 +52,7 @@ public record IssueHistoryItem(
         Objects.requireNonNull(applied, "applied");
         Objects.requireNonNull(code, "code");
         Objects.requireNonNull(window, "window");
+        Objects.requireNonNull(relatedIssue, "relatedIssue");
     }
 
     /**
@@ -57,6 +61,6 @@ public record IssueHistoryItem(
      */
     public IssueHistoryItem withoutInternalDetails() {
         return new IssueHistoryItem(sequence, type, visibility, actorRole, occurredAt, category, urgency, Optional.empty(),
-                origin, applied, Optional.empty(), window);
+                origin, applied, Optional.empty(), window, Optional.empty());
     }
 }

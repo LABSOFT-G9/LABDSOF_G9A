@@ -150,11 +150,12 @@ class JdbcIssueReadModel implements IssueReadModel {
                         SELECT h.sequence, h.type, h.visibility, h.actor_role, h.occurred_at,
                                COALESCE(d.category, g.category) AS category,
                                COALESCE(d.urgency, g.urgency) AS urgency,
-                               COALESCE(d.reason, k.reason) AS reason, g.origin,
+                               COALESCE(d.reason, k.reason, p.reason, q.reason) AS reason, g.origin,
                                COALESCE(g.applied,
                                         CASE WHEN e.event_id IS NULL THEN NULL ELSE e.outcome = 'applied' END) AS applied,
                                COALESCE(c.code, e.code, k.resolution_kind, k.reason_code) AS code,
-                               e.window_start, e.window_end
+                               e.window_start, e.window_end,
+                               COALESCE(p.second_issue_id, q.first_issue_id) AS related_issue_id
                           FROM issue_history h
                           LEFT JOIN triage_decisions d
                                  ON h.type = 'triage_decided'
@@ -175,6 +176,14 @@ class JdbcIssueReadModel implements IssueReadModel {
                                  ON h.type IN ('issue_resolved', 'issue_cancelled', 'issue_reopened')
                                 AND k.issue_id = h.issue_id
                                 AND k.resulting_version = h.issue_version
+                          LEFT JOIN association_decisions p
+                                 ON h.type IN ('duplicate_linked', 'duplicate_rejected', 'duplicate_undone')
+                                AND p.first_issue_id = h.issue_id
+                                AND p.first_version = h.issue_version
+                          LEFT JOIN association_decisions q
+                                 ON h.type IN ('duplicate_linked', 'duplicate_rejected', 'duplicate_undone')
+                                AND q.second_issue_id = h.issue_id
+                                AND q.second_version = h.issue_version
                          WHERE h.issue_id = :id
                          ORDER BY h.sequence
                         """)
@@ -193,7 +202,9 @@ class JdbcIssueReadModel implements IssueReadModel {
                         Optional.ofNullable(rs.getObject("applied", Boolean.class)),
                         Optional.ofNullable(rs.getString("code")),
                         window(rs.getObject("window_start", LocalDateTime.class),
-                                rs.getObject("window_end", LocalDateTime.class))))
+                                rs.getObject("window_end", LocalDateTime.class)),
+                        Optional.ofNullable(rs.getString("related_issue_id"))
+                                .map(related -> new IssueId(UUID.fromString(related)))))
                 .list();
     }
 

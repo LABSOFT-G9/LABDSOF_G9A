@@ -1,7 +1,11 @@
 import type {
   Area,
+  AssociationRequest,
+  AssociationResult,
+  BuildingKpis,
   ClosureRequest,
   ClosureResult,
+  DuplicateReview,
   History,
   Impact,
   Issue,
@@ -40,6 +44,9 @@ export interface IssueApi {
 
   /** Areas of a building the caller belongs to, for the report form (US-01). */
   listAreas(buildingId: string, signal?: AbortSignal): Promise<Area[]>;
+
+  /** The building's figures (US-25), for its administrators only; `404` for anyone else, residents included. */
+  getBuildingKpis(buildingId: string, signal?: AbortSignal): Promise<BuildingKpis>;
 
   /**
    * Report a fault (US-01). `idempotencyKey` identifies one user action: send the same key when retrying it, so the
@@ -95,6 +102,23 @@ export interface IssueApi {
     reopening: ReopeningRequest,
     idempotencyKey: string,
   ): Promise<ClosureResult>;
+
+  /**
+   * Issues that may be the same fault as this one, with the reasons and both reports' text, and the pairs already
+   * decided (US-05). Administrators only.
+   */
+  getDuplicates(issueId: string, signal?: AbortSignal): Promise<DuplicateReview>;
+
+  /**
+   * Confirm or reject that two issues are the same fault, or undo that (US-05). Neither issue is merged or closed.
+   * `version` is sent as `If-Match`, and the other issue's version is in the body: a change to either answers `409`.
+   */
+  associate(
+    issueId: string,
+    version: number,
+    association: AssociationRequest,
+    idempotencyKey: string,
+  ): Promise<AssociationResult>;
 
   /**
    * Say the issue affects the caller (`true`) or withdraw that (`false`). Only the caller's own contribution changes;

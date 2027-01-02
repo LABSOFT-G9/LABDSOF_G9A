@@ -10,6 +10,7 @@ package pt.isep.bmc.issue.domain.shared;
  */
 public abstract sealed class DomainException extends RuntimeException
         permits AccessDeniedException,
+                AssociationConflictException,
                 ForbiddenException,
                 InterventionEndingException,
                 InvalidAreaException,

@@ -257,6 +257,52 @@ export const IssuePageSchema = z.object({
 });
 export type IssuePage = z.infer<typeof IssuePageSchema>;
 
+/** One area of the building with its open issues, in `GET /buildings/{id}/kpis`. */
+export const AreaCountSchema = z.object({ areaId: z.string(), areaLabel: z.string(), open: z.number().int() });
+export type AreaCount = z.infer<typeof AreaCountSchema>;
+
+/** An open issue to look at first: urgent, or the longest waiting for triage. */
+export const AttentionItemSchema = z.object({
+  issueId: z.string(),
+  areaLabel: z.string(),
+  state: IssueStateSchema,
+  createdAt: z.iso.datetime({ offset: true }),
+  urgent: z.boolean(),
+});
+export type AttentionItem = z.infer<typeof AttentionItemSchema>;
+
+/**
+ * `GET /buildings/{id}/kpis` (US-25, #218): the building's figures, for its administrators only (`404` for anyone
+ * else). Counts cover every issue of the building; no text, reason or identity.
+ */
+export const BuildingKpisSchema = z.object({
+  buildingId: z.string(),
+  asOf: z.iso.datetime({ offset: true }),
+  total: z.number().int(),
+  open: z.number().int(),
+  awaitingTriage: z.number().int(),
+  /** Awaiting triage and undecided for more than 2 minutes. */
+  triageOverdue: z.number().int(),
+  /** Open with a critical signal, or a decided urgency of high or critical. */
+  urgent: z.number().int(),
+  underWay: z.number().int(),
+  resolved: z.number().int(),
+  cancelled: z.number().int(),
+  /** Median age of the open issues; `null` with none open. */
+  medianOpenAgeSeconds: z.number().int().nullable(),
+  /** Median time from the report to the first triage decision; `null` with none decided. */
+  medianTimeToTriageSeconds: z.number().int().nullable(),
+  /** Median time from the report to the latest resolution, over the resolved issues; `null` with none. */
+  medianTimeToCloseSeconds: z.number().int().nullable(),
+  /** Every state, zero included. */
+  byState: z.record(IssueStateSchema, z.number().int()),
+  /** Open issues by decided category, every category included; the undecided under `untriaged`. */
+  byCategory: z.record(z.enum([...IssueCategorySchema.options, "untriaged"]), z.number().int()),
+  openByArea: z.array(AreaCountSchema),
+  attention: z.array(AttentionItemSchema),
+});
+export type BuildingKpis = z.infer<typeof BuildingKpisSchema>;
+
 export const HistoryVisibilitySchema = z.enum(["public", "internal"]);
 export const HistoryActorSchema = z.enum(["resident", "administrator", "contractor", "system"]);
 export type HistoryActor = z.infer<typeof HistoryActorSchema>;
@@ -289,6 +335,9 @@ export const KNOWN_HISTORY_TYPES = [
   "issue_resolved",
   "issue_cancelled",
   "issue_reopened",
+  "duplicate_linked",
+  "duplicate_rejected",
+  "duplicate_undone",
 ] as const;
 export type KnownHistoryType = (typeof KNOWN_HISTORY_TYPES)[number];
 
@@ -316,6 +365,8 @@ export const HistoryEntrySchema = z.object({
    * reason code (US-09-02). Administrators only.
    */
   code: z.string().nullish(),
+  /** `duplicate_*` only: the other issue (US-05). Administrators only. */
+  relatedIssueId: z.string().nullish(),
   /** `booking_confirmed` and `booking_confirmed_manually`: the booked window. */
   window: z.object({ start: z.iso.datetime({ offset: true }), end: z.iso.datetime({ offset: true }) }).nullish(),
 });
@@ -408,6 +459,76 @@ export const ClosureResultSchema = z.object({
   reasonCode: ReopenReasonSchema.nullable(),
 });
 export type ClosureResult = z.infer<typeof ClosureResultSchema>;
+
+/*
+ * Possible duplicates (US-05; services/issue README "Possible duplicates"). For the building's administrators only:
+ * the answers carry report text and internal reasons.
+ */
+
+export const AssociationStatusSchema = z.enum(["linked", "rejected"]);
+export type AssociationStatus = z.infer<typeof AssociationStatusSchema>;
+
+/** Another issue that may be the same fault, and why the rules think so. A suggestion, never a decision. */
+export const DuplicateCandidateSchema = z.object({
+  issueId: z.string(),
+  version: z.number().int(),
+  state: IssueStateSchema,
+  areaLabel: z.string(),
+  createdAt: z.iso.datetime({ offset: true }),
+  hoursApart: z.number().int(),
+  /** As written in the reports of the issue being looked at. */
+  sharedWords: z.array(z.string()),
+  sameCategory: z.boolean(),
+  reports: z.array(z.string()),
+});
+export type DuplicateCandidate = z.infer<typeof DuplicateCandidateSchema>;
+
+/** An issue an administrator linked to this one, or rejected as its duplicate. */
+export const AssociationSchema = z.object({
+  issueId: z.string(),
+  version: z.number().int(),
+  state: IssueStateSchema,
+  areaLabel: z.string(),
+  createdAt: z.iso.datetime({ offset: true }),
+  status: AssociationStatusSchema,
+  decidedAt: z.iso.datetime({ offset: true }),
+  reason: z.string(),
+});
+export type Association = z.infer<typeof AssociationSchema>;
+
+/** `GET /issues/{id}/duplicate-candidates`. `version` is this issue's, which a decision is based on. */
+export const DuplicateReviewSchema = z.object({
+  issueId: z.string(),
+  version: z.number().int(),
+  /** Who suggests. Only rules today; another source is shown without a name rather than refused. */
+  source: z.string(),
+  rulesVersion: z.string(),
+  windowDays: z.number().int(),
+  reports: z.array(z.string()),
+  candidates: z.array(DuplicateCandidateSchema),
+  associations: z.array(AssociationSchema),
+});
+export type DuplicateReview = z.infer<typeof DuplicateReviewSchema>;
+
+export type AssociationAction = "confirm" | "reject" | "undo";
+
+/** Body of `POST /issues/{id}/associations`. `otherVersion` is the other issue's version, as it was shown. */
+export interface AssociationRequest {
+  readonly otherIssueId: string;
+  readonly otherVersion: number;
+  readonly action: AssociationAction;
+  readonly reason: string;
+}
+
+/** `200`: both issues' new versions, and what holds for the pair now (`null` after an undo). */
+export const AssociationResultSchema = z.object({
+  issueId: z.string(),
+  version: z.number().int(),
+  otherIssueId: z.string(),
+  otherVersion: z.number().int(),
+  status: AssociationStatusSchema.nullable(),
+});
+export type AssociationResult = z.infer<typeof AssociationResultSchema>;
 
 /*
  * Reports (US-01-01, implemented: services/issue README "API"). Paths under /api/issue.
