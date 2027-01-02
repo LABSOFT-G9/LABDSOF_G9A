@@ -63,6 +63,46 @@ describe("httpIssueApi (US-01 reports)", () => {
     expect(lastCall(areas.fetcher).url).toBe("/api/issue/buildings/b1/areas");
   });
 
+  it("reads a building's figures and rejects a body that is not them", async () => {
+    const kpis = {
+      buildingId: "b1",
+      asOf: "2026-12-23T10:00:00Z",
+      total: 1,
+      open: 1,
+      awaitingTriage: 1,
+      triageOverdue: 0,
+      urgent: 0,
+      underWay: 0,
+      resolved: 0,
+      cancelled: 0,
+      medianOpenAgeSeconds: 60,
+      medianTimeToTriageSeconds: null,
+      medianTimeToCloseSeconds: null,
+      byState: {
+        received: 1,
+        in_triage: 0,
+        triaged: 0,
+        in_coordination: 0,
+        scheduled: 0,
+        in_progress: 0,
+        awaiting_validation: 0,
+        resolved: 0,
+        cancelled: 0,
+      },
+      byCategory: { plumbing: 0, electrical: 0, lift: 0, cleaning: 0, structural: 0, other: 0, untriaged: 1 },
+      openByArea: [{ areaId: "a1", areaLabel: "Garage", open: 1 }],
+      attention: [
+        { issueId: "i1", areaLabel: "Garage", state: "received", createdAt: "2026-12-23T09:59:00Z", urgent: false },
+      ],
+    };
+    const { api, fetcher } = setup(kpis);
+    await expect(api.getBuildingKpis("b/1")).resolves.toEqual(kpis);
+    expect(lastCall(fetcher).url).toBe("/api/issue/buildings/b%2F1/kpis");
+
+    const broken = setup({ ...kpis, open: "1" });
+    await expect(broken.api.getBuildingKpis("b1")).rejects.toThrow();
+  });
+
   it("keeps the service's field errors on a 400", async () => {
     const problem = { code: "VALIDATION_FAILED", errors: [{ field: "text", reason: "too_short" }] };
     const { api } = setup(problem, 400);
@@ -269,5 +309,47 @@ describe("httpIssueApi (US-09 closure)", () => {
   it("refuses a resolution kind it does not know", async () => {
     const { api } = setup(answer({ state: "resolved", kind: "automatic" }));
     await expect(api.closeIssue("i/1", 7, { kind: "validated" }, "key-1")).rejects.toBeInstanceOf(ContractError);
+  });
+});
+
+describe("possible duplicates (US-05)", () => {
+  const other = {
+    issueId: "i-2",
+    version: 4,
+    state: "triaged",
+    areaLabel: "Stairwell",
+    createdAt: "2026-12-20T10:00:00Z",
+  };
+  const review = {
+    issueId: "i-1",
+    version: 7,
+    source: "rules",
+    rulesVersion: "duplicate-candidates-v1",
+    windowDays: 14,
+    reports: ["Water on the stairs."],
+    candidates: [
+      { ...other, hoursApart: 7, sharedWords: ["water"], sameCategory: true, reports: ["Água nas escadas."] },
+    ],
+    associations: [{ ...other, status: "rejected", decidedAt: "2026-12-21T10:00:00Z", reason: "Another floor." }],
+  };
+
+  it("reads the candidates and the decided pairs", async () => {
+    const { api, fetcher } = setup(review);
+    await expect(api.getDuplicates("i/1")).resolves.toEqual(review);
+    expect((fetcher.mock.calls[0]! as unknown as [string])[0]).toBe("/api/issue/issues/i%2F1/duplicate-candidates");
+  });
+
+  it("sends both versions with a decision", async () => {
+    const undone = { issueId: "i-1", version: 8, otherIssueId: "i-2", otherVersion: 5, status: null };
+    const { api, fetcher } = setup(undone);
+    const association = { otherIssueId: "i-2", otherVersion: 4, action: "undo", reason: "Two leaks." } as const;
+    await expect(api.associate("i/1", 7, association, "key-1")).resolves.toEqual(undone);
+    const [url, init] = fetcher.mock.calls[0]! as unknown as [string, RequestInit];
+    const headers = new Headers(init.headers);
+    expect(url).toBe("/api/issue/issues/i%2F1/associations");
+    expect(init.method).toBe("POST");
+    expect(headers.get("If-Match")).toBe('"7"');
+    expect(headers.get("Idempotency-Key")).toBe("key-1");
+    expect(JSON.parse(init.body as string)).toEqual(association);
   });
 });

@@ -1,8 +1,12 @@
 import { createContext, type ReactNode, use, useCallback, useEffect, useState } from "react";
 
 export type Theme = "light" | "dark" | "system";
-/** Same key as public/theme-init.js, which applies the theme before the first paint. */
+/** Accent palettes (styles.css `[data-palette]`). Graphite is the default: no attribute. */
+export const PALETTES = ["graphite", "ocean", "forest", "sunset"] as const;
+export type Palette = (typeof PALETTES)[number];
+/** Same keys as public/theme-init.js, which applies both before the first paint. */
 const KEY = "bmc-theme";
+const PALETTE_KEY = "bmc-palette";
 const COLORS = { light: "#ffffff", dark: "#0a0a0a" } as const;
 
 const read = (): Theme => {
@@ -13,6 +17,20 @@ const read = (): Theme => {
     return "system";
   }
 };
+
+const readPalette = (): Palette => {
+  try {
+    const value = localStorage.getItem(PALETTE_KEY);
+    return PALETTES.find((p) => p === value) ?? "graphite";
+  } catch {
+    return "graphite";
+  }
+};
+
+function applyPalette(palette: Palette) {
+  if (palette === "graphite") delete document.documentElement.dataset.palette;
+  else document.documentElement.dataset.palette = palette;
+}
 
 const prefersDark = () => window.matchMedia("(prefers-color-scheme: dark)").matches;
 
@@ -27,10 +45,12 @@ function apply(theme: Theme) {
   }
 }
 
-interface ThemeValue {
+export interface ThemeValue {
   readonly theme: Theme;
   readonly resolved: "light" | "dark";
   setTheme(theme: Theme): void;
+  readonly palette: Palette;
+  setPalette(palette: Palette): void;
 }
 
 const ThemeContext = createContext<ThemeValue | null>(null);
@@ -38,6 +58,7 @@ const ThemeContext = createContext<ThemeValue | null>(null);
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(read);
   const [systemDark, setSystemDark] = useState(prefersDark);
+  const [palette, setPaletteState] = useState<Palette>(readPalette);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -47,6 +68,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => apply(theme), [theme, systemDark]);
+  useEffect(() => applyPalette(palette), [palette]);
 
   const setTheme = useCallback((next: Theme) => {
     try {
@@ -58,8 +80,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setThemeState(next);
   }, []);
 
+  const setPalette = useCallback((next: Palette) => {
+    try {
+      if (next === "graphite") localStorage.removeItem(PALETTE_KEY);
+      else localStorage.setItem(PALETTE_KEY, next);
+    } catch {
+      // Storage blocked: the choice lasts for this page only.
+    }
+    setPaletteState(next);
+  }, []);
+
   const resolved = theme === "system" ? (systemDark ? "dark" : "light") : theme;
-  return <ThemeContext value={{ theme, resolved, setTheme }}>{children}</ThemeContext>;
+  return <ThemeContext value={{ theme, resolved, setTheme, palette, setPalette }}>{children}</ThemeContext>;
 }
 
 export function useTheme(): ThemeValue {

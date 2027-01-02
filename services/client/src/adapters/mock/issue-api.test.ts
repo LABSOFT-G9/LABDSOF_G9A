@@ -38,6 +38,29 @@ describe("mockIssueApi", () => {
   });
 });
 
+describe("mockIssueApi building figures (same rules as GET /buildings/{id}/kpis)", () => {
+  it("gives the building's administrator figures that add up, and everyone else 404", async () => {
+    const kpis = await mockIssueApi(signedInAs("administrator-a"), runtime, clock, true).getBuildingKpis(
+      BUILDINGS.a.buildingId,
+    );
+    const { items } = await mockIssueApi(signedInAs("administrator-a"), runtime, clock, true).list({
+      buildingId: BUILDINGS.a.buildingId,
+    });
+    expect(kpis.total).toBe(items.length);
+    expect(Object.values(kpis.byState).reduce((a, b) => a + b, 0)).toBe(kpis.total);
+    expect(kpis.open).toBe(kpis.total - kpis.resolved - kpis.cancelled);
+    expect(Object.values(kpis.byCategory).reduce((a, b) => a + b, 0)).toBe(kpis.open);
+    expect(kpis.openByArea.reduce((sum, area) => sum + area.open, 0)).toBe(kpis.open);
+    expect(kpis.attention.length).toBeLessThanOrEqual(5);
+
+    for (const persona of ["resident-a1", "administrator-b", "contractor"]) {
+      await expect(
+        mockIssueApi(signedInAs(persona), runtime, clock, true).getBuildingKpis(BUILDINGS.a.buildingId),
+      ).rejects.toMatchObject({ status: 404 });
+    }
+  });
+});
+
 describe("mockIssueApi reports (same rules as the Issue service)", () => {
   const areaA = "0199f2a0-0000-7000-8000-00000000a001";
   const areaB = "0199f2a0-0000-7000-8000-00000000a101";
@@ -135,6 +158,8 @@ describe("mockIssueApi triage and history (same rules as the Issue service)", ()
   const roof = "0199f2a1-0000-7000-8000-000000002004"; // Building B
   const lift = "0199f2a1-0000-7000-8000-000000002006"; // Building A, in coordination, Resident A2's (US-08)
   const critical = "0199f2a1-0000-7000-8000-000000002005"; // Building B, fallback suggestion, critical alert
+  const leak = "0199f2a1-0000-7000-8000-000000002007"; // Building A, Resident A1's; the next one may be a duplicate (US-05)
+  const sameLeak = "0199f2a1-0000-7000-8000-000000002008"; // Building A, Resident A2's
   const decision = { category: "electrical", urgency: "high", reason: "Exposed wiring by the door." } as const;
 
   function world() {
@@ -150,11 +175,11 @@ describe("mockIssueApi triage and history (same rules as the Issue service)", ()
   it("lists the administered buildings' issues, and residents their own and their building's shared ones", async () => {
     const { as } = world();
     const ids = async (persona: string) => (await as(persona).list({})).items.map((i) => i.issueId).sort();
-    expect(await ids("administrator-a")).toEqual([suggested, pending, scheduled, lift].sort());
+    expect(await ids("administrator-a")).toEqual([suggested, pending, scheduled, lift, leak, sameLeak].sort());
     expect(await ids("administrator-b")).toEqual([roof, critical].sort());
     // The garage issue is shared with Building A, so Resident A1 sees it too; Building B's residents do not.
-    expect(await ids("resident-a1")).toEqual([suggested, pending, scheduled].sort());
-    expect(await ids("resident-a2")).toEqual([pending, lift].sort());
+    expect(await ids("resident-a1")).toEqual([suggested, pending, scheduled, leak].sort());
+    expect(await ids("resident-a2")).toEqual([pending, lift, sameLeak].sort());
   });
 
   it("pages the list, and never puts the triage reason in it", async () => {

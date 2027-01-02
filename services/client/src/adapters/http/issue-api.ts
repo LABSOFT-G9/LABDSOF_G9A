@@ -1,7 +1,10 @@
 import type { HttpClient } from "@/adapters/http/client";
 import {
   AreaListSchema,
+  AssociationResultSchema,
+  BuildingKpisSchema,
   ClosureResultSchema,
+  DuplicateReviewSchema,
   HistorySchema,
   IssuePageSchema,
   ImpactSchema,
@@ -31,6 +34,8 @@ export function httpIssueApi(http: HttpClient): IssueApi {
       http.get(`${PREFIX}/issues?${pageQuery(page, buildingId)}`, IssuePageSchema, signal),
     listAreas: (buildingId, signal) =>
       http.get(`${PREFIX}/buildings/${segment(buildingId)}/areas`, AreaListSchema, signal),
+    getBuildingKpis: (buildingId, signal) =>
+      http.get(`${PREFIX}/buildings/${segment(buildingId)}/kpis`, BuildingKpisSchema, signal),
     submitReport: (report, idempotencyKey) =>
       http.request("POST", `${PREFIX}/reports`, { schema: ReportReceiptSchema, body: report, idempotencyKey }),
     getReport: (reportId, signal) => http.get(`${PREFIX}/reports/${segment(reportId)}`, ReportSchema, signal),
@@ -70,6 +75,15 @@ export function httpIssueApi(http: HttpClient): IssueApi {
       http.request("POST", `${PREFIX}/issues/${segment(issueId)}/reopening`, {
         schema: ClosureResultSchema,
         body: reopening,
+        ifMatch: version,
+        idempotencyKey,
+      }),
+    getDuplicates: (issueId, signal) =>
+      http.get(`${PREFIX}/issues/${segment(issueId)}/duplicate-candidates`, DuplicateReviewSchema, signal),
+    associate: (issueId, version, association, idempotencyKey) =>
+      http.request("POST", `${PREFIX}/issues/${segment(issueId)}/associations`, {
+        schema: AssociationResultSchema,
+        body: association,
         ifMatch: version,
         idempotencyKey,
       }),

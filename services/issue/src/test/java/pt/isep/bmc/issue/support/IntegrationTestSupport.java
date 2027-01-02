@@ -64,6 +64,7 @@ public abstract class IntegrationTestSupport {
         for (String table : new String[] {
             "outbox", "processed_events", "idempotency_keys", "impact_confirmations", "issue_subscriptions",
             "issue_summaries", "triage_suggestions", "triage_decisions", "closure_decisions", "issue_critical_signals",
+            "issue_associations", "association_decisions",
             "dispatch_events", "issue_interventions", "issue_history", "reports",
             "issues"}) {
             jdbc.sql("DELETE FROM " + table).update();

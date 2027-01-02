@@ -44,7 +44,14 @@ public enum HistoryEntryType {
     /** Cancelled; final. Public; the reason is not. */
     ISSUE_CANCELLED("issue_cancelled"),
     /** A resolved issue went back to triage, with its reason code. Public; the reason is not. */
-    ISSUE_REOPENED("issue_reopened");
+    ISSUE_REOPENED("issue_reopened"),
+    // An administrator's decisions about two issues that may be the same fault (US-05), one entry on each issue.
+    /** Linked to another issue as the same fault. Internal. */
+    DUPLICATE_LINKED("duplicate_linked"),
+    /** Another issue was checked and is a different fault. Internal. */
+    DUPLICATE_REJECTED("duplicate_rejected"),
+    /** A link or a rejection was taken back. Internal. */
+    DUPLICATE_UNDONE("duplicate_undone");
 
     private final String value;
 

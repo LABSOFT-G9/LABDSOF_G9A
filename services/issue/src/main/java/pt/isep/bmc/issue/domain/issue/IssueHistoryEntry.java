@@ -105,6 +105,21 @@ public record IssueHistoryEntry(
     }
 
     /**
+     * An administrator decided about this issue and another one that may be
+     * the same fault (US-05). Internal: a resident who sees one of the issues
+     * does not learn that the other exists.
+     */
+    public static IssueHistoryEntry association(Issue changed, int sequence, AssociationAction action) {
+        HistoryEntryType type = switch (action) {
+            case CONFIRM -> HistoryEntryType.DUPLICATE_LINKED;
+            case REJECT -> HistoryEntryType.DUPLICATE_REJECTED;
+            case UNDO -> HistoryEntryType.DUPLICATE_UNDONE;
+        };
+        return new IssueHistoryEntry(changed.id(), sequence, type, HistoryVisibility.INTERNAL, ROLE_ADMINISTRATOR,
+                changed.version(), changed.updatedAt());
+    }
+
+    /**
      * A Dispatch event, applied or recorded late. Its codes and window are in
      * the {@code DispatchEventRecord} with the same sequence.
      *

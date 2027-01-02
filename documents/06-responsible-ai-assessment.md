@@ -63,7 +63,7 @@ The [US-15-01 dataset and protocol](../services/ai-triage/evaluation/README.md) 
 | Classification | Overall accuracy, per-class precision/recall/F1 and confusion matrix | Accuracy ≥85%, macro-F1 ≥0.80, valid model schema ≥95%; initial engineering targets, insufficient on their own |
 | Critical cases | Recall, false negatives and false positives; separate critical set | No false negatives in the reviewed critical set before the demo; 100% on that set does not guarantee production detection |
 | Value | Active time/corrections against baseline | Apply the effort definition and target in the [vision](04-product-vision.md#5-metrics-and-success), after DEC-08 |
-| Duplicates (if applicable) | Precision and recall on pairs | ≥ 80% each as an initial target; review the cost of incorrect linking |
+| Duplicates (if applicable) | Precision and recall on pairs | ≥ 80% each as an initial target; review the cost of incorrect linking. The rules of US-05 miss it: 0.71 and 0.67 on [30 synthetic pairs](../services/issue/src/test/resources/duplicate-pairs/v1/README.md) by the rules' own author |
 | Latency | p50/p95, timeouts and queue | Apply NFR-03 timeout and continuity in the [requirements](requirements.md#non-functional-requirements--constraints) |
 | Cost | Tokens/calls, retries, cost per issue and run | 0 EUR; verify Free-tier access, cap retries and fall back on quota errors; no automatic paid upgrade |
 | Resilience | AI disabled, error and invalid output | Reporting/viewing/manual triage continue |

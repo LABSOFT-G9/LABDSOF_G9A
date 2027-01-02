@@ -45,11 +45,16 @@ export interface AuthSession {
 /** A synthetic user to sign in as. Mock adapter only: there is no such thing with a real identity provider. */
 export interface Persona {
   readonly id: string;
+  /** The account's subject (the seed's user id), to tell which persona is signed in. */
+  readonly sub: string;
   readonly label: string;
   readonly description: string;
 }
 
-/** Present only when the mock adapters are wired: lets the login page offer synthetic personas. */
+/**
+ * Present with the mock adapters, or with dev sign-in over the local stack (`npm run dev:stack`): lets the login page
+ * and the account menu offer the synthetic personas.
+ */
 export interface DevPersonas {
   list(): readonly Persona[];
   signInAs(personaId: string): Promise<void>;
