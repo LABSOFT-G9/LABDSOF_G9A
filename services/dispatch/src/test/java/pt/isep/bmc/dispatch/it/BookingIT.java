@@ -42,7 +42,8 @@ class BookingIT extends IntegrationTestSupport {
     @Test
     void theAgreedWindowIsBookedOnceWithOnlyTheNecessaryContext() {
         String interventionId = agreedIntervention();
-        assertThat(bookingOf(interventionId)).containsEntry("state", "requested").containsEntry("source", null);
+        assertThat(bookingOf(interventionId)).containsEntry("state", "requested").containsEntry("source", null)
+                .containsEntry("calendar", null);
         assertThat(calendar.requests()).as("saved before any call").isEmpty();
 
         assertThat(runBookingWorker()).isEqualTo(1);
@@ -58,7 +59,8 @@ class BookingIT extends IntegrationTestSupport {
         Map<String, Object> booked = intervention(interventionId);
         assertThat(booked).containsEntry("state", "booked").containsEntry("version", 4);
         assertThat(Api.map(booked.get("booking"))).containsEntry("state", "confirmed")
-                .containsEntry("source", "calendar").containsEntry("pendingAction", "verify");
+                .containsEntry("source", "calendar").containsEntry("calendar", "simulator")
+                .containsEntry("pendingAction", "verify");
         assertThat((String) Api.map(booked.get("booking")).get("externalRef")).startsWith("SIM-BK-");
         Map<String, Object> event = event("BookingConfirmed");
         assertThat(event).containsEntry("aggregateversion", 4);
@@ -151,6 +153,24 @@ class BookingIT extends IntegrationTestSupport {
         assertThat(outboxEvents().toString()).doesNotContain("Residents fixed it.");
         assertThat(draft(ADMIN_A, (String) cancelled.get("issueId"), AQUA_PLUMBERS).status())
                 .as("the issue can get another intervention").isEqualTo(201);
+    }
+
+    @Test
+    void aBookingSentToAnotherCalendarIsNeitherLookedUpNorCancelledHere() {
+        String interventionId = agreedIntervention();
+        runBookingWorker();
+        // As if it had been booked with Google and the simulator were active again (US-13, mapping section 7).
+        jdbc.sql("UPDATE bookings SET calendar_provider = 'google'").update();
+        int before = calendar.requests().size();
+
+        var pending = cancel(interventionId, 4, "rescheduling");
+        assertThat(pending.json()).containsEntry("state", "cancellation_pending");
+
+        assertThat(runBookingWorker()).isZero();
+        assertThat(calendar.requests()).as("nothing sent to the simulator").hasSize(before);
+        assertThat(intervention(interventionId)).containsEntry("state", "cancellation_pending");
+        assertThat(bookingOf(interventionId)).containsEntry("state", "confirmed")
+                .containsEntry("calendar", "google").containsEntry("pendingAction", "cancel");
     }
 
     @Test

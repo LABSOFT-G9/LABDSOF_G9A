@@ -7,6 +7,7 @@ import pt.isep.bmc.dispatch.domain.booking.BookingAction;
 import pt.isep.bmc.dispatch.domain.booking.BookingId;
 import pt.isep.bmc.dispatch.domain.booking.BookingSource;
 import pt.isep.bmc.dispatch.domain.booking.BookingState;
+import pt.isep.bmc.dispatch.domain.booking.CalendarProvider;
 import pt.isep.bmc.dispatch.domain.booking.ManualSource;
 import pt.isep.bmc.dispatch.domain.intervention.TimeWindow;
 
@@ -15,6 +16,7 @@ import pt.isep.bmc.dispatch.domain.intervention.TimeWindow;
  * source kept apart from the intervention's, the reason of a failure, and
  * every calendar call.
  *
+ * @param calendar        the calendar it was sent to; empty while nothing was sent (US-13)
  * @param requestedWindow the window asked of the calendar
  * @param bookedWindow    the window booked: the manual one for a manual confirmation
  * @param pendingAction   what the worker will do next, if anything
@@ -23,6 +25,7 @@ public record BookingView(
         BookingId bookingId,
         BookingState state,
         Optional<BookingSource> source,
+        Optional<CalendarProvider> calendar,
         TimeWindow requestedWindow,
         TimeWindow bookedWindow,
         Optional<String> externalRef,

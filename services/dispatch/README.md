@@ -27,7 +27,7 @@ Implemented so far:
 
 Messaging (EN-02-02, [#78](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/78)): the shared starter publishes the outbox to RabbitMQ and reads `dispatch.inbox` (see [Projections and events](#projections-and-events)).
 
-Not yet: costs (US-11). The Google Calendar adapter (US-13) is built and tested against a local stand-in only; it has not been run against Google, and switching an existing deployment between calendars is not safe yet (see Configuration).
+Not yet: costs (US-11). The Google Calendar adapter (US-13) passed its live tests against a Google test calendar on 2026-12-28, but no deployed environment uses it: enabling it is [deferred](../../documents/backlog/tasks/US-13-integrate-a-real-calendar.md#deferral-record-2026-12-28).
 
 ## Architecture
 
@@ -169,13 +169,25 @@ Every answer from Google becomes one of the outcomes above:
 - An ID that already exists (`409`) or a `5xx` is looked up before any re-send.
 - Rate limits, revoked keys and a calendar that is no longer shared are retried, then need manual action.
 - A `404` counts as a missing event only after a list filtered on `bmcBookingId` shows the calendar still answers.
-- The adapter never reports a slot conflict. Google's documentation describes no refusal of an overlapping event; this is still to check on the test calendar. So the slot conflict (`409`) comes from the simulator only.
+- The adapter never reports a slot conflict. Google accepted two events for the same window on the test calendar. So the slot conflict (`409`) comes from the simulator only.
 
 **Operating it:**
-- To stop using Google: set `CALENDAR_PROVIDER=simulator`, restart, then delete the key and remove the calendar's share.
+- To stop using Google, finish its bookings first. Once the provider is `simulator`, the worker no longer takes Google bookings: an intervention cancelled then stays `cancellation_pending`, no API action moves it on, and its issue cannot get another intervention.
+  1. List the bookings that may still need Google:
+
+     ```sql
+     SELECT b.id, b.intervention_id, b.state, b.pending_action, i.state AS intervention_state
+     FROM bookings b JOIN interventions i ON i.id = b.intervention_id
+     WHERE b.calendar_provider = 'google'
+       AND (b.pending_action IS NOT NULL
+         OR (b.active_intervention_id IS NOT NULL AND i.state NOT IN ('declined', 'cancelled', 'closed')));
+     ```
+  2. While it returns rows, keep `CALENDAR_PROVIDER=google`, the key and the share, until those interventions are closed or cancelled and nothing is pending.
+  3. When it returns none, set `CALENDAR_PROVIDER=simulator`, restart, and run it again: a booking may have been sent just before the restart. If it returns rows, switch back to `google` and return to step 2.
+  4. Only then delete the key and remove the calendar's share.
 - To rotate the key: create a new one, replace the file, restart, delete the old one.
 
-**Not yet:** bookings do not record which calendar made them. Switching an existing deployment from one calendar to the other would look up earlier bookings in the wrong one, so switch only on a fresh database until that is added.
+**Switching calendar:** each booking records the calendar it was sent to (`calendar_provider`, migration V8), set when the worker first takes it and before any call. The worker only takes bookings of the active calendar, or not yet sent anywhere. A booking of the other calendar keeps its state, reference and pending action (a lookup, a check or a cancellation) and waits until that calendar is active again, so switching never recreates a booking. The API shows it as `booking.calendar` (`simulator`, `google`, or null while nothing was sent). An intervention cancelled meanwhile stays `cancellation_pending`, and there is no procedure to finish it by hand: the way out is to switch back. The migration marks every booking saved before it as the simulator's, the only calendar until then.
 
 ## Build and test
 
@@ -183,7 +195,7 @@ Every answer from Google becomes one of the outcomes above:
 mvn verify   # unit + ArchUnit (surefire, *Test) and MySQL 8.4 integration tests (failsafe, *IT; needs Docker)
 ```
 
-The unit tests cover the domain rules, and the use cases at the application layer with in-memory fakes of the ports (`application/InMemoryPorts`), as in Issue: the check order of a draft, a replacement, an approval, an answer and changed terms, the events they write, replays, the booking worker against an in-process calendar (`FakeCalendar`) and the booking commands, and projections applied by version, with their retries. The Google Calendar adapter is tested against a local stand-in that answers as Google's documentation says (`GoogleCalendarAdapterTest`), one test per row of the mapping's answer tables; `CalendarProviderTest` checks which adapter `CALENDAR_PROVIDER` selects.
+The unit tests cover the domain rules, and the use cases at the application layer with in-memory fakes of the ports (`application/InMemoryPorts`), as in Issue: the check order of a draft, a replacement, an approval, an answer and changed terms, the events they write, replays, the booking worker against an in-process calendar (`FakeCalendar`) and the booking commands, and projections applied by version, with their retries. The Google Calendar adapter is tested against a local stand-in that answers as Google's documentation says (`GoogleCalendarAdapterTest`), one test per row of the mapping's answer tables; `GoogleBookingScenariosTest` runs US-08's booking scenarios with the worker and that adapter against a local calendar that keeps events (`GoogleCalendarStandIn`); `CalendarProviderTest` checks which adapter `CALENDAR_PROVIDER` selects.
 
 The integration tests use Testcontainers and locally signed tokens, as Issue's do. They cover:
 
@@ -196,8 +208,9 @@ The integration tests use Testcontainers and locally signed tokens, as Issue's d
 - concurrent drafts for one issue;
 - events that race for one projection row;
 - booking over HTTP against a calendar stub with the simulator's contract (`BookingIT`): confirmation, a timeout after creation, a conflict and a manual confirmation, exhausted retries and another request, a pending cancellation, a lost booking found on demand, a contractor without a calendar reference;
+- migration V8 on a database that already holds bookings (`CalendarProviderMigrationIT`);
 - the calendar adapter against the real simulator (`SimulatorCalendarAdapterIT`), only when `CALENDAR_SIMULATOR_URL` is set (see the class for the command);
-- the Google Calendar adapter against a real test calendar (`GoogleCalendarAdapterIT`), only when `CALENDAR_GOOGLE_CALENDAR_ID` and `CALENDAR_GOOGLE_CREDENTIALS_FILE` are set; never in CI;
+- the Google Calendar adapter against a real test calendar (`GoogleCalendarAdapterIT`), only when `CALENDAR_GOOGLE_CALENDAR_ID` and `CALENDAR_GOOGLE_CREDENTIALS_FILE` are set; never in CI. `GoogleCalendarRemovedAccessIT` checks what happens once that access is removed, and also needs `CALENDAR_GOOGLE_ACCESS_REMOVED=true`;
 - start, completion, rework and Issue's closure events over HTTP (`ExecutionIT`);
 - the database down (`StorageFailureIT`) and private text kept out of DEBUG logs (`LogPrivacyIT`);
 - a restart;

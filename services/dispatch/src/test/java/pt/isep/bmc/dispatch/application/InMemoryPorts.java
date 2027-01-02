@@ -34,6 +34,7 @@ import pt.isep.bmc.dispatch.application.port.out.TransactionRunner;
 import pt.isep.bmc.dispatch.domain.booking.Booking;
 import pt.isep.bmc.dispatch.domain.booking.BookingAction;
 import pt.isep.bmc.dispatch.domain.booking.BookingId;
+import pt.isep.bmc.dispatch.domain.booking.CalendarProvider;
 import pt.isep.bmc.dispatch.domain.contractor.Contractor;
 import pt.isep.bmc.dispatch.domain.contractor.ContractorId;
 import pt.isep.bmc.dispatch.domain.event.NotificationRequested;
@@ -275,9 +276,10 @@ public final class InMemoryPorts implements TransactionRunner, IssueProjectionRe
     }
 
     @Override
-    public Optional<Booking> lockNextDue(Instant now) {
+    public Optional<Booking> lockNextDue(Instant now, CalendarProvider provider) {
         return bookings.values().stream()
                 .filter(b -> b.nextAttemptAt().filter(due -> !due.isAfter(now)).isPresent())
+                .filter(b -> b.handledBy(provider))
                 .min(Comparator.comparing((Booking b) -> b.nextAttemptAt().orElseThrow()));
     }
 

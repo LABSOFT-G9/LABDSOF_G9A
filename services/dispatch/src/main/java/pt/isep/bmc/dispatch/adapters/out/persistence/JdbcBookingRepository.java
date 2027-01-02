@@ -16,6 +16,7 @@ import pt.isep.bmc.dispatch.domain.booking.BookingAction;
 import pt.isep.bmc.dispatch.domain.booking.BookingId;
 import pt.isep.bmc.dispatch.domain.booking.BookingSource;
 import pt.isep.bmc.dispatch.domain.booking.BookingState;
+import pt.isep.bmc.dispatch.domain.booking.CalendarProvider;
 import pt.isep.bmc.dispatch.domain.booking.ManualConfirmation;
 import pt.isep.bmc.dispatch.domain.booking.ManualSource;
 import pt.isep.bmc.dispatch.domain.intervention.InterventionId;
@@ -32,7 +33,7 @@ class JdbcBookingRepository implements BookingRepository {
 
     private static final String COLUMNS = """
             id, intervention_id, contractor_ref, building_code, summary, window_start, window_end, state, source,
-            external_ref, reason_code, pending_action, attempts, next_attempt_at, last_reconciled_at,
+            calendar_provider, external_ref, reason_code, pending_action, attempts, next_attempt_at, last_reconciled_at,
             manual_window_start, manual_window_end, manual_source, manual_reason, manual_by, manual_at,
             version, created_at, updated_at""";
 
@@ -45,8 +46,8 @@ class JdbcBookingRepository implements BookingRepository {
     @Override
     public void add(Booking booking) {
         jdbc.sql("INSERT INTO bookings (" + COLUMNS + ") VALUES (:id, :interventionId, :contractorRef, :buildingCode,"
-                        + " :summary, :windowStart, :windowEnd, :state, :source, :externalRef, :reasonCode, :action,"
-                        + " :attempts, :nextAttemptAt, :lastReconciledAt, :manualStart, :manualEnd, :manualSource,"
+                        + " :summary, :windowStart, :windowEnd, :state, :source, :calendar, :externalRef, :reasonCode,"
+                        + " :action, :attempts, :nextAttemptAt, :lastReconciledAt, :manualStart, :manualEnd, :manualSource,"
                         + " :manualReason, :manualBy, :manualAt, :version, :createdAt, :updatedAt)")
                 .params(params(booking))
                 .update();
@@ -76,8 +77,9 @@ class JdbcBookingRepository implements BookingRepository {
     public void update(Booking booking) {
         int updated = jdbc.sql("""
                         UPDATE bookings
-                           SET state = :state, source = :source, external_ref = :externalRef, reason_code = :reasonCode,
-                               pending_action = :action, attempts = :attempts, next_attempt_at = :nextAttemptAt,
+                           SET state = :state, source = :source, calendar_provider = :calendar,
+                               external_ref = :externalRef, reason_code = :reasonCode, pending_action = :action,
+                               attempts = :attempts, next_attempt_at = :nextAttemptAt,
                                last_reconciled_at = :lastReconciledAt, manual_window_start = :manualStart,
                                manual_window_end = :manualEnd, manual_source = :manualSource,
                                manual_reason = :manualReason, manual_by = :manualBy, manual_at = :manualAt,
@@ -93,10 +95,12 @@ class JdbcBookingRepository implements BookingRepository {
     }
 
     @Override
-    public Optional<Booking> lockNextDue(Instant now) {
+    public Optional<Booking> lockNextDue(Instant now, CalendarProvider provider) {
         return jdbc.sql("SELECT " + COLUMNS + " FROM bookings WHERE next_attempt_at <= :now"
+                        + " AND (calendar_provider IS NULL OR calendar_provider = :provider)"
                         + " ORDER BY next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED")
                 .param("now", Timestamps.toColumn(now))
+                .param("provider", provider.value())
                 .query(JdbcBookingRepository::row).optional();
     }
 
@@ -121,6 +125,7 @@ class JdbcBookingRepository implements BookingRepository {
         p.put("windowEnd", Timestamps.toColumn(b.window().end()));
         p.put("state", b.state().value());
         p.put("source", b.source().map(BookingSource::value).orElse(null));
+        p.put("calendar", b.calendar().map(CalendarProvider::value).orElse(null));
         p.put("externalRef", b.externalRef().orElse(null));
         p.put("reasonCode", b.reasonCode().orElse(null));
         p.put("action", b.action().map(BookingAction::value).orElse(null));
@@ -162,6 +167,7 @@ class JdbcBookingRepository implements BookingRepository {
                 new TimeWindow(time(rs, "window_start").orElseThrow(), time(rs, "window_end").orElseThrow()),
                 BookingState.fromValue(rs.getString("state")),
                 Optional.ofNullable(rs.getString("source")).map(BookingSource::fromValue),
+                Optional.ofNullable(rs.getString("calendar_provider")).map(CalendarProvider::fromValue),
                 Optional.ofNullable(rs.getString("external_ref")),
                 Optional.ofNullable(rs.getString("reason_code")),
                 Optional.ofNullable(rs.getString("pending_action")).map(BookingAction::fromValue),

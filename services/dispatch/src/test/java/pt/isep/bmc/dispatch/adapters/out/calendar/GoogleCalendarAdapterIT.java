@@ -3,10 +3,19 @@ package pt.isep.bmc.dispatch.adapters.out.calendar;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import pt.isep.bmc.dispatch.application.port.out.CalendarPort.BookingCall;
@@ -41,11 +50,15 @@ class GoogleCalendarAdapterIT {
     void connect() {
         assumeTrue(CALENDAR != null && !CALENDAR.isBlank() && KEY != null && !KEY.isBlank(),
                 "CALENDAR_GOOGLE_CALENDAR_ID and CALENDAR_GOOGLE_CREDENTIALS_FILE are not set");
-        GoogleCalendarProperties google = new GoogleCalendarProperties(CALENDAR, KEY, null);
-        calendar = new GoogleCalendarAdapter(google, new CalendarProperties("http://unused", Duration.ofSeconds(5)),
-                JsonMapper.builder().build(), new ServiceAccountTokens(google));
+        calendar = adapter(null, Duration.ofSeconds(5));
         Instant start = Instant.now().plus(30, ChronoUnit.DAYS).truncatedTo(ChronoUnit.HOURS);
         window = new TimeWindow(start, start.plus(3, ChronoUnit.HOURS));
+    }
+
+    static GoogleCalendarAdapter adapter(String apiUrl, Duration timeout) {
+        GoogleCalendarProperties google = new GoogleCalendarProperties(CALENDAR, KEY, apiUrl);
+        return new GoogleCalendarAdapter(google, new CalendarProperties("http://unused", timeout),
+                JsonMapper.builder().build(), new ServiceAccountTokens(google));
     }
 
     BookingCall call(BookingId id) {
@@ -78,5 +91,60 @@ class GoogleCalendarAdapterIT {
 
         assertThat(calendar.cancel(GoogleCalendarAdapter.eventId(id), id))
                 .isEqualTo(new CalendarReply.UnknownReference());
+    }
+
+    @Test
+    void twoBookingsOfTheSameWindowAreBothAccepted() {
+        BookingId first = new BookingId(UUID.randomUUID());
+        BookingId second = new BookingId(UUID.randomUUID());
+        try {
+            assertThat(calendar.create(call(first))).isInstanceOf(CalendarReply.Booked.class);
+            assertThat(calendar.create(call(second))).as("Google reports no slot conflict")
+                    .isInstanceOf(CalendarReply.Booked.class);
+        } finally {
+            calendar.cancel(GoogleCalendarAdapter.eventId(first), first);
+            calendar.cancel(GoogleCalendarAdapter.eventId(second), second);
+        }
+    }
+
+    /** A local relay passes the create to Google and holds back Google's answer until the adapter gave up. */
+    @Test
+    void aCreateWhoseAnswerIsLostIsFoundByItsIdAndNotCreatedTwice() throws Exception {
+        BookingId id = new BookingId(UUID.randomUUID());
+        CompletableFuture<Integer> googleAnswered = new CompletableFuture<>();
+        CountDownLatch gaveUp = new CountDownLatch(1);
+        HttpServer relay = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        relay.createContext("/", exchange -> {
+            try (exchange; HttpClient http = HttpClient.newHttpClient()) {
+                HttpRequest request = HttpRequest.newBuilder(
+                                URI.create("https://www.googleapis.com" + exchange.getRequestURI()))
+                        .header("Authorization", exchange.getRequestHeaders().getFirst("Authorization"))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofByteArray(exchange.getRequestBody().readAllBytes()))
+                        .build();
+                googleAnswered.complete(http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode());
+                gaveUp.await(30, TimeUnit.SECONDS);
+            } catch (Exception e) {
+                googleAnswered.completeExceptionally(e);
+            }
+        });
+        relay.start();
+        try {
+            GoogleCalendarAdapter impatient = adapter(
+                    "http://localhost:" + relay.getAddress().getPort() + "/calendar/v3", Duration.ofMillis(300));
+
+            assertThat(impatient.create(call(id))).isEqualTo(new CalendarReply.Unknown());
+            gaveUp.countDown();
+            assertThat(googleAnswered.get(30, TimeUnit.SECONDS)).as("Google did create it").isEqualTo(200);
+
+            String eventId = GoogleCalendarAdapter.eventId(id);
+            assertThat(calendar.find(id, window)).isEqualTo(new CalendarReply.Booked(eventId));
+            assertThat(calendar.create(call(id))).as("a re-send makes no second event")
+                    .isEqualTo(new CalendarReply.Unknown());
+        } finally {
+            gaveUp.countDown();
+            relay.stop(0);
+            calendar.cancel(GoogleCalendarAdapter.eventId(id), id);
+        }
     }
 }
