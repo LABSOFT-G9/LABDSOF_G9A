@@ -29,6 +29,12 @@ describe("accessibility (axe)", () => {
     expect(results.violations.map((v) => v.id)).toContain("label");
   });
 
+  it("landing page", async () => {
+    const { container } = renderApp("/");
+    await screen.findByRole("heading", { level: 1, name: "Fault coordination for condominium buildings" });
+    await expectNoViolations(container);
+  });
+
   it("login page", async () => {
     const { container } = renderApp("/login");
     await screen.findByRole("heading", { name: "Sign in to BMC" });

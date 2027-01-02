@@ -1,6 +1,6 @@
 # Pending decisions and feedback
 
-**Status:** decision register and team updates · **Updated:** 2026-11-01
+**Status:** decision register and team updates · **Updated:** 2026-12-23
 
 A provisional baseline enables consistent documents; it does not mean approval. Named role holders are recorded in the [team agreement](../governance/team-working-agreement.md); item owners and deadlines still require assignment. When deciding, record evidence, author, date and affected documents. The recording dates below do not imply that the meetings occurred on those dates.
 
@@ -18,6 +18,8 @@ A provisional baseline enables consistent documents; it does not mean approval. 
 | DEC-08 | Baselines and targets | Administrative effort as primary metric; provisional technical targets | QA, BA/PO, AI | Before formal evaluation | To be calibrated |
 | DEC-09 | Methodology, board and Git | Adapted Scrum, GitHub Projects or Jira, short-lived branches and reviewed PRs | Team | Phase 1 | To be ratified/configured |
 | DEC-10 | Approval and confirmation | Administrator approves request; contractor accepts; calendar/manual booking confirmation; contractor reports completion; administrator closes ([vision §4.3](../04-product-vision.md#43-distinct-steps-dec-10)) | BA/PO, administrators and contractors | Before US-07–US-09 | Step definitions proposed on 2026-10-19; transition, cancellation and concurrency rules proposed in EN-01-02 on 2026-10-19; validation with administrators and contractors pending |
+| DEC-12 | 3D building view in the client | **Accepted:** three.js 0.187 + React Three Fiber 9.8, lazy-loaded only where a building is drawn, with the floor list as text alternative and fallback ([detail](#3d-building-view--dec-12)). Rejected alternative: CSS 3D, no dependency | Pedro (PM, frontend/UX), Ricardo (Tech Lead), Martim (security/performance) | Before `feature/UI-creative-upgrade` merges | Accepted by team agreement, reported by Pedro on 2026-12-23; the PR reviewer confirms it |
+| DEC-13 | Dashboard KPIs (US-25, #218) | **Accepted:** for a building's administrators only, over every issue of the building: open, awaiting triage (and overdue after 2 minutes), urgent, under way, resolved, cancelled, median age of the open issues, median time to triage, median time to close, and counts by state, by category and by area ([detail](#dashboard-kpis--dec-13)) | Pedro (PM, frontend/UX), Ricardo (Tech Lead, issue backend), Afonso (BA/PO) | Before `feature/UI-creative-upgrade` merges | Accepted by team agreement, reported by Pedro on 2026-12-23; the PR reviewer confirms it |
 
 ### DEC-07 research preparation (DISC-01-01)
 
@@ -51,6 +53,34 @@ Historical record restored 2026-10-25 in PR #39; no new acceptance or lecturer a
 - **Change:** the earlier plan treated §7.1.2 item 10 as required in Sprint 1. The revised plan excludes that implementation and retains EN-02 as a candidate foundation for later implementation planning.
 - **Scope:** other Sprint 1 discovery/design deliverables and later technical delivery requirements remain applicable. The original assignment is retained unchanged.
 - **Traceability:** README, strategy, roadmap, backlog, Sprint 1/Sprint B plans, walking skeleton plan, team agreement and milestone conventions updated. Evaluator name, clarification date and meeting link were not supplied.
+
+### 3D building view — DEC-12
+
+- **Recorded:** 2026-12-01 by Pedro (PM, frontend/UX) on `feature/UI-creative-upgrade`; drafting AI-assisted. A proposal under the rule in `AGENTS.md` that three.js is added only by a recorded team decision.
+- **Decision:** accepted by the team as proposed; Pedro reported the agreement on 2026-12-23. The PR's reviewer, a member other than the author, confirms it in the review.
+- **Proposal:** draw a building as stacked storeys with the reported area's floor highlighted (report and issue pages), open issues per floor on the dashboard, and a turning model on the public landing page. `three` 0.187.0 and `@react-three/fiber` 9.8.2, exact-pinned; no `drei`.
+- **Cost (measured 2026-12-01):** the scene with three.js bundles to about 940 kB minified, 250 kB gzipped (esbuild, React external). It is a lazy chunk, loaded only when a building is drawn; the first page load does not include it.
+- **Safeguards:** the model is `aria-hidden` and decorative; a floor list beside it carries the same information (NFR-07) and replaces it where WebGL is missing or fails. No auto-rotation under `prefers-reduced-motion`. Colours come from the page's tokens, so the model follows light/dark and the colour palette. Nothing loads from another origin, so the CSP (`'self'`) is unchanged.
+- **Known limit:** the Issue service's areas have no floor; the client reads it from area labels (`services/client/src/shared/lib/building.ts`), and an unplaceable label highlights nothing. A real `floor` field on areas is a candidate follow-up for the Issue service.
+- **Alternative:** CSS 3D transforms (no dependency, lighter, no free rotation or lighting).
+- **Affected documents:** `services/client/README.md`, `services/client/package.json`.
+
+### Dashboard KPIs — DEC-13
+
+- **Recorded:** 2026-12-23 by Pedro (PM, frontend/UX) on `feature/UI-creative-upgrade`; drafting AI-assisted. Accepted by the team; Pedro reported the agreement on 2026-12-23. The PR's reviewer confirms it in the review.
+- **Who sees them:** the building's active administrators only, from `GET /buildings/{id}/kpis` in the Issue service. Everyone else gets `404`, residents of the building included, because the figures count issues a resident may not see. Residents keep the figures of the issues they can see, worked out in the client.
+- **Definitions:** over every issue of the building, whatever its age.
+  - *Open*: neither resolved nor cancelled.
+  - *Awaiting triage*: open and `received` or `in_triage`. *Overdue*: also undecided for more than 2 minutes (technical design: an administrator should classify by hand).
+  - *Urgent*: open, with a critical-check signal or a decided urgency of high or critical.
+  - *Under way*: `in_coordination`, `scheduled`, `in_progress` or `awaiting_validation`.
+  - *Resolved*, *cancelled*: issues in those states.
+  - *Median age*: of the open issues, now minus the report time.
+  - *Time to triage*: the median, over decided issues, of the first decision's time minus the report time.
+  - *Time to close*: the median, over the issues resolved now, of the latest resolution's time (US-09-02's closure decision) minus the report time. A reopened issue counts again once it is resolved again; a cancelled one never counts.
+  - *By state* (every state), *by category* (open issues, undecided ones apart) and *by area* (open issues; the client groups areas into floors as in DEC-12).
+  - *Attention list*: at most five open issues, urgent ones first, then the oldest awaiting triage.
+- **Affected documents:** `services/issue/README.md`, `services/client/README.md`.
 
 ### Product scope proposals — DISC-03-03
 

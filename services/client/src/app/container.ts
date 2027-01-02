@@ -1,5 +1,6 @@
 import { httpAuthSession } from "@/adapters/http/auth-session";
 import { createHttpClient } from "@/adapters/http/client";
+import { httpDevSignIn } from "@/adapters/http/dev-sign-in";
 import { httpDispatchApi } from "@/adapters/http/dispatch-api";
 import { httpIssueApi } from "@/adapters/http/issue-api";
 import { httpNotificationApi } from "@/adapters/http/notification-api";
@@ -45,9 +46,11 @@ export function createContainer(
   const events = createMockEvents();
 
   const authIsMocked = modeOf("auth") === "mock";
-  const auth = authIsMocked
-    ? mockAuth
-    : httpAuthSession(http, { loginUri: config.loginUri, logoutUri: config.logoutUri });
+  const edgeAuth = httpAuthSession(http, { loginUri: config.loginUri, logoutUri: config.logoutUri });
+  // `npm run dev:stack`: the real API, with the seeded personas a click away instead of Keycloak's form.
+  const devSignIn = !authIsMocked && config.devSignIn ? httpDevSignIn(http, edgeAuth, mockAuth.list()) : undefined;
+  const auth = authIsMocked ? mockAuth : (devSignIn?.auth ?? edgeAuth);
+  const devPersonas = authIsMocked ? mockAuth : devSignIn?.devPersonas;
 
   const issues =
     overrides.issues ??
@@ -82,7 +85,7 @@ export function createContainer(
         ? mockNotificationApi(identity, runtime, clock, authIsMocked)
         : httpNotificationApi(http),
     clock,
-    ...(authIsMocked ? { devPersonas: mockAuth } : {}),
+    ...(devPersonas ? { devPersonas } : {}),
   };
   return { ...services, ...overrides };
 }

@@ -8,6 +8,7 @@ describe("readConfig", () => {
       mockLatencyMs: 300,
       loginUri: "/oidc/login",
       logoutUri: "/logout",
+      devSignIn: false,
       dev: false,
     });
   });
@@ -22,11 +23,17 @@ describe("readConfig", () => {
     expect(config).toMatchObject({ adapters: "http", mockLatencyMs: 300, loginUri: "/oidc/start", dev: true });
   });
 
+  it("allows dev sign-in only on the dev server", () => {
+    expect(readConfig({ VITE_ADAPTERS: "http", VITE_DEV_SIGN_IN: "true", DEV: true }).devSignIn).toBe(true);
+  });
+
   it.each([
     { VITE_ADAPTERS: "graphql" },
     { VITE_LOGIN_URI: "https://idp.test/login" },
     { VITE_LOGOUT_URI: "//x" },
     { VITE_LOGIN_URI: "/sign-in" },
+    { VITE_DEV_SIGN_IN: "yes", DEV: true },
+    { VITE_DEV_SIGN_IN: "true" },
   ])("fails loudly on %o", (env) => {
     expect(() => readConfig(env)).toThrow(/Invalid client configuration/);
   });

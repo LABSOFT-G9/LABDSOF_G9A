@@ -9,6 +9,7 @@ export function stubIssueApi(overrides: Partial<IssueApi> = {}): IssueApi {
   return {
     list: unused("list"),
     listAreas: unused("listAreas"),
+    getBuildingKpis: unused("getBuildingKpis"),
     submitReport: unused("submitReport"),
     getReport: unused("getReport"),
     listReports: unused("listReports"),

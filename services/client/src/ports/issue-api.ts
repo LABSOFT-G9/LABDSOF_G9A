@@ -2,6 +2,7 @@ import type {
   Area,
   AssociationRequest,
   AssociationResult,
+  BuildingKpis,
   ClosureRequest,
   ClosureResult,
   DuplicateReview,
@@ -43,6 +44,9 @@ export interface IssueApi {
 
   /** Areas of a building the caller belongs to, for the report form (US-01). */
   listAreas(buildingId: string, signal?: AbortSignal): Promise<Area[]>;
+
+  /** The building's figures (US-25), for its administrators only; `404` for anyone else, residents included. */
+  getBuildingKpis(buildingId: string, signal?: AbortSignal): Promise<BuildingKpis>;
 
   /**
    * Report a fault (US-01). `idempotencyKey` identifies one user action: send the same key when retrying it, so the
