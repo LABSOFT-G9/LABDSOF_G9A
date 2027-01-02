@@ -1,5 +1,6 @@
 """Provider-side classification of synthetic triage fixtures for US-03-01."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import StrEnum
@@ -120,6 +121,15 @@ class Classification:
         return OUTPUT_SCHEMA_VERSION if self.suggestion is not None else None
 
 
+@dataclass(frozen=True)
+class ProviderAttempt:
+    latency_ms: float
+    result: str
+    input_tokens: int | None
+    output_tokens: int | None
+    cost_eur: Decimal | None
+
+
 def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
     result = {}
     for key, value in pairs:
@@ -158,7 +168,10 @@ def validate_output(output: str) -> Suggestion:
     return Suggestion(category, urgency, rationale.strip(), needs_review)
 
 
-def classify_with_provider(request: TriageRequest, provider: AiProvider) -> Classification:
+def classify_with_provider(
+    request: TriageRequest, provider: AiProvider, *,
+    observe_attempt: Callable[[ProviderAttempt], None] | None = None,
+) -> Classification:
     """Process one delivery and return a suggestion or a fallback reason."""
     report = ProviderInput(request.area_kind, request.text)
     for attempt in range(1, MAX_ATTEMPTS + 1):
@@ -178,7 +191,15 @@ def classify_with_provider(request: TriageRequest, provider: AiProvider) -> Clas
         except InvalidOutput:
             failure = FailureCode.INVALID_OUTPUT
 
-        _record_attempt(request, attempt, perf_counter() - started, response, failure)
+        measurement = ProviderAttempt(
+            (perf_counter() - started) * 1000, failure.value if failure else "ok",
+            response.input_tokens if response else None,
+            response.output_tokens if response else None,
+            response.cost_eur if response else None,
+        )
+        _record_attempt(request, attempt, measurement)
+        if observe_attempt is not None:
+            observe_attempt(measurement)
         if failure not in {FailureCode.TIMEOUT, FailureCode.PROVIDER_ERROR}:
             break
 
@@ -189,18 +210,10 @@ def classify_with_provider(request: TriageRequest, provider: AiProvider) -> Clas
     )
 
 
-def _record_attempt(
-    request: TriageRequest,
-    attempt: int,
-    elapsed: float,
-    response: ProviderResponse | None,
-    failure: FailureCode | None,
-) -> None:
+def _record_attempt(request: TriageRequest, attempt: int, measurement: ProviderAttempt) -> None:
     _LOGGER.info(
         "triage_provider_attempt job_id=%s correlation_id=%s attempt=%d latency_ms=%.1f result=%s "
         "input_tokens=%s output_tokens=%s cost_eur=%s",
-        request.event_id, request.correlation_id, attempt, elapsed * 1000, failure or "ok",
-        response.input_tokens if response else None,
-        response.output_tokens if response else None,
-        response.cost_eur if response else None,
+        request.event_id, request.correlation_id, attempt, measurement.latency_ms, measurement.result,
+        measurement.input_tokens, measurement.output_tokens, measurement.cost_eur,
     )
