@@ -16,7 +16,9 @@ INSERT INTO contractors (id, user_id, display_name, active, synthetic, calendar_
   ('0199f2a0-0000-7000-8000-00000000e003', NULL, 'Synthetic Lift Maintenance', TRUE, TRUE, 'SIM-CTR-003'),
   ('0199f2a0-0000-7000-8000-00000000e004', NULL, 'Synthetic Aqua Repairs', TRUE, TRUE, 'SIM-CTR-004'),
   ('0199f2a0-0000-7000-8000-00000000e005', NULL, 'Synthetic Drain Masters', FALSE, TRUE, 'SIM-CTR-005'),
-  ('0199f2a0-0000-7000-8000-00000000e006', NULL, 'Synthetic Aqua Plumbers', TRUE, TRUE, 'SIM-CTR-006')
+  ('0199f2a0-0000-7000-8000-00000000e006', NULL, 'Synthetic Aqua Plumbers', TRUE, TRUE, 'SIM-CTR-006'),
+  ('0199f2a0-0000-7000-8000-00000000e007', NULL, 'Synthetic Canal Plumbing', TRUE, TRUE, 'SIM-CTR-007'),
+  ('0199f2a0-0000-7000-8000-00000000e008', NULL, 'Synthetic Riverside Plumbing', TRUE, TRUE, 'SIM-CTR-008')
 ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), display_name = VALUES(display_name), active = VALUES(active),
                         synthetic = VALUES(synthetic), calendar_ref = VALUES(calendar_ref);
 
@@ -26,10 +28,12 @@ INSERT INTO contractor_specialisations (contractor_id, category) VALUES
   ('0199f2a0-0000-7000-8000-00000000e003', 'lift'),
   ('0199f2a0-0000-7000-8000-00000000e004', 'plumbing'),
   ('0199f2a0-0000-7000-8000-00000000e005', 'plumbing'),
-  ('0199f2a0-0000-7000-8000-00000000e006', 'plumbing')
+  ('0199f2a0-0000-7000-8000-00000000e006', 'plumbing'),
+  ('0199f2a0-0000-7000-8000-00000000e007', 'plumbing'),
+  ('0199f2a0-0000-7000-8000-00000000e008', 'plumbing')
 ON DUPLICATE KEY UPDATE category = category;
 
--- Eligible for a plumbing issue in Building A: e006 then e001 (by name).
+-- Eligible for a plumbing issue in Building A: e006, e007, e001, e008 (by name).
 -- Not eligible: e004 (Building B only), e005 (inactive), e002 and e003 (other trades).
 INSERT INTO contractor_coverage (contractor_id, building_id) VALUES
   ('0199f2a0-0000-7000-8000-00000000e001', '0199f2a0-0000-7000-8000-00000000b001'),
@@ -39,8 +43,32 @@ INSERT INTO contractor_coverage (contractor_id, building_id) VALUES
   ('0199f2a0-0000-7000-8000-00000000e003', '0199f2a0-0000-7000-8000-00000000b002'),
   ('0199f2a0-0000-7000-8000-00000000e004', '0199f2a0-0000-7000-8000-00000000b002'),
   ('0199f2a0-0000-7000-8000-00000000e005', '0199f2a0-0000-7000-8000-00000000b001'),
-  ('0199f2a0-0000-7000-8000-00000000e006', '0199f2a0-0000-7000-8000-00000000b001')
+  ('0199f2a0-0000-7000-8000-00000000e006', '0199f2a0-0000-7000-8000-00000000b001'),
+  ('0199f2a0-0000-7000-8000-00000000e007', '0199f2a0-0000-7000-8000-00000000b001'),
+  ('0199f2a0-0000-7000-8000-00000000e008', '0199f2a0-0000-7000-8000-00000000b001')
 ON DUPLICATE KEY UPDATE building_id = building_id;
+
+-- What the ranking compares (US-12), all invented. Price is EUR per visit;
+-- distance is in km to that building. Availability goes stale after seven days,
+-- so afterMigrate__synthetic_availability.sql writes it at every start.
+-- Plumbing in Building A, as ranked: e001 77.7 (first, though not the cheapest),
+-- then e006 58.7; not ranked: e007 (price unknown) and e008 (availability stale).
+-- e005 would score highest, but is inactive, so it is never listed.
+UPDATE contractors SET
+  price_per_visit_eur = CASE RIGHT(id, 4)
+    WHEN 'e001' THEN 55.00 WHEN 'e002' THEN 65.00 WHEN 'e003' THEN 120.00 WHEN 'e004' THEN 70.00
+    WHEN 'e005' THEN 20.00 WHEN 'e006' THEN 40.00 WHEN 'e008' THEN 35.00 END,
+  price_updated_at = CASE WHEN RIGHT(id, 4) = 'e007' THEN NULL ELSE '2026-12-15 09:00:00' END
+WHERE id BETWEEN '0199f2a0-0000-7000-8000-00000000e001' AND '0199f2a0-0000-7000-8000-00000000e008';
+
+UPDATE contractor_coverage SET
+  distance_km = CASE CONCAT(RIGHT(contractor_id, 4), ' ', RIGHT(building_id, 4))
+    WHEN 'e001 b001' THEN 4.0 WHEN 'e001 b002' THEN 9.0 WHEN 'e002 b001' THEN 7.5
+    WHEN 'e003 b001' THEN 12.0 WHEN 'e003 b002' THEN 15.0 WHEN 'e004 b002' THEN 2.5
+    WHEN 'e005 b001' THEN 1.0 WHEN 'e006 b001' THEN 18.0 WHEN 'e007 b001' THEN 3.0
+    WHEN 'e008 b001' THEN 6.0 END,
+  distance_updated_at = '2026-12-15 09:00:00'
+WHERE contractor_id BETWEEN '0199f2a0-0000-7000-8000-00000000e001' AND '0199f2a0-0000-7000-8000-00000000e008';
 
 -- 2. The stand-in for the projections, from before RabbitMQ was wired, is
 --    gone (#154, row 13): Issue's events now fill membership_projection and

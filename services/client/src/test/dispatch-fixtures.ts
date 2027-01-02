@@ -28,6 +28,11 @@ export function eligibleContractor(overrides: Partial<EligibleContractor> = {}):
     specialisations: ["plumbing"],
     matched: ["specialisation:plumbing", "coverage:building"],
     unknown: ["price", "distance", "availability"],
+    stale: [],
+    price: null,
+    distance: null,
+    availability: null,
+    score: null,
     ...overrides,
   };
 }
@@ -42,6 +47,14 @@ export function eligibleContractors(overrides: Partial<EligibleContractors> = {}
       dispatchable: true,
       eligibility: ["active", "specialisation", "coverage:building"],
       order: ["displayName", "contractorId"],
+      ranking: {
+        applied: false,
+        fallbackReason: "fewer_than_two_comparable",
+        weights: { price: 50, distance: 30, availability: 20 },
+        priceScaleEur: "150",
+        distanceScaleKm: "30",
+        availabilityMaxDays: 7,
+      },
     },
     items: [
       eligibleContractor({

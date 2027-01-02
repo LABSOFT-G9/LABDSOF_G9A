@@ -80,6 +80,15 @@ bmc:
     # Provisional name until EN01-U6 settles it; the client must send it.
     csrf-header: ${CSRF_HEADER:X-BMC-CSRF}
   seed-synthetic: ${BMC_SEED_SYNTHETIC:false}
+  # US-12: how eligible contractors are ranked (README, "Ranking"). The weights
+  # add up to 100; invalid values stop the start.
+  ranking:
+    price-weight: 50
+    distance-weight: 30
+    availability-weight: 20
+    price-scale-eur: 150
+    distance-scale-km: 30
+    availability-max-age: P7D
   # US-08: the calendar simulator (ADR-006) and the booking worker, which
   # runs with the other scheduled jobs (bmc.scheduling.enabled). US-13:
   # CALENDAR_PROVIDER=google books into one Google calendar instead, with a

@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleHelp, Info, RefreshCw, TriangleAlert, UserRoundPen } from "lucide-react";
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useServices } from "@/app/context";
 import {
+  type ContractorRanking,
   type EligibilityCriteria,
   type EligibleContractor,
   type EligibleContractors,
@@ -28,6 +29,7 @@ import { ErrorState } from "@/shared/components/error-state";
 import { SubmitButton } from "@/shared/components/submit-button";
 import { t } from "@/shared/i18n";
 import { isApiError } from "@/shared/lib/errors";
+import { formatDateTime } from "@/shared/lib/format";
 import { randomId } from "@/shared/lib/id";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 import { Badge } from "@/shared/ui/badge";
@@ -40,7 +42,7 @@ import { Textarea } from "@/shared/ui/textarea";
 
 /*
  * US-06-02: the administrator's view of the contractors Dispatch finds eligible for a triaged issue, with the criteria
- * used and what the catalogue does not know, and the draft request form. Saving a draft sends nothing (US-07 sends it
+ * used and what the catalogue does not know, and the draft request form. US-12 adds the score behind the order. Saving a draft sends nothing (US-07 sends it
  * once approved). Until the request is first sent, its contractor can be replaced, against the version on screen.
  */
 
@@ -55,8 +57,15 @@ const isNotEligible = (error: unknown) =>
     (v) => v.field === "contractorId" && v.reason === "not_eligible",
   ) === true;
 
-/** What every listed contractor meets, and the order: so the list and an empty list explain themselves. */
-function CriteriaSummary({ criteria }: { criteria: EligibilityCriteria }) {
+/** What every listed contractor meets, the order and the score: so the list and an empty list explain themselves. */
+function CriteriaSummary({
+  criteria,
+  contractors,
+}: {
+  criteria: EligibilityCriteria;
+  contractors: readonly EligibleContractor[];
+}) {
+  const { ranking } = criteria;
   const rules = criteria.eligibility.map((code) =>
     code === "specialisation" && criteria.category
       ? t.dispatch.matchedSpecialisation(categoryText(criteria.category))
@@ -70,20 +79,78 @@ function CriteriaSummary({ criteria }: { criteria: EligibilityCriteria }) {
         <dd>{rules.join(" · ")}</dd>
         <dt className="text-muted-foreground">{t.dispatch.orderLabel}</dt>
         <dd>{t.dispatch.order(criteria.order.map((field) => t.dispatch.orderFields[field] ?? field))}</dd>
+        {contractors.length > 0 ? (
+          <>
+            <dt className="text-muted-foreground">{t.dispatch.rankingLabel}</dt>
+            <dd className="space-y-1">
+              <p>
+                {ranking.applied
+                  ? t.dispatch.ranking({
+                      ...ranking.weights,
+                      eur: ranking.priceScaleEur,
+                      km: ranking.distanceScaleKm,
+                    })
+                  : (t.dispatch.rankingFallback[ranking.fallbackReason ?? ""] ?? t.dispatch.rankingFallbackOther)}
+              </p>
+              <p>{t.dispatch.rankingAdvice}</p>
+              {contractors.some((c) => c.synthetic) ? <p>{t.dispatch.rankingSynthetic}</p> : null}
+            </dd>
+          </>
+        ) : null}
       </dl>
     </section>
   );
 }
 
-/** The contractors as one radio group: name, synthetic mark, why each is listed and what is not known. */
+/** What the score compares, each with its date, then the points: only what the catalogue knows. */
+function ComparedFacts({ contractor }: { contractor: EligibleContractor }) {
+  const { price, distance, availability, score } = contractor;
+  const facts = [
+    price && {
+      label: t.dispatch.priceLabel,
+      value: t.dispatch.perVisit(price.amount, price.currency),
+      at: price.updatedAt,
+    },
+    distance && { label: t.dispatch.distanceLabel, value: t.dispatch.km(distance.km), at: distance.updatedAt },
+    availability && {
+      label: t.dispatch.availabilityLabel,
+      value: t.dispatch.availability[availability.level] ?? availability.level,
+      at: availability.updatedAt,
+    },
+  ].filter((fact) => fact !== null);
+  return (
+    <>
+      {facts.map(({ label, value, at }) => (
+        <Fragment key={label}>
+          <dt>{label}</dt>
+          <dd>
+            {value} ({t.dispatch.updated(formatDateTime(at))})
+          </dd>
+        </Fragment>
+      ))}
+      {score ? (
+        <>
+          <dt>{t.dispatch.scoreLabel}</dt>
+          <dd>
+            {t.dispatch.points(score.total)}: {t.dispatch.scoreParts(score)}
+          </dd>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/** The contractors as one radio group: name, marks, why each is listed, what is compared and what is not known. */
 function ContractorChoices({
   id,
+  ranking,
   contractors,
   value,
   onChange,
   error,
 }: {
   id: string;
+  ranking: ContractorRanking;
   contractors: readonly EligibleContractor[];
   value: string;
   onChange: (contractorId: string) => void;
@@ -120,6 +187,11 @@ function ContractorChoices({
                   <Label htmlFor={optionId} className="flex flex-wrap items-center gap-2">
                     {contractor.displayName}
                     {contractor.synthetic ? <Badge variant="outline">{t.dispatch.synthetic}</Badge> : null}
+                    {contractor.score ? (
+                      <Badge variant="secondary">{t.dispatch.points(contractor.score.total)}</Badge>
+                    ) : ranking.applied ? (
+                      <Badge variant="outline">{t.dispatch.notRanked}</Badge>
+                    ) : null}
                   </Label>
                   <dl
                     id={detailsId}
@@ -129,6 +201,16 @@ function ContractorChoices({
                     <dd>{contractor.specialisations.map(categoryText).join(", ")}</dd>
                     <dt>{t.dispatch.meetsLabel}</dt>
                     <dd>{contractor.matched.map(matchedText).join(", ")}</dd>
+                    <ComparedFacts contractor={contractor} />
+                    {contractor.stale.length > 0 ? (
+                      <>
+                        <dt>{t.dispatch.staleLabel}</dt>
+                        <dd>
+                          {contractor.stale.map((code) => t.dispatch.unknown[code] ?? code).join(", ")}.{" "}
+                          {t.dispatch.staleHint(ranking.availabilityMaxDays)}
+                        </dd>
+                      </>
+                    ) : null}
                     {contractor.unknown.length > 0 ? (
                       <>
                         <dt className="flex items-center gap-1">
@@ -247,10 +329,12 @@ function validateDraft(values: DraftValues, now: Date) {
 /** A new draft request: choose a contractor, describe the work, propose a window and terms. */
 function DraftRequestForm({
   issueId,
+  ranking,
   contractors,
   onSaved,
 }: {
   issueId: string;
+  ranking: ContractorRanking;
   contractors: readonly EligibleContractor[];
   onSaved: () => void;
 }) {
@@ -347,6 +431,7 @@ function DraftRequestForm({
       <fieldset disabled={mutation.isPending} className="space-y-5">
         <ContractorChoices
           id={fieldId("contractor")}
+          ranking={ranking}
           contractors={contractors}
           value={values.contractorId}
           onChange={(contractorId) => change({ contractorId })}
@@ -447,7 +532,7 @@ export function NewDraft({ issueId, onSaved }: { issueId: string; onSaved: () =>
       {({ criteria, items }) => (
         <div className="space-y-5">
           <p className="text-muted-foreground text-sm">{t.dispatch.intro}</p>
-          <CriteriaSummary criteria={criteria} />
+          <CriteriaSummary criteria={criteria} contractors={items} />
           <Separator />
           {!criteria.dispatchable ? (
             <Alert role="status">
@@ -458,7 +543,7 @@ export function NewDraft({ issueId, onSaved }: { issueId: string; onSaved: () =>
           ) : items.length === 0 ? (
             <NoEligibleContractor criteria={criteria} />
           ) : (
-            <DraftRequestForm issueId={issueId} contractors={items} onSaved={onSaved} />
+            <DraftRequestForm issueId={issueId} ranking={criteria.ranking} contractors={items} onSaved={onSaved} />
           )}
         </div>
       )}
@@ -469,11 +554,13 @@ export function NewDraft({ issueId, onSaved }: { issueId: string; onSaved: () =>
 /** Choose another eligible contractor for the draft, against the version the administrator opened it on. */
 function ReplaceContractor({
   intervention,
+  ranking,
   contractors,
   onDone,
   onCancel,
 }: {
   intervention: Intervention;
+  ranking: ContractorRanking;
   contractors: readonly EligibleContractor[];
   onDone: () => void;
   onCancel: () => void;
@@ -559,6 +646,7 @@ function ReplaceContractor({
       <fieldset disabled={mutation.isPending} className="space-y-4">
         <ContractorChoices
           id={`${id}-contractor`}
+          ranking={ranking}
           contractors={contractors}
           value={contractorId}
           onChange={choose}
@@ -626,12 +714,13 @@ export function ChangeContractor({ intervention, onChanged }: { intervention: In
       <WithEligibleContractors issueId={intervention.issueId}>
         {({ criteria, items }) => (
           <div className="space-y-4">
-            <CriteriaSummary criteria={criteria} />
+            <CriteriaSummary criteria={criteria} contractors={items} />
             {items.length === 0 ? (
               <NoEligibleContractor criteria={criteria} />
             ) : (
               <ReplaceContractor
                 intervention={intervention}
+                ranking={criteria.ranking}
                 contractors={items}
                 onDone={() => {
                   onChanged();

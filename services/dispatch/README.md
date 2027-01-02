@@ -9,6 +9,7 @@ Implemented so far:
   - the synthetic contractor catalogue, eligibility and its documented order;
   - draft interventions (`awaiting_approval`) and replacing a draft's contractor;
   - the issue and membership projections, applied by version from Issue's events.
+  - US-12 ([#63](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/63)): eligible contractors ranked by price, distance and indicative availability, on synthetic data only.
 - US-07-01 ([#101](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/101)):
   - approval of a proposal version, which sends the request;
   - the assigned contractor's answer: accept, decline with a reason, or counterpropose;
@@ -55,7 +56,7 @@ Paths are service-relative. The edge serves them under `/api/dispatch` and strip
 
 | Operation | Who | Result |
 |---|---|---|
-| `GET /contractors?issueId=` | Administrators of the issue's building | `{issueId, criteria, items}`. `criteria` is `{category, issueState, dispatchable, eligibility, order}`. Each item is `{contractorId, displayName, synthetic, specialisations, matched, unknown}` |
+| `GET /contractors?issueId=` | Administrators of the issue's building | `{issueId, criteria, items}`. `criteria` is `{category, issueState, dispatchable, eligibility, order, ranking}`. Each item is `{contractorId, displayName, synthetic, specialisations, matched, unknown, stale, price, distance, availability, score}` |
 | `POST /interventions` + `Idempotency-Key` | The same | Body `{issueId, contractorId, scopeExtract, window: {start, end}, terms}`. `201`, `ETag: "1"`, `Location`, `{interventionId, state: "awaiting_approval", version: 1, proposalVersion: 1, contractorId}`. Sends nothing |
 | `PATCH /interventions/{id}` + `If-Match: "<version>"` + `Idempotency-Key` | The same, for the intervention's building | Body `{contractorId}`. Only in `awaiting_approval`. `200`, `ETag` with the new version, `{interventionId, state, version, contractorId}` |
 | `POST /interventions/{id}/approval` + `If-Match` + `Idempotency-Key` | Administrators of the intervention's building | Body `{proposalVersion}`, the current one. `200`, `{interventionId, state, version, approvedProposalVersion}`: `sent`, or `scheduling_pending` for a contractor's counterproposal. Writes `InterventionApproved` |
@@ -76,7 +77,22 @@ Paths are service-relative. The edge serves them under `/api/dispatch` and strip
 
 - **Who.** Only an active `administrator` membership of the issue's building, in Dispatch's membership projection and inside its validity period, counts (technical design 4.3). A membership whose `validUntil` has passed stops counting at that time, with no `MembershipRevoked` needed. Anyone else gets `404`: residents, contractors, other buildings' administrators, and callers asking about an issue the projection does not know. A revocation takes effect as soon as `MembershipRevoked` is applied.
 - **Eligible.** A contractor is eligible if it is active, covers the issue's building and has the issue's decided category as a specialisation. All three must be known, so an issue without a decided category has nobody eligible.
-- **Order.** By display name ignoring case, then the exact name, then the contractor ID. Price, distance and availability are listed under `unknown`, never guessed.
+- **Order.** By display name ignoring case, then the exact name, then the contractor ID. When at least two eligible contractors can be compared, the score comes first (US-12, below). Whatever the catalogue does not know of price, distance and availability is listed under `unknown`, never guessed.
+- **Ranking (US-12).** It orders the eligible contractors and nothing else: it never adds or removes one, and it creates and sends nothing. **All its data is synthetic**, and the score is only a guide: the administrator may select any contractor listed.
+  - **Points, out of 100.** Each is rounded to one decimal, and the total adds the rounded points.
+
+    | Criterion | Unit | Points |
+    |---|---|---|
+    | Price | EUR per visit | `50 × (1 − price / 150)`, 0 from 150 EUR on |
+    | Distance | km from the contractor's base to the building | `30 × (1 − km / 30)`, 0 from 30 km on |
+    | Availability | indication for the coming week | `available` 20, `limited` 10, `unavailable` 0 |
+
+  - **Order.** Highest total first; a tie goes by name, then ID. The scales are fixed, so a score does not depend on who else is listed.
+  - **Unknown or stale.** A contractor with an unknown value, or an availability older than seven days (or dated in the future), has `score: null` and comes after the ranked ones. Price and distance show when they were updated, but do not expire.
+  - **Fallback.** With fewer than two comparable contractors, nobody is scored, the order is by name and ID, and `criteria.ranking` says so: `applied: false`, `fallbackReason: "fewer_than_two_comparable"`.
+  - **Invalid data.** The database refuses a price of zero or less, a negative distance, an unknown availability level, and a value without its update time.
+  - **Privacy.** Only the kilometres are stored, not the contractor's address.
+  - The comparison cases and the limitations are in the [US-12 record](../../documents/backlog/tasks/US-12-refine-ranking.md#implementation-record-2027-01-02).
 - **Draft fields.** `scopeExtract` is 10–2,000 characters and `terms` 1–1,000. Both are trimmed, counted as Unicode code points, and refused with control characters. `window.start` is in the future and `window.end` is after it: RFC 3339 with an offset, stored in UTC at millisecond precision. A time after `9999-12-31T23:59:59.999Z` in UTC is refused with `out_of_range`, because the database cannot hold it. There is no maximum length.
 - **Check order.** Each check answers before the next one runs:
   1. Issue known and caller administers its building (`404`).
@@ -147,14 +163,17 @@ Each event is applied by its version, so a repeated, late or out-of-order event 
 
 ## Synthetic seed
 
-`BMC_SEED_SYNTHETIC=true` (local and dev only) loads `db/seed/R__synthetic_fixtures.sql`:
+`BMC_SEED_SYNTHETIC=true` (local and dev only) loads `db/seed/R__synthetic_fixtures.sql`, then `afterMigrate__synthetic_availability.sql` at every start:
 
-- **Catalogue.** Six synthetic contractors. Only `Synthetic Plumbing Co.` (`…e001`) is linked to a Keycloak account, `synthetic.contractor@bmc.example` (`sub …0301`). The others have no login (`user_id` NULL), so a request to one of them cannot be approved (`422 CONTRACTOR_HAS_NO_ACCOUNT`). Each has a calendar reference, `SIM-CTR-001` to `SIM-CTR-006`.
+- **Catalogue.** Eight synthetic contractors. Only `Synthetic Plumbing Co.` (`…e001`) is linked to a Keycloak account, `synthetic.contractor@bmc.example` (`sub …0301`). The others have no login (`user_id` NULL), so a request to one of them cannot be approved (`422 CONTRACTOR_HAS_NO_ACCOUNT`). Each has a calendar reference, `SIM-CTR-001` to `SIM-CTR-008`.
+- **Ranking data (US-12).** Invented prices, distances and availability. For plumbing in Building A: `Synthetic Plumbing Co.` (77.7), `Synthetic Aqua Plumbers` (58.7), then two unranked: `Synthetic Canal Plumbing` (price unknown) and `Synthetic Riverside Plumbing` (availability stale). The availability's date is rewritten at every start, because it would otherwise go stale after seven days. If Dispatch runs longer than that without a restart, the list falls back to the name order.
 - **No projection rows.** The administrators and issues come from Issue's events, as everywhere else: with the seed on, Issue announces the memberships it seeds, and each issue reaches Dispatch with `IssueStateChanged`. The stand-in from before RabbitMQ was wired is gone (#154, row 13). Its membership rows, where they exist, are what Issue's events write anyway. Its issue `…f001`, which existed in Dispatch only, is deleted unless an intervention was already made for it. To list contractors locally, use an issue reported and triaged through Issue.
 
 ## Configuration
 
 The variables are the same as Issue's (see [its README](../issue/README.md#configuration)), with `DB_NAME`, `DB_USER` and `RABBITMQ_USERNAME` defaulting to `dispatch`. `BMC_SEED_SYNTHETIC` loads the seed above. `CALENDAR_BASE_URL` (default `http://calendar-sim:8080`, the Compose service) is the calendar simulator; each call times out after 5 seconds.
+
+The ranking's weights, scales and maximum age are `bmc.ranking.*` in `application.yml`. Dispatch does not start if the weights do not add up to 100 or a value is out of range.
 
 `CALENDAR_PROVIDER` chooses the calendar: `simulator` (the default, and the one tests, CI and the local stack use) or `google` (US-13, as the [mapping](../../documents/adr/US-13-google-calendar-mapping.md) proposes it). With `google`:
 

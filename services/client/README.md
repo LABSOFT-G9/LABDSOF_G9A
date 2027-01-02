@@ -315,11 +315,16 @@ keyboard pass each UI story records in its PR.
   has no wording for it, so a new one is never hidden. A `404` from `GET /contractors` is shown as "not available
   yet", because Dispatch's projection of the issue lags behind Issue. Dispatch requires an `Idempotency-Key` on
   `PATCH` too, so the HTTP client now sends a given key on any method (it still generates one only for `POST`). The
-  mock Dispatch service has the seed's catalogue (`R__synthetic_fixtures.sql`, same names, trades and coverage;
-  Synthetic Plumbing Co. keeps the mock contractor persona's ID) and learns issues from the Issue port, so in
-  `npm run dev` triaging "Entrance hall" as plumbing as Administrator A lists Synthetic Aqua Plumbers then Synthetic
-  Plumbing Co., and triaging "Garage" (Building B) as electrical shows the empty-list explanation. Saving a draft does
+  mock Dispatch service has the seed's catalogue (`R__synthetic_fixtures.sql`, same names, trades, coverage and
+  ranking data; Synthetic Plumbing Co. keeps the mock contractor persona's ID) and learns issues from the Issue port,
+  so in `npm run dev` triaging "Entrance hall" as plumbing as Administrator A lists Synthetic Plumbing Co., Synthetic
+  Aqua Plumbers, then two unranked contractors, and triaging "Garage" (Building B) as electrical shows the empty-list explanation. Saving a draft does
   not move the mock issue to `in_coordination`: that is Issue applying Dispatch's events (US-07-03, #109).
+- US-12 (ranking) adds to that list each contractor's price, distance and indicative availability with their dates, the
+  score with its parts, and a "Not ranked" mark where a value is unknown or out of date. The text above the list
+  explains the score, or why it was not used, and says the data is invented. Dispatch decides the order; the client
+  never sorts. `src/adapters/mock/contractor-ranking.ts` repeats Dispatch's rules for the mock only, and both test
+  suites check the same points for the seed.
 - US-07-02 (approval and contractor response) sends `POST /interventions/{id}/approval`, `/proposals` and
   `/response`, and reads `GET /interventions?assigned=me` and `GET /interventions/{id}` (the contractor's view), as
   merged in Dispatch (#158, US-07-01). On the issue page the "Intervention request" card now covers the request until

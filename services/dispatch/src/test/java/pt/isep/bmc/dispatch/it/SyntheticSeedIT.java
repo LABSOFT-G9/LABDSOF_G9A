@@ -103,7 +103,13 @@ class SyntheticSeedIT {
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> items = (List<Map<String, Object>>) response.json().get("items");
         assertThat(items).extracting(item -> item.get("displayName"))
-                .containsExactly("Synthetic Aqua Plumbers", "Synthetic Plumbing Co.");
+                .as("ranked, then price unknown and availability stale; Drain Masters is inactive")
+                .containsExactly("Synthetic Plumbing Co.", "Synthetic Aqua Plumbers",
+                        "Synthetic Canal Plumbing", "Synthetic Riverside Plumbing");
+        assertThat(items.subList(0, 2)).extracting(item -> Api.map(item.get("score")).get("total"))
+                .containsExactly("77.7", "58.7");
+        assertThat(items.get(2)).containsEntry("score", null).containsEntry("unknown", List.of("price"));
+        assertThat(items.get(3)).containsEntry("score", null).containsEntry("stale", List.of("availability"));
         assertThat(items).allSatisfy(item -> assertThat(item).containsEntry("synthetic", true));
     }
 

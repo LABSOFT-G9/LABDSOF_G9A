@@ -1,4 +1,5 @@
 import type { MockIdentity } from "@/adapters/mock/auth-session";
+import { gaps, rankContractors } from "@/adapters/mock/contractor-ranking";
 import { BUILDINGS, seedIssues } from "@/adapters/mock/data";
 import { createMockEvents, type MockEvent, type MockEvents } from "@/adapters/mock/events";
 import type { MockRuntime } from "@/adapters/mock/runtime";
@@ -69,15 +70,22 @@ interface CatalogueEntry {
   readonly active: boolean;
   readonly specialisations: readonly string[];
   readonly buildingIds: readonly string[];
+  /** What the ranking compares (US-12), as in the seed; `null` is unknown. */
+  readonly priceEur: string | null;
+  /** In km, by building. */
+  readonly distanceKm: Readonly<Record<string, string>>;
+  readonly availability: string;
+  readonly availabilityAgeDays?: number;
 }
 
 const catalogueId = (suffix: string) => `0199f2a0-0000-7000-8000-00000000${suffix}`;
 
 /**
  * The synthetic catalogue of Dispatch's seed (services/dispatch/src/main/resources/db/seed/R__synthetic_fixtures.sql),
- * same names, trades and coverage. Synthetic Plumbing Co. keeps the mock contractor persona's ID (`…0401`), so the
- * contractor persona is the one selected; the others keep the seed's IDs. For a plumbing issue in Building A, Aqua
- * Plumbers then Plumbing Co. are eligible; Aqua Repairs (Building B only) and Drain Masters (inactive) are not.
+ * same names, trades, coverage, prices, distances and availability. Synthetic Plumbing Co. keeps the mock contractor persona's ID (`…0401`), so the
+ * contractor persona is the one selected; the others keep the seed's IDs. For a plumbing issue in Building A, Plumbing
+ * Co. ranks before Aqua Plumbers, and Canal Plumbing (price unknown) and Riverside Plumbing (availability stale) follow
+ * unranked; Aqua Repairs (Building B only) and Drain Masters (inactive) are not eligible.
  */
 export const CATALOGUE: readonly CatalogueEntry[] = [
   {
@@ -86,6 +94,9 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     active: true,
     specialisations: ["plumbing"],
     buildingIds: [BUILDINGS.a.buildingId, BUILDINGS.b.buildingId],
+    priceEur: "55.00",
+    distanceKm: { [BUILDINGS.a.buildingId]: "4.0", [BUILDINGS.b.buildingId]: "9.0" },
+    availability: "available",
   },
   {
     contractorId: catalogueId("e002"),
@@ -93,6 +104,9 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     active: true,
     specialisations: ["electrical"],
     buildingIds: [BUILDINGS.a.buildingId],
+    priceEur: "65.00",
+    distanceKm: { [BUILDINGS.a.buildingId]: "7.5" },
+    availability: "available",
   },
   {
     contractorId: catalogueId("e003"),
@@ -100,6 +114,9 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     active: true,
     specialisations: ["lift"],
     buildingIds: [BUILDINGS.a.buildingId, BUILDINGS.b.buildingId],
+    priceEur: "120.00",
+    distanceKm: { [BUILDINGS.a.buildingId]: "12.0", [BUILDINGS.b.buildingId]: "15.0" },
+    availability: "limited",
   },
   {
     contractorId: catalogueId("e004"),
@@ -107,6 +124,9 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     active: true,
     specialisations: ["plumbing"],
     buildingIds: [BUILDINGS.b.buildingId],
+    priceEur: "70.00",
+    distanceKm: { [BUILDINGS.b.buildingId]: "2.5" },
+    availability: "limited",
   },
   {
     contractorId: catalogueId("e005"),
@@ -114,6 +134,9 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     active: false,
     specialisations: ["plumbing"],
     buildingIds: [BUILDINGS.a.buildingId],
+    priceEur: "20.00",
+    distanceKm: { [BUILDINGS.a.buildingId]: "1.0" },
+    availability: "available",
   },
   {
     contractorId: catalogueId("e006"),
@@ -121,13 +144,37 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     active: true,
     specialisations: ["plumbing"],
     buildingIds: [BUILDINGS.a.buildingId],
+    priceEur: "40.00",
+    distanceKm: { [BUILDINGS.a.buildingId]: "18.0" },
+    availability: "limited",
+  },
+  {
+    contractorId: catalogueId("e007"),
+    displayName: "Synthetic Canal Plumbing",
+    active: true,
+    specialisations: ["plumbing"],
+    buildingIds: [BUILDINGS.a.buildingId],
+    priceEur: null,
+    distanceKm: { [BUILDINGS.a.buildingId]: "3.0" },
+    availability: "available",
+  },
+  {
+    contractorId: catalogueId("e008"),
+    displayName: "Synthetic Riverside Plumbing",
+    active: true,
+    specialisations: ["plumbing"],
+    buildingIds: [BUILDINGS.a.buildingId],
+    priceEur: "35.00",
+    distanceKm: { [BUILDINGS.a.buildingId]: "6.0" },
+    availability: "available",
+    availabilityAgeDays: 10,
   },
 ];
 
-/** `ContractorEligibility` in services/dispatch: what every listed contractor meets, the order, and the unknowns. */
+/** `ContractorEligibility` in services/dispatch: what every listed contractor meets. */
 const ELIGIBILITY = ["active", "specialisation", "coverage:building"];
-const ORDER = ["displayName", "contractorId"];
-const UNKNOWN = ["price", "distance", "availability"];
+/** When the seed's prices and distances were last updated. */
+const FACTS_UPDATED_AT = "2026-12-15T09:00:00Z";
 
 /** The issue as Dispatch's projection of Issue's events holds it (`ProjectedIssue`). */
 export interface DispatchIssue {
@@ -569,16 +616,33 @@ export function mockDispatchApi(
     listEligibleContractors: (issueId) =>
       runtime.call(async () => {
         const issue = await administeredIssue(caller(), issueId);
-        const items: EligibleContractor[] = CATALOGUE.filter((entry) => isEligible(entry, issue))
+        const now = clock.now();
+        const eligible = CATALOGUE.filter((entry) => isEligible(entry, issue))
           .sort(byOrder)
-          .map((entry) => ({
-            contractorId: entry.contractorId,
-            displayName: entry.displayName,
-            synthetic: true,
-            specialisations: [...entry.specialisations].sort(),
-            matched: [`specialisation:${issue.category}`, "coverage:building"],
-            unknown: UNKNOWN,
-          }));
+          .map((entry): EligibleContractor => {
+            const km = entry.distanceKm[issue.buildingId];
+            // One hour old unless the entry says otherwise, as the seed writes it at every start.
+            const ageMs = entry.availabilityAgeDays ? entry.availabilityAgeDays * 24 * 3_600_000 : 3_600_000;
+            const facts = {
+              price: entry.priceEur ? { amount: entry.priceEur, currency: "EUR", updatedAt: FACTS_UPDATED_AT } : null,
+              distance: km ? { km, updatedAt: FACTS_UPDATED_AT } : null,
+              availability: {
+                level: entry.availability,
+                updatedAt: new Date(now.getTime() - ageMs).toISOString(),
+              },
+            };
+            return {
+              contractorId: entry.contractorId,
+              displayName: entry.displayName,
+              synthetic: true,
+              specialisations: [...entry.specialisations].sort(),
+              matched: [`specialisation:${issue.category}`, "coverage:building"],
+              ...gaps(facts, now),
+              ...facts,
+              score: null,
+            };
+          });
+        const { ranking, order, items } = rankContractors(eligible);
         return {
           issueId,
           criteria: {
@@ -586,7 +650,8 @@ export function mockDispatchApi(
             issueState: issue.state,
             dispatchable: isDispatchable(issue.state),
             eligibility: ELIGIBILITY,
-            order: ORDER,
+            order,
+            ranking,
           },
           items,
         };

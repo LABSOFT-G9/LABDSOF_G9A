@@ -133,21 +133,49 @@ describe("mockDispatchApi contractor selection (US-06, same rules as the Dispatc
     ...overrides,
   });
 
-  it("lists only eligible contractors, by name then ID, with the criteria and the unknowns", async () => {
+  it("lists only eligible contractors, ranked as Dispatch ranks the seed, with the criteria and the unknowns", async () => {
     const answer = await selection().listEligibleContractors(ISSUE);
     // Not Aqua Repairs (Building B only), Drain Masters (inactive), nor the electricians and lift engineers.
-    expect(answer.items.map((c) => c.displayName)).toEqual(["Synthetic Aqua Plumbers", "Synthetic Plumbing Co."]);
+    expect(answer.items.map((c) => c.displayName)).toEqual([
+      "Synthetic Plumbing Co.",
+      "Synthetic Aqua Plumbers",
+      "Synthetic Canal Plumbing",
+      "Synthetic Riverside Plumbing",
+    ]);
     expect(answer.items[0]).toMatchObject({
       synthetic: true,
       matched: ["specialisation:plumbing", "coverage:building"],
-      unknown: ["price", "distance", "availability"],
+      unknown: [],
+      stale: [],
+      // The same points as SyntheticSeedIT and ContractorRankingTest in services/dispatch.
+      score: { total: "77.7", price: "31.7", distance: "26.0", availability: "20.0" },
     });
+    expect(answer.items[1]).toMatchObject({ score: { total: "58.7" } });
+    expect(answer.items[2]).toMatchObject({ price: null, unknown: ["price"], stale: [], score: null });
+    expect(answer.items[3]).toMatchObject({ unknown: [], stale: ["availability"], score: null });
     expect(answer.criteria).toEqual({
       category: "plumbing",
       issueState: "triaged",
       dispatchable: true,
       eligibility: ["active", "specialisation", "coverage:building"],
+      order: ["score", "displayName", "contractorId"],
+      ranking: {
+        applied: true,
+        fallbackReason: null,
+        weights: { price: 50, distance: 30, availability: 20 },
+        priceScaleEur: "150",
+        distanceScaleKm: "30",
+        availabilityMaxDays: 7,
+      },
+    });
+  });
+
+  it("keeps name then ID, without scores, when fewer than two can be compared", async () => {
+    const answer = await selection("administrator-a", { category: "lift" }).listEligibleContractors(ISSUE);
+    expect(answer.items).toMatchObject([{ displayName: "Synthetic Lift Maintenance", score: null }]);
+    expect(answer.criteria).toMatchObject({
       order: ["displayName", "contractorId"],
+      ranking: { applied: false, fallbackReason: "fewer_than_two_comparable" },
     });
   });
 
