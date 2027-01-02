@@ -315,7 +315,7 @@ ETag: "5"
   "state": "completion_reported", "version": 5 }
 ```
 
-As built in US-09-01, an administrator reporting for the contractor adds a `reason`; a cost comes with US-11. `CompletionReported` carries only `issueId` and `interventionState`: the summary stays in Dispatch.
+As built in US-09-01, an administrator reporting for the contractor adds a `reason`; the cost is saved apart (US-11, `PUT /interventions/{id}/cost`). `CompletionReported` carries only `issueId` and `interventionState`: the summary stays in Dispatch.
 
 After `CompletionReported` reaches Issue (issue `awaiting_validation`, version 6):
 

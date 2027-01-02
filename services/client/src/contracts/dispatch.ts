@@ -147,6 +147,28 @@ export const CompletionSchema = z.object({
 });
 export type Completion = z.infer<typeof CompletionSchema>;
 
+/** What a cost record did (`CostAction`): only the contractor proposes, only an administrator confirms or corrects. */
+export const CostActionSchema = z.enum(["proposed", "confirmed", "corrected"]);
+export type CostAction = z.infer<typeof CostActionSchema>;
+
+/**
+ * One saved value of the intervention's cost (`CostResponse`, US-11). Every one is kept; the last is the current cost.
+ * No record means the cost is unknown, which is not a confirmed `0.00`.
+ */
+export const CostRecordSchema = z.object({
+  /** 1 for the first record. */
+  number: z.number().int(),
+  /** A decimal string with two decimals. */
+  amount: z.string(),
+  currency: z.string(),
+  source: z.string(),
+  action: CostActionSchema,
+  /** The administrator's reason; `null` for a proposal, and always in the contractor's view. */
+  reason: z.string().nullable(),
+  recordedAt: z.string(),
+});
+export type CostRecord = z.infer<typeof CostRecordSchema>;
+
 /** One intervention, as `GET /interventions?issueId=` lists it for the building's administrators. */
 export const InterventionSchema = z.object({
   interventionId: z.string(),
@@ -169,6 +191,8 @@ export const InterventionSchema = z.object({
   cancellation: z.object({ reasonCode: z.string(), note: z.string().nullable() }).nullable(),
   /** Every completion report, oldest first (US-09). Dispatch always sends it; empty when absent. */
   completions: z.array(CompletionSchema).default([]),
+  /** Every saved cost, oldest first (US-11). Empty while the cost is unknown, and from a Dispatch without costs. */
+  costs: z.array(CostRecordSchema).default([]),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -355,6 +379,8 @@ export const AssignmentSchema = z.object({
     .nullable(),
   /** Their completion reports, oldest first, without the administrator's reasons (US-09). Empty when absent. */
   completions: z.array(CompletionSchema).default([]),
+  /** Every saved cost of their work, oldest first, without the administrator's reasons (US-11). */
+  costs: z.array(CostRecordSchema).default([]),
   updatedAt: z.string(),
 });
 export type Assignment = z.infer<typeof AssignmentSchema>;
@@ -410,3 +436,41 @@ export const ExecutionResultSchema = z.object({
   version: z.number().int(),
 });
 export type ExecutionResult = z.infer<typeof ExecutionResultSchema>;
+
+/*
+ * The basic cost (US-11): `PUT /interventions/{id}/cost` (services/dispatch README, "Cost"), with `If-Match` and an
+ * `Idempotency-Key`.
+ */
+
+/** `InterventionCosts.SOURCE_MAX` / `REASON_MAX` in services/dispatch. */
+export const COST_SOURCE_MAX = 120;
+export const COST_REASON_MAX = 500;
+
+/** `InterventionCosts.DECIMAL` and its range: `0.00` to `999999.99`, always with two decimals. */
+const COST_AMOUNT = /^-?[0-9]{1,12}\.[0-9]{2}$/;
+const COST_AMOUNT_MAX = 999_999.99;
+
+/** Why Dispatch would refuse the amount, or `null`. */
+export function costAmountViolation(raw: string | undefined): string | null {
+  if (!raw?.trim()) return "required";
+  if (!COST_AMOUNT.test(raw)) return "invalid_format";
+  if (raw.startsWith("-")) return "negative";
+  return Number(raw) > COST_AMOUNT_MAX ? "out_of_range" : null;
+}
+
+/** `reason` only from an administrator, who must give one. */
+export interface CostInput {
+  readonly amount: string;
+  readonly currency: string;
+  readonly source: string;
+  readonly reason?: string;
+}
+
+/** `200` of `PUT /interventions/{id}/cost` (`CostRecordedResponse`). The intervention's state does not change. */
+export const CostRecordedSchema = z.object({
+  interventionId: z.string(),
+  version: z.number().int(),
+  number: z.number().int(),
+  action: CostActionSchema,
+});
+export type CostRecorded = z.infer<typeof CostRecordedSchema>;

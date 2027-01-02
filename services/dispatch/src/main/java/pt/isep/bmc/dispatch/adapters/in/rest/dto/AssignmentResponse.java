@@ -8,6 +8,8 @@ import java.util.List;
  * them and their own counterproposals. No issue ID, report or resident.
  *
  * @param awaitingResponseTo the version the contractor can answer now; null unless {@code sent}
+ * @param cost               the current cost of the work (US-11); null while unknown
+ * @param costs              every saved cost, oldest first, without an administrator's reason
  */
 public record AssignmentResponse(
         String interventionId,
@@ -20,6 +22,8 @@ public record AssignmentResponse(
         List<InterventionResponse.Proposal> proposals,
         Booking booking,
         List<CompletionResponse> completions,
+        CostResponse cost,
+        List<CostResponse> costs,
         String updatedAt) {
 
     /** The current booking: its state, source and window; null before the terms are agreed. */

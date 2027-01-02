@@ -30,7 +30,8 @@ import pt.isep.bmc.dispatch.domain.shared.VersionConflictException;
  * Maps errors to {@code application/problem+json} (technical design 4.1):
  * {@code 400} validation, {@code 404} unknown or outside scope, {@code 409}
  * stale version or invalid transition, {@code 422} idempotency key reused or a business rule
- * ({@code CONTRACTOR_HAS_NO_ACCOUNT}, {@code CONTRACTOR_NOT_ELIGIBLE}, {@code CONTRACTOR_ALREADY_CONTACTED}),
+ * ({@code CONTRACTOR_HAS_NO_ACCOUNT}, {@code CONTRACTOR_NOT_ELIGIBLE}, {@code CONTRACTOR_ALREADY_CONTACTED},
+ * {@code COST_ALREADY_CONFIRMED}),
  * {@code 503} database unavailable. Unexpected errors
  * answer {@code 500} without details; only the exception class is logged.
  */

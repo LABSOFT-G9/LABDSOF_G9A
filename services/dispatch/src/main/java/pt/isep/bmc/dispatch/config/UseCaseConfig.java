@@ -12,12 +12,14 @@ import pt.isep.bmc.dispatch.application.command.ExecutionService;
 import pt.isep.bmc.dispatch.application.command.IssueClosureService;
 import pt.isep.bmc.dispatch.application.command.ProjectionService;
 import pt.isep.bmc.dispatch.application.command.PurgeExpiredIdempotencyKeysService;
+import pt.isep.bmc.dispatch.application.command.RecordCostService;
 import pt.isep.bmc.dispatch.application.command.ReplaceContractorService;
 import pt.isep.bmc.dispatch.application.command.RespondToRequestService;
 import pt.isep.bmc.dispatch.application.port.out.BookingRepository;
 import pt.isep.bmc.dispatch.application.port.out.CalendarPort;
 import pt.isep.bmc.dispatch.application.port.out.CompletionReportRepository;
 import pt.isep.bmc.dispatch.application.port.out.ContractorCatalogue;
+import pt.isep.bmc.dispatch.application.port.out.CostRepository;
 import pt.isep.bmc.dispatch.application.port.out.EventOutbox;
 import pt.isep.bmc.dispatch.application.port.out.IdGenerator;
 import pt.isep.bmc.dispatch.application.port.out.IdempotencyStore;
@@ -176,6 +178,18 @@ class UseCaseConfig {
             Clock clock) {
         return new ExecutionService(transactions, issues, memberships, catalogue, interventions, completions, outbox,
                 idempotency, ids, clock);
+    }
+
+    @Bean
+    RecordCostService recordCostService(
+            TransactionRunner transactions,
+            MembershipProjectionRepository memberships,
+            ContractorCatalogue catalogue,
+            InterventionRepository interventions,
+            CostRepository costs,
+            IdempotencyStore idempotency,
+            Clock clock) {
+        return new RecordCostService(transactions, memberships, catalogue, interventions, costs, idempotency, clock);
     }
 
     @Bean

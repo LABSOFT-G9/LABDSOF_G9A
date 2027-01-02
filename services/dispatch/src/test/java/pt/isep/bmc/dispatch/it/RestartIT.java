@@ -18,7 +18,7 @@ import pt.isep.bmc.dispatch.support.SyntheticEvents;
 import pt.isep.bmc.dispatch.support.TestDatabase;
 import pt.isep.bmc.dispatch.support.TestTokens;
 
-/** US-06: the projections, the catalogue and a saved draft survive a restart (NFR-09). */
+/** The projections, the catalogue, a saved draft (US-06) and a cost (US-11) survive a restart (NFR-09). */
 class RestartIT {
 
     private static final String ISSUE = "0199f2a0-0000-7000-8000-0000000a5002";
@@ -56,6 +56,51 @@ class RestartIT {
         } finally {
             mysql.stop();
         }
+    }
+
+    @Test
+    void aCostAndItsHistorySurviveARestart() {
+        MySQLContainer mysql = TestDatabase.newContainer();
+        mysql.start();
+        try {
+            TestTokens tokens = TestTokens.get();
+            String path;
+            try (ConfigurableApplicationContext first = start(mysql)) {
+                issueEvents(first).granted(MEMBERSHIP_ADMIN_A, ADMIN_A, BUILDING_A, "administrator", 1);
+                issueEvents(first).issueStateChanged(ISSUE, BUILDING_A, "triaged", 2, true, "plumbing");
+                Map<String, String> window = Map.of("start", "2099-11-05T09:00:00Z", "end", "2099-11-05T12:00:00Z");
+                path = "/interventions/" + api(first).post("/interventions", tokens.token(ADMIN_A),
+                        UUID.randomUUID().toString(), Map.of("issueId", ISSUE, "contractorId", SEED_PLUMBING_CO,
+                                "scopeExtract", "Restart check: leak above the garage light, level -1.",
+                                "window", window, "terms", "Inspect and repair.")).json().get("interventionId");
+                send(first, "POST", path + "/approval", ADMIN_A, 1, Map.of("proposalVersion", 1));
+                send(first, "POST", path + "/response", CONTRACTOR, 2, Map.of("proposalVersion", 1, "decision", "accept"));
+                send(first, "POST", path + "/manual-confirmation", ADMIN_A, 3,
+                        Map.of("window", window, "source", "phone", "reason", "Agreed by phone."));
+                send(first, "PUT", path + "/cost", CONTRACTOR, 4,
+                        Map.of("amount", "123.45", "currency", "EUR", "source", "Invoice 12"));
+                send(first, "PUT", path + "/cost", ADMIN_A, 5,
+                        Map.of("amount", "0.00", "currency", "EUR", "source", "Guarantee", "reason", "Covered."));
+            }
+
+            try (ConfigurableApplicationContext second = start(mysql)) {
+                Map<String, Object> read = api(second).get(path, tokens.token(ADMIN_A)).json();
+                assertThat(read).containsEntry("state", "booked").containsEntry("version", 6);
+                assertThat(Api.list(read.get("costs"))).extracting(c -> Api.map(c).get("amount"))
+                        .containsExactly("123.45", "0.00");
+                assertThat(Api.map(read.get("cost"))).containsEntry("action", "corrected")
+                        .containsEntry("reason", "Covered.");
+            }
+        } finally {
+            mysql.stop();
+        }
+    }
+
+    private static void send(ConfigurableApplicationContext context, String method, String path, String sub,
+            long version, Map<String, Object> body) {
+        var answer = api(context).send(method, path, TestTokens.get().token(sub),
+                Map.of("If-Match", "\"" + version + "\"", "Idempotency-Key", UUID.randomUUID().toString()), body);
+        assertThat(answer.status()).as(path).isEqualTo(200);
     }
 
     /** With the synthetic seed: a fresh database the way the local stack starts it. */

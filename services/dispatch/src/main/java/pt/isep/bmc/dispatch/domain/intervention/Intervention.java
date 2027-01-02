@@ -258,6 +258,18 @@ public record Intervention(
     }
 
     /**
+     * The cost is recorded (US-11): the version moves, the state does not.
+     * Allowed once the visit is booked and still after the closure, because
+     * the cost may become known later; never needed for either.
+     */
+    public Intervention recordCost(long expectedVersion, Instant now) {
+        requireCurrent(expectedVersion, Set.of(InterventionState.BOOKED, InterventionState.IN_PROGRESS,
+                InterventionState.COMPLETION_REPORTED, InterventionState.CLOSED));
+        return next(contractorId, state, currentProposalVersion, approvedProposalVersion, agreedProposalVersion,
+                contractorContacted, now);
+    }
+
+    /**
      * Whether this intervention was created before the issue reached {@code
      * issueVersion}. A closure ends only these: creation needs a dispatchable
      * issue, and the issue's version only grows, so one created from a newer

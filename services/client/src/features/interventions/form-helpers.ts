@@ -95,3 +95,13 @@ export function validateWindow(
 /** The intervention states in which the work is done and reported (US-09): before them, there is nothing to do yet. */
 const WORK_STATES: readonly string[] = ["booked", "in_progress", "completion_reported", "closed"];
 export const isWorkState = (state: string) => WORK_STATES.includes(state);
+
+/**
+ * What people type as Dispatch wants it: `85`, `85.5` and `85,50` become two decimals with a point. Anything else is
+ * left as it is, so `1,000` is refused instead of being read as one euro.
+ */
+export function toAmount(raw: string): string {
+  const typed = raw.trim();
+  const parts = /^(-?[0-9]+)(?:[.,]([0-9]{1,2}))?$/.exec(typed);
+  return parts ? `${parts[1]}.${(parts[2] ?? "").padEnd(2, "0")}` : typed;
+}

@@ -3,6 +3,7 @@ import {
   type ChangeTerms,
   type CompletionReportInput,
   type ContractorResponse,
+  type CostInput,
   type DraftIntervention,
   type Intervention,
   type InterventionList,
@@ -295,6 +296,29 @@ export const requestReworkMutation = (
       dispatch.requestRework(interventionId, version, reason, idempotencyKey),
     onSuccess: async () => {
       await invalidateWork(queryClient, { issueId });
+      onDone();
+    },
+  });
+
+export interface RecordCostVariables {
+  readonly version: number;
+  readonly cost: CostInput;
+  readonly idempotencyKey: string;
+}
+
+/** The cost is proposed by the contractor, or confirmed or corrected by an administrator (US-11). No state changes. */
+export const recordCostMutation = (
+  dispatch: DispatchApi,
+  queryClient: QueryClient,
+  interventionId: string,
+  scope: WorkScope,
+  onDone: () => void,
+) =>
+  mutationOptions({
+    mutationFn: ({ version, cost, idempotencyKey }: RecordCostVariables) =>
+      dispatch.recordCost(interventionId, version, cost, idempotencyKey),
+    onSuccess: async () => {
+      await invalidateWork(queryClient, scope);
       onDone();
     },
   });

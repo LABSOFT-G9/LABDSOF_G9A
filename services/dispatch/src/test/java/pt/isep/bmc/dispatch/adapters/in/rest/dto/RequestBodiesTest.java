@@ -25,5 +25,6 @@ class RequestBodiesTest {
         assertThat(new CancellationRequest("other", MARKER).toString()).doesNotContain(MARKER);
         assertThat(new CompletionRequest(MARKER, "2026-11-26T10:30:00Z", MARKER).toString()).doesNotContain(MARKER);
         assertThat(new ReworkRequest(MARKER).toString()).doesNotContain(MARKER);
+        assertThat(new RecordCostRequest("731.19", "EUR", MARKER, MARKER).toString()).doesNotContain(MARKER, "731.19");
     }
 }

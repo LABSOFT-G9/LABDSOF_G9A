@@ -31,6 +31,7 @@ public record AssignmentView(
         List<InterventionView.Proposal> proposals,
         Optional<Booking> booking,
         List<CompletionView> completions,
+        List<CostView> costs,
         Instant updatedAt) implements InterventionRead {
 
     public AssignmentView {
@@ -38,6 +39,7 @@ public record AssignmentView(
         Objects.requireNonNull(work, "work");
         proposals = List.copyOf(proposals);
         completions = List.copyOf(completions);
+        costs = List.copyOf(costs);
     }
 
     /** The current booking as the contractor needs it: its state, source and window. */
@@ -60,6 +62,7 @@ public record AssignmentView(
                 view.contractor(), work, awaiting,
                 view.agreedProposalVersion(), visible,
                 view.booking().map(b -> new Booking(b.state(), b.source(), b.bookedWindow())),
-                view.completions().stream().map(CompletionView::forContractor).toList(), view.updatedAt());
+                view.completions().stream().map(CompletionView::forContractor).toList(),
+                view.costs().stream().map(CostView::forContractor).toList(), view.updatedAt());
     }
 }

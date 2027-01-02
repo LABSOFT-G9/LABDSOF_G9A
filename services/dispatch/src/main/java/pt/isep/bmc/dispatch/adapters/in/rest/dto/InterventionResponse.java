@@ -10,6 +10,8 @@ import java.util.List;
  * @param proposals every version, oldest first, with its approval and the contractor's response
  * @param booking   the current booking (US-08); null before the terms are agreed
  * @param bookings  every booking, oldest first
+ * @param cost      the current cost (US-11); null while unknown
+ * @param costs     every saved cost, oldest first
  */
 public record InterventionResponse(
         String interventionId,
@@ -25,6 +27,8 @@ public record InterventionResponse(
         List<BookingResponse> bookings,
         Cancellation cancellation,
         List<CompletionResponse> completions,
+        CostResponse cost,
+        List<CostResponse> costs,
         String createdAt,
         String updatedAt) {
 

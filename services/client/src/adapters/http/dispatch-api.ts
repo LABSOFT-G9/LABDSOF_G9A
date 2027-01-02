@@ -4,6 +4,7 @@ import {
   AssignmentSchema,
   BookingCommandResultSchema,
   ContractorReplacedSchema,
+  CostRecordedSchema,
   DraftReceiptSchema,
   EligibleContractorsSchema,
   ExecutionResultSchema,
@@ -94,6 +95,13 @@ export function httpDispatchApi(http: HttpClient): DispatchApi {
       http.request("POST", `${PREFIX}/interventions/${segment(interventionId)}/rework`, {
         schema: ExecutionResultSchema,
         body: { reason },
+        ifMatch: version,
+        idempotencyKey,
+      }),
+    recordCost: (interventionId, version, cost, idempotencyKey) =>
+      http.request("PUT", `${PREFIX}/interventions/${segment(interventionId)}/cost`, {
+        schema: CostRecordedSchema,
+        body: cost,
         ifMatch: version,
         idempotencyKey,
       }),

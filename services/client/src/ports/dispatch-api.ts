@@ -6,6 +6,8 @@ import type {
   CompletionReportInput,
   ContractorReplaced,
   ContractorResponse,
+  CostInput,
+  CostRecorded,
   DraftIntervention,
   DraftReceipt,
   EligibleContractors,
@@ -137,4 +139,12 @@ export interface DispatchApi {
     reason: string,
     idempotencyKey: string,
   ): Promise<ExecutionResult>;
+
+  /**
+   * Save the intervention's cost (US-11): proposed by the assigned contractor, or confirmed or corrected by an
+   * administrator of the building with a reason. From `booked` on, also once closed; never needed for anything else.
+   * `version` is sent as `If-Match`. `400` per field (`amount`, `currency`, `source`, `reason`), `409` as for start, and
+   * `422 COST_ALREADY_CONFIRMED` for a contractor once an administrator confirmed.
+   */
+  recordCost(interventionId: string, version: number, cost: CostInput, idempotencyKey: string): Promise<CostRecorded>;
 }
