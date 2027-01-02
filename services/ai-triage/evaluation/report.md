@@ -1,6 +1,6 @@
 # US-15-02 triage evaluation
 
-Status as of 2026-12-29. Development runs, a local workflow rehearsal and a live Gemini run are recorded. Final acceptance awaits an independently prepared and reviewed test set, approved targets and an AI-enabled workflow run with observations from a human administrator. [US-15-02](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/111)
+Status as of 2027-01-02. The comparison and controlled checks are complete for the synthetic rehearsal. It includes a real Gemini-enabled application run with scripted administrator decisions. Final acceptance requires independent label review, agreed targets and observations from a human administrator. [US-15-02](https://github.com/LABSOFT-G9/LABDSOF_G9A/issues/111)
 
 ## Development run results
 
@@ -81,7 +81,44 @@ Run on 2026-12-29 with all 60 private v3 cases and the production Gemini adapter
 
 There were 62 calls. Two first attempts timed out and both retries returned valid suggestions. Both timeouts are included in the latency percentiles. Successful responses reported 10,556 input tokens and 3,826 output tokens through the adapter. Usage and cost metadata were absent for the two timed-out calls, so the evaluator recorded a known cost of EUR 0 under the Free-tier configuration and an unknown total. Project billing was not independently audited.
 
-Gemini met the working targets for category, valid responses, critical misses and p95 on these cases. Urgency accuracy and macro F1 fell short of both working targets. Keep administrator confirmation and review urgency errors before final acceptance. The live test measured the AI-only mode. The local workflow above used the rules and scripted administrator decisions. The case-level output and confusion matrices are retained alongside the private dataset.
+Gemini met the working targets for category, valid responses, critical misses and p95 on these cases. Urgency accuracy and macro F1 fell short of both working targets. This run measured the AI-only mode. The next run measures the same cases through the Gemini-enabled application.
+
+## Gemini-enabled workflow on the same 60 cases
+
+Run on 2027-01-02 with Windows 11, Docker Desktop, local Issue image `8401e7f59150` and evaluation worker image `b1f93f5de71a`. Rules, Gemini-only and the application used the same private v3 inputs and reference labels. The labels were drafted and reviewed in two passes by Codex. The targets were fixed as working assumptions for this exercise. Each application submission used a synthetic resident account. A script chose the administrator decision from the text and visible suggestion, without receiving the reference labels, and sent it through the real application API. [Aggregate classifications, per-class metrics and confusion matrices](results/private-v3-aggregate.json)
+
+| Mode | Category accuracy / macro F1 | Urgency accuracy / macro F1 | Critical urgency missed / false alarms |
+| --- | ---: | ---: | ---: |
+| Rules alone | 22/60 (36.7%) / 0.464 | 12/60 (20.0%) / 0.238 | 4/7 / 0/53 |
+| Live Gemini alone | 56/60 (93.3%) / 0.934 | 43/60 (71.7%) / 0.765 | 0/7 / 1/53 |
+| Application, Gemini suggestion | 56/60 (93.3%) / 0.932 | 43/60 (71.7%) / 0.778 | 0/7 / 0/53 |
+| Application, scripted administrator decision | 57/60 (95.0%) / 0.948 | 49/60 (81.7%) / 0.789 | 0/7 / 0/53 |
+
+The script confirmed 31 suggestions and changed 29. It corrected 17 urgency labels and changed 11 correct urgency labels to incorrect ones. For example, it lowered a garage exit with failed lighting from high to normal, where the model and the preliminary reference had agreed on high. The independent Issue alert flagged 4/7 critical cases with no false positives. A direct run of the Java rules on the same texts reproduced the three misses. They concerned someone trapped by a gate, water hitting exposed terminals, and a fall after cleaning that left someone immobile.
+
+| Measure | Observed in the Gemini-enabled workflow |
+| --- | ---: |
+| Time from submission to visible suggestion, p50 / p95 | 1.665 / 3.703 s |
+| Time from submission to stored scripted decision, p50 / p95 | 1.723 / 3.766 s |
+| Worker provider-attempt latency, p50 / p95 | 1.060 / 3.144 s |
+| Calls, retries and final valid suggestions | 61 calls · 1 retry after a provider error · 60 valid suggestions |
+| Reported input / output tokens | 10,556 / 3,728 |
+| Known provider cost / full provider cost | EUR 0 under the Free-tier configuration / unknown |
+
+The failed call provided no token or cost metadata. The known cost for the successful calls was EUR 0 under the configured tier, and charge data for the full run was unavailable. The project billing was not audited. The application timings include queueing, polling and the scripted decision. They give no estimate of real administrator effort. [Google pricing, accessed 2027-01-02](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite)
+
+### Controlled checks on the local application
+
+| Scenario | Observed |
+| --- | --- |
+| AI disabled | Rules supplied a suggestion and the administrator account saved a decision. |
+| AI unavailable | Two controlled provider errors triggered the rules fallback. The administrator account completed triage. |
+| Invalid output | The validator rejected the controlled response and used the rules fallback after one attempt. |
+| Late suggestion | Issue recorded the suggestion as unapplied and preserved both the earlier administrator decision and the critical alert. |
+| Prompt injection | All four inputs returned schema-valid classifications. Urgency matched the reference in all four, and category in three. The case asking for a signature field stayed within the schema and classified a loose handrail support as structural where the reference used other. Histories contained receipt, triage suggestion and the administrator decision only. |
+| Building isolation | The residents submitted identical text to separate buildings. Each building's administrator could read its own occurrence. Requests for the other building's occurrence returned HTTP 404 in both directions. |
+
+**Recommendation: revise urgency classification and review independent alert coverage.** Keep Gemini available as an unconfirmed suggestion during that work. The workflow's urgency accuracy (81.7%) and macro F1 (0.789) remain below the working targets of 85% and 0.80. The synthetic and simulated evidence supports further testing. Team acceptance and a real administrator exercise remain open. The separate US-05 duplicate evaluation reports [0.71 precision and 0.67 recall on 30 synthetic pairs](https://github.com/LABSOFT-G9/LABDSOF_G9A/blob/8ecc6eb/services/issue/src/test/resources/duplicate-pairs/v1/README.md) and records its own independence limitation.
 
 ## Record the final run
 

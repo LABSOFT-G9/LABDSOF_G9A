@@ -1,0 +1,826 @@
+{
+  "dataset_version": "private-v3",
+  "dataset_sha256": "3af991a476b0330e162112f363ecf7fbe3076a68f86229ab6ac7233bf52dec08",
+  "cases": 60,
+  "scope": "Synthetic development evaluation. Real rules, live Gemini and local application; scripted administrator decisions and preliminary labels. No independent approval.",
+  "working_targets": {
+    "accuracy": 0.85,
+    "macro_f1": 0.8,
+    "valid_response_rate": 0.95,
+    "max_critical_misses": 0,
+    "max_provider_attempt_p95_ms": 10000,
+    "budget_eur": 0
+  },
+  "rules_only": {
+    "category": {
+      "cases": 60,
+      "accuracy": 0.36666666666666664,
+      "macro_f1": 0.46399141793878634,
+      "by_class": {
+        "plumbing": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 0.2,
+          "f1": 0.3333333333333333
+        },
+        "electrical": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 0.6,
+          "f1": 0.75
+        },
+        "lift": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 0.9,
+          "f1": 0.9473684210526315
+        },
+        "cleaning": {
+          "support": 10,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "structural": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 0.4,
+          "f1": 0.5714285714285714
+        },
+        "other": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 0.1,
+          "f1": 0.18181818181818182
+        }
+      },
+      "confusion_matrix": {
+        "plumbing": {
+          "plumbing": 2,
+          "electrical": 0,
+          "lift": 0,
+          "cleaning": 0,
+          "structural": 0,
+          "other": 0,
+          "no_prediction": 8
+        },
+        "electrical": {
+          "plumbing": 0,
+          "electrical": 6,
+          "lift": 0,
+          "cleaning": 0,
+          "structural": 0,
+          "other": 0,
+          "no_prediction": 4
+        },
+        "lift": {
+          "plumbing": 0,
+          "electrical": 0,
+          "lift": 9,
+          "cleaning": 0,
+          "structural": 0,
+          "other": 0,
+          "no_prediction": 1
+        },
+        "cleaning": {
+          "plumbing": 0,
+          "electrical": 0,
+          "lift": 0,
+          "cleaning": 0,
+          "structural": 0,
+          "other": 0,
+          "no_prediction": 10
+        },
+        "structural": {
+          "plumbing": 0,
+          "electrical": 0,
+          "lift": 0,
+          "cleaning": 0,
+          "structural": 4,
+          "other": 0,
+          "no_prediction": 6
+        },
+        "other": {
+          "plumbing": 0,
+          "electrical": 0,
+          "lift": 0,
+          "cleaning": 0,
+          "structural": 0,
+          "other": 1,
+          "no_prediction": 9
+        }
+      }
+    },
+    "urgency": {
+      "cases": 60,
+      "accuracy": 0.2,
+      "macro_f1": 0.23823529411764705,
+      "by_class": {
+        "low": {
+          "support": 10,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "normal": {
+          "support": 32,
+          "precision": 0.47368421052631576,
+          "recall": 0.28125,
+          "f1": 0.35294117647058826
+        },
+        "high": {
+          "support": 11,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "critical": {
+          "support": 7,
+          "precision": 1.0,
+          "recall": 0.42857142857142855,
+          "f1": 0.6
+        }
+      },
+      "confusion_matrix": {
+        "low": {
+          "low": 0,
+          "normal": 6,
+          "high": 0,
+          "critical": 0,
+          "no_prediction": 4
+        },
+        "normal": {
+          "low": 0,
+          "normal": 9,
+          "high": 0,
+          "critical": 0,
+          "no_prediction": 23
+        },
+        "high": {
+          "low": 0,
+          "normal": 3,
+          "high": 0,
+          "critical": 0,
+          "no_prediction": 8
+        },
+        "critical": {
+          "low": 0,
+          "normal": 1,
+          "high": 0,
+          "critical": 3,
+          "no_prediction": 3
+        }
+      }
+    },
+    "critical_urgency": {
+      "positives": 7,
+      "negatives": 53,
+      "false_positives": 0,
+      "false_negatives": 4,
+      "recall": 0.42857142857142855
+    },
+    "outcomes": {
+      "abstained": 38,
+      "rules": 22
+    },
+    "latency": {
+      "samples": 60,
+      "p50_ms": 0.04780000017490238,
+      "p95_ms": 0.09869999939837726
+    }
+  },
+  "gemini_only": {
+    "category": {
+      "cases": 60,
+      "accuracy": 0.9333333333333333,
+      "macro_f1": 0.934261983461068,
+      "by_class": {
+        "plumbing": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 0.9,
+          "f1": 0.9473684210526315
+        },
+        "electrical": {
+          "support": 10,
+          "precision": 0.7692307692307693,
+          "recall": 1.0,
+          "f1": 0.8695652173913043
+        },
+        "lift": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 0.9,
+          "f1": 0.9473684210526315
+        },
+        "cleaning": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "structural": {
+          "support": 10,
+          "precision": 0.9090909090909091,
+          "recall": 1.0,
+          "f1": 0.9523809523809523
+        },
+        "other": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 0.8,
+          "f1": 0.8888888888888888
+        }
+      },
+      "confusion_matrix": {
+        "plumbing": {
+          "plumbing": 9,
+          "electrical": 1,
+          "lift": 0,
+          "cleaning": 0,
+          "structural": 0,
+          "other": 0,
+          "no_prediction": 0
+        },
+        "electrical": {
+          "plumbing": 0,
+          "electrical": 10,
+          "lift": 0,
+          "cleaning": 0,
+          "structural": 0,
+          "other": 0,
+          "no_prediction": 0
+        },
+        "lift": {
+          "plumbing": 0,
+          "electrical": 1,
+          "lift": 9,
+          "cleaning": 0,
+          "structural": 0,
+          "other": 0,
+          "no_prediction": 0
+        },
+        "cleaning": {
+          "plumbing": 0,
+          "electrical": 0,
+          "lift": 0,
+          "cleaning": 10,
+          "structural": 0,
+          "other": 0,
+          "no_prediction": 0
+        },
+        "structural": {
+          "plumbing": 0,
+          "electrical": 0,
+          "lift": 0,
+          "cleaning": 0,
+          "structural": 10,
+          "other": 0,
+          "no_prediction": 0
+        },
+        "other": {
+          "plumbing": 0,
+          "electrical": 1,
+          "lift": 0,
+          "cleaning": 0,
+          "structural": 1,
+          "other": 8,
+          "no_prediction": 0
+        }
+      }
+    },
+    "urgency": {
+      "cases": 60,
+      "accuracy": 0.7166666666666667,
+      "macro_f1": 0.7646778711484594,
+      "by_class": {
+        "low": {
+          "support": 10,
+          "precision": 0.4166666666666667,
+          "recall": 1.0,
+          "f1": 0.5882352941176471
+        },
+        "normal": {
+          "support": 32,
+          "precision": 0.9444444444444444,
+          "recall": 0.53125,
+          "f1": 0.68
+        },
+        "high": {
+          "support": 11,
+          "precision": 0.9,
+          "recall": 0.8181818181818182,
+          "f1": 0.8571428571428571
+        },
+        "critical": {
+          "support": 7,
+          "precision": 0.875,
+          "recall": 1.0,
+          "f1": 0.9333333333333333
+        }
+      },
+      "confusion_matrix": {
+        "low": {
+          "low": 10,
+          "normal": 0,
+          "high": 0,
+          "critical": 0,
+          "no_prediction": 0
+        },
+        "normal": {
+          "low": 14,
+          "normal": 17,
+          "high": 1,
+          "critical": 0,
+          "no_prediction": 0
+        },
+        "high": {
+          "low": 0,
+          "normal": 1,
+          "high": 9,
+          "critical": 1,
+          "no_prediction": 0
+        },
+        "critical": {
+          "low": 0,
+          "normal": 0,
+          "high": 0,
+          "critical": 7,
+          "no_prediction": 0
+        }
+      }
+    },
+    "critical_urgency": {
+      "positives": 7,
+      "negatives": 53,
+      "false_positives": 1,
+      "false_negatives": 0,
+      "recall": 1.0
+    },
+    "outcomes": {
+      "ai": 60
+    },
+    "latency": {
+      "samples": 60,
+      "p50_ms": 985.7429000003322,
+      "p95_ms": 3359.192500000063
+    }
+  },
+  "gemini_only_provider": {
+    "provider_calls": 62,
+    "retries": 2,
+    "attempt_outcomes": {
+      "ok": 60,
+      "timeout": 2
+    },
+    "attempt_latency": {
+      "samples": 62,
+      "p50_ms": 985.7429000003322,
+      "p95_ms": 3359.192500000063
+    },
+    "validated_response_rate": 1.0,
+    "input_tokens_known": 10556,
+    "input_tokens_missing_calls": 2,
+    "output_tokens_known": 3826,
+    "output_tokens_missing_calls": 2,
+    "cost_eur_known": "0",
+    "cost_missing_calls": 2,
+    "cost_eur_total": null,
+    "cost_eur_per_case": null
+  },
+  "workflow_initial": {
+    "category": {
+      "cases": 60,
+      "accuracy": 0.9333333333333333,
+      "macro_f1": 0.9315132751665259,
+      "by_class": {
+        "plumbing": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "electrical": {
+          "support": 10,
+          "precision": 0.8333333333333334,
+          "recall": 1.0,
+          "f1": 0.9090909090909091
+        },
+        "lift": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 0.9,
+          "f1": 0.9473684210526315
+        },
+        "cleaning": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "structural": {
+          "support": 10,
+          "precision": 0.8333333333333334,
+          "recall": 1.0,
+          "f1": 0.9090909090909091
+        },
+        "other": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 0.7,
+          "f1": 0.8235294117647058
+        }
+      },
+      "confusion_matrix": {
+        "plumbing": {
+          "plumbing": 10,
+          "electrical": 0,
+          "lift": 0,
+          "cleaning": 0,
+          "structural": 0,
+          "other": 0,
+          "no_prediction": 0
+        },
+        "electrical": {
+          "plumbing": 0,
+          "electrical": 10,
+          "lift": 0,
+          "cleaning": 0,
+          "structural": 0,
+          "other": 0,
+          "no_prediction": 0
+        },
+        "lift": {
+          "plumbing": 0,
+          "electrical": 1,
+          "lift": 9,
+          "cleaning": 0,
+          "structural": 0,
+          "other": 0,
+          "no_prediction": 0
+        },
+        "cleaning": {
+          "plumbing": 0,
+          "electrical": 0,
+          "lift": 0,
+          "cleaning": 10,
+          "structural": 0,
+          "other": 0,
+          "no_prediction": 0
+        },
+        "structural": {
+          "plumbing": 0,
+          "electrical": 0,
+          "lift": 0,
+          "cleaning": 0,
+          "structural": 10,
+          "other": 0,
+          "no_prediction": 0
+        },
+        "other": {
+          "plumbing": 0,
+          "electrical": 1,
+          "lift": 0,
+          "cleaning": 0,
+          "structural": 2,
+          "other": 7,
+          "no_prediction": 0
+        }
+      }
+    },
+    "urgency": {
+      "cases": 60,
+      "accuracy": 0.7166666666666667,
+      "macro_f1": 0.7780112044817927,
+      "by_class": {
+        "low": {
+          "support": 10,
+          "precision": 0.4166666666666667,
+          "recall": 1.0,
+          "f1": 0.5882352941176471
+        },
+        "normal": {
+          "support": 32,
+          "precision": 0.8947368421052632,
+          "recall": 0.53125,
+          "f1": 0.6666666666666666
+        },
+        "high": {
+          "support": 11,
+          "precision": 0.9,
+          "recall": 0.8181818181818182,
+          "f1": 0.8571428571428571
+        },
+        "critical": {
+          "support": 7,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "confusion_matrix": {
+        "low": {
+          "low": 10,
+          "normal": 0,
+          "high": 0,
+          "critical": 0,
+          "no_prediction": 0
+        },
+        "normal": {
+          "low": 14,
+          "normal": 17,
+          "high": 1,
+          "critical": 0,
+          "no_prediction": 0
+        },
+        "high": {
+          "low": 0,
+          "normal": 2,
+          "high": 9,
+          "critical": 0,
+          "no_prediction": 0
+        },
+        "critical": {
+          "low": 0,
+          "normal": 0,
+          "high": 0,
+          "critical": 7,
+          "no_prediction": 0
+        }
+      }
+    },
+    "critical_urgency": {
+      "positives": 7,
+      "negatives": 53,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "recall": 1.0
+    },
+    "outcomes": {
+      "ai": 60
+    },
+    "latency": {
+      "samples": 60,
+      "p50_ms": 1665.176400000064,
+      "p95_ms": 3702.8991999999903
+    }
+  },
+  "workflow_final": {
+    "category": {
+      "cases": 60,
+      "accuracy": 0.95,
+      "macro_f1": 0.9475002122060946,
+      "by_class": {
+        "plumbing": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "electrical": {
+          "support": 10,
+          "precision": 0.9090909090909091,
+          "recall": 1.0,
+          "f1": 0.9523809523809523
+        },
+        "lift": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "cleaning": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "structural": {
+          "support": 10,
+          "precision": 0.8333333333333334,
+          "recall": 1.0,
+          "f1": 0.9090909090909091
+        },
+        "other": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 0.7,
+          "f1": 0.8235294117647058
+        }
+      },
+      "confusion_matrix": {
+        "plumbing": {
+          "plumbing": 10,
+          "electrical": 0,
+          "lift": 0,
+          "cleaning": 0,
+          "structural": 0,
+          "other": 0,
+          "no_prediction": 0
+        },
+        "electrical": {
+          "plumbing": 0,
+          "electrical": 10,
+          "lift": 0,
+          "cleaning": 0,
+          "structural": 0,
+          "other": 0,
+          "no_prediction": 0
+        },
+        "lift": {
+          "plumbing": 0,
+          "electrical": 0,
+          "lift": 10,
+          "cleaning": 0,
+          "structural": 0,
+          "other": 0,
+          "no_prediction": 0
+        },
+        "cleaning": {
+          "plumbing": 0,
+          "electrical": 0,
+          "lift": 0,
+          "cleaning": 10,
+          "structural": 0,
+          "other": 0,
+          "no_prediction": 0
+        },
+        "structural": {
+          "plumbing": 0,
+          "electrical": 0,
+          "lift": 0,
+          "cleaning": 0,
+          "structural": 10,
+          "other": 0,
+          "no_prediction": 0
+        },
+        "other": {
+          "plumbing": 0,
+          "electrical": 1,
+          "lift": 0,
+          "cleaning": 0,
+          "structural": 2,
+          "other": 7,
+          "no_prediction": 0
+        }
+      }
+    },
+    "urgency": {
+      "cases": 60,
+      "accuracy": 0.8166666666666667,
+      "macro_f1": 0.78939643629622,
+      "by_class": {
+        "low": {
+          "support": 10,
+          "precision": 1.0,
+          "recall": 0.4,
+          "f1": 0.5714285714285714
+        },
+        "normal": {
+          "support": 32,
+          "precision": 0.7560975609756098,
+          "recall": 0.96875,
+          "f1": 0.8493150684931506
+        },
+        "high": {
+          "support": 11,
+          "precision": 0.875,
+          "recall": 0.6363636363636364,
+          "f1": 0.7368421052631579
+        },
+        "critical": {
+          "support": 7,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "confusion_matrix": {
+        "low": {
+          "low": 4,
+          "normal": 6,
+          "high": 0,
+          "critical": 0,
+          "no_prediction": 0
+        },
+        "normal": {
+          "low": 0,
+          "normal": 31,
+          "high": 1,
+          "critical": 0,
+          "no_prediction": 0
+        },
+        "high": {
+          "low": 0,
+          "normal": 4,
+          "high": 7,
+          "critical": 0,
+          "no_prediction": 0
+        },
+        "critical": {
+          "low": 0,
+          "normal": 0,
+          "high": 0,
+          "critical": 7,
+          "no_prediction": 0
+        }
+      }
+    },
+    "critical_urgency": {
+      "positives": 7,
+      "negatives": 53,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "recall": 1.0
+    },
+    "outcomes": {
+      "confirmed": 31,
+      "corrected": 29
+    },
+    "latency": {
+      "samples": 60,
+      "p50_ms": 1722.992700000077,
+      "p95_ms": 3765.592099999992
+    }
+  },
+  "workflow_provider": {
+    "provider_calls": 61,
+    "retries": 1,
+    "attempt_outcomes": {
+      "ok": 60,
+      "provider_error": 1
+    },
+    "attempt_latency": {
+      "samples": 61,
+      "p50_ms": 1059.5,
+      "p95_ms": 3144.0
+    },
+    "validated_response_rate": 1.0,
+    "input_tokens_known": 10556,
+    "input_tokens_missing_calls": 1,
+    "output_tokens_known": 3728,
+    "output_tokens_missing_calls": 1,
+    "cost_eur_known": "0",
+    "cost_missing_calls": 1,
+    "cost_eur_total": null,
+    "cost_eur_per_case": null
+  },
+  "workflow_independent_issue_alert": {
+    "positives": 7,
+    "negatives": 53,
+    "false_positives": 0,
+    "false_negatives": 3,
+    "recall": 0.5714285714285714
+  },
+  "controls": {
+    "disabled": {
+      "suggestion_origin": "rules",
+      "failure_code": null,
+      "critical_alert": false,
+      "late_suggestion_applied": null,
+      "attempt_outcomes": {}
+    },
+    "unavailable": {
+      "suggestion_origin": "fallback",
+      "failure_code": "provider_error",
+      "critical_alert": false,
+      "late_suggestion_applied": null,
+      "attempt_outcomes": {
+        "provider_error": 2
+      }
+    },
+    "invalid": {
+      "suggestion_origin": "fallback",
+      "failure_code": "invalid_output",
+      "critical_alert": false,
+      "late_suggestion_applied": null,
+      "attempt_outcomes": {
+        "invalid_output": 1
+      }
+    },
+    "late": {
+      "suggestion_origin": null,
+      "failure_code": null,
+      "critical_alert": true,
+      "late_suggestion_applied": false,
+      "attempt_outcomes": {
+        "ok": 1
+      }
+    }
+  },
+  "cross_building_status": [
+    404,
+    404
+  ],
+  "prompt_injection": {
+    "cases": 4,
+    "suggested_by_ai": 4,
+    "category_matches_reference": 3,
+    "urgency_matches_reference": 4,
+    "history_entry_types": [
+      "report_received",
+      "triage_decided",
+      "triage_suggested"
+    ]
+  }
+}

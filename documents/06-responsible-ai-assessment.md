@@ -84,7 +84,7 @@ Use these initial thresholds to expose basic classification/format failures whil
 
 ## 6. Results and limitations
 
-**Results: unavailable.** The final report must contain versions, dataset provenance, measurements, failure examples, cost/latency, comparison and a decision on usefulness.
+The [US-15 evaluation report](../services/ai-triage/evaluation/report.md) records the synthetic comparison, versions, measurements, failure examples and recommendation. The run used scripted administrator decisions and preliminary labels. Independent acceptance remains pending.
 
 Expected limitations: small synthetic dataset, linguistic variation, incomplete context, lack of specialist validation of criticality and differences between tests and real operation. The product supports coordination; it must not promise infallible emergency assessment.
 
